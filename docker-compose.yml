@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   postgres:
     image: postgis/postgis:17-3.4
@@ -17,21 +15,6 @@ services:
       test: ["CMD-SHELL", "pg_isready -U common_need -d the_common_need_production"]
       interval: 10s
       timeout: 5s
-      retries: 5
-
-  redis:
-    image: redis:7-alpine
-    container_name: common_need_redis
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - redis_data:/data
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
       retries: 5
 
   osrm:
@@ -62,24 +45,25 @@ services:
     ports:
       - "127.0.0.1:11434:11434"
 
-  decidim:
+  web:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: common_need_decidim_pwa
+    container_name: common_need_rails8_pwa
     restart: unless-stopped
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
       osrm:
         condition: service_started
     environment:
       RAILS_ENV: production
       PORT: 8080
+      SOLID_QUEUE_IN_PUMA: "true"
       DATABASE_URL: postgis://common_need:${POSTGRES_PASSWORD:-solidarity_local_only}@postgres:5432/the_common_need_production
-      REDIS_URL: redis://redis:6379/1
+      DB_HOST: postgres
+      DB_USER: common_need
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-solidarity_local_only}
       LOCAL_OSRM_URL: http://osrm:5000
       PHOTON_GEOCODER_HOST: http://photon:2322
       LOCAL_OLLAMA_URL: http://127.0.0.1:11434/api/generate
@@ -90,7 +74,6 @@ services:
 
 volumes:
   postgres_data:
-  redis_data:
   osrm_data:
   photon_data:
   ollama_data:

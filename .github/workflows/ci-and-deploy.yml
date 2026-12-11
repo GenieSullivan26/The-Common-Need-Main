@@ -1,8 +1,8 @@
-name: CI & Deploy — The Common Need Decidim PWA Suite
+name: CI & Deploy — The Common Need Standalone Rails 8 PWA
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "refactor/standalone-rails8-pwa"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
@@ -11,32 +11,69 @@ permissions:
   contents: read
   actions: read
   packages: write
-  pages: write
   id-token: write
 
 jobs:
   rspec-and-security-audit:
-    name: RSpec & Zero-PII Security Verification
+    name: RSpec (PostgreSQL + PostGIS) & Zero-PII Audit
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: common_need
+          POSTGRES_PASSWORD: solidarity_ci_password
+          POSTGRES_DB: the_common_need_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Install PostGIS Native Dev Libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libpq-dev libgeos-dev libproj-dev libvips-dev libyaml-dev
 
       - name: Set up Ruby 3.4
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
+          bundler-cache: true
 
-      - name: Verify Ruby Syntax Across All Engines
+      - name: Verify Ruby Syntax Across Monolith
         run: |
-          ruby -e 'Dir["**/*.rb"].each { |f| system("ruby", "-c", f, out: File::NULL) || abort("Syntax error in #{f}") }; puts "Verified #{Dir["**/*.rb"].size} Ruby files"'
+          ruby -e 'files = Dir["{app,config,db,lib,spec}/**/*.rb"].sort; files.each { |f| system("ruby", "-c", f, out: File::NULL) || abort("Syntax error in #{f}") }; puts "Verified #{files.size} Ruby files"'
 
-      - name: Run 85 RSpec Unit & 5-Role PWA System Specs
+      - name: Build DartSass Stylesheets & Prepare Databases
+        env:
+          RAILS_ENV: test
+          DB_HOST: 127.0.0.1
+          DB_USER: common_need
+          DB_PASSWORD: solidarity_ci_password
+          OSRM_OFFLINE_ONLY: "true"
         run: |
-          ruby -I gems/decidim-module-common_need/spec -r spec_helper -e 'Dir["gems/decidim-module-common_need/spec/**/*_spec.rb"].sort.each { |f| load f }'
+          bundle exec rails dartsass:build
+          bundle exec rails db:prepare
+
+      - name: Run RSpec Suite (PostgreSQL + PostGIS)
+        env:
+          RAILS_ENV: test
+          DB_HOST: 127.0.0.1
+          DB_USER: common_need
+          DB_PASSWORD: solidarity_ci_password
+          OSRM_OFFLINE_ONLY: "true"
+        run: |
+          bundle exec rspec --format documentation
 
   build-ghcr-container:
-    name: Build & Push Docker Image (ghcr.io)
+    name: Build & Push Rails 8 PWA Docker Image (ghcr.io)
     needs: rspec-and-security-audit
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -51,7 +88,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and Push Decidim PWA Docker Image
+      - name: Build and Push Standalone Rails 8 Docker Image
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -59,58 +96,6 @@ jobs:
           tags: |
             ghcr.io/geniesullivan26/the-common-need-main:latest
             ghcr.io/geniesullivan26/the-common-need-main:${{ github.sha }}
-
-  build-github-pages-pwa:
-    name: Build & Upload 5-Role PWA Artifact
-    needs: rspec-and-security-audit
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Build Standalone Role PWA Entrypoints & 404 Fallback
-        run: |
-          SHORT_SHA="${GITHUB_SHA:0:8}"
-          for route in member volunteer partner nonprofit local-node local_node central-hub federation login sign_in; do
-            rm -rf "public/${route}"
-          done
-          sed -i "s/common-need-pwa-v5/common-need-pwa-${SHORT_SHA}/g" public/service-worker.js
-          sed -i "s/common-need-pwa-v5/common-need-pwa-${SHORT_SHA}/g" public/index.html
-          sed -i "s|./service-worker.js|./service-worker.js?v=${SHORT_SHA}|g" public/index.html
-          sed -i "s|./manifest.json|./manifest.json?v=${SHORT_SHA}|g" public/index.html
-          touch public/.nojekyll
-          cp public/index.html public/404.html
-          for route in member volunteer partner nonprofit local-node local_node central-hub federation login sign_in; do
-            mkdir -p "public/${route}"
-            cp public/index.html "public/${route}/index.html"
-            cp public/manifest.json "public/${route}/manifest.json"
-            cp public/service-worker.js "public/${route}/service-worker.js"
-          done
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload PWA Artifact (public/)
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: "./public"
-
-  deploy-github-pages-pwa:
-    name: Deploy 5-Role PWA Preview to GitHub Pages
-    needs: build-github-pages-pwa
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Wait for Artifact Indexing
-        run: sleep 4
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
 
   deploy-cloud-run-optional:
     name: Deploy to Google Cloud Run (When GCP_SA_KEY Secret Is Set)
@@ -134,5 +119,6 @@ jobs:
           source: .
           env_vars: |
             RAILS_ENV=production
+            SOLID_QUEUE_IN_PUMA=true
             LOCAL_NODE_CODE=#OAK-01
             HOUSEHOLD_PII_ON_HUB_BYTES=0

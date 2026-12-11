@@ -2,27 +2,45 @@
 
 require_relative "boot"
 
-$LOAD_PATH.unshift File.expand_path("../gems/decidim-module-common_need/lib", __dir__)
-$LOAD_PATH.unshift File.expand_path("../gems/decidim-module-courier/lib", __dir__)
-$LOAD_PATH.unshift File.expand_path("../gems/decidim-module-services/lib", __dir__)
+require "rails/all"
 
-module TheCommonNeedDecidimApp
-  # Standard Decidim v0.32 Host Application mounting decidim-common_need,
-  # decidim-courier, and decidim-services.
-  class Application
-    def self.root
-      Pathname.new(File.expand_path("..", __dir__))
-    end
+Bundler.require(*Rails.groups)
 
-    def self.config
-      @config ||= {
-        time_zone: "Pacific Time (US & Canada)",
-        i18n_default_locale: :en,
-        i18n_available_locales: [:en, :es],
-        active_job_queue_adapter: :sidekiq,
-        active_storage_service: :local_encrypted_vault,
-        force_ssl: ENV.fetch("RAILS_FORCE_SSL", "false") == "true"
-      }
+module TheCommonNeed
+  class Application < Rails::Application
+    config.load_defaults 8.0
+
+    # Autoload domain layers cleanly
+    config.autoload_lib(ignore: %w[assets tasks generators])
+    config.autoload_paths += %W[
+      #{root}/app/presenters
+      #{root}/app/queries
+      #{root}/app/services
+      #{root}/app/policies
+    ]
+
+    # Locale & Time Zone
+    config.time_zone = "Pacific Time (US & Canada)"
+    config.i18n.default_locale = :en
+    config.i18n.available_locales = %i[en es]
+
+    # Zero-Redis Solid Stack (PostgreSQL-backed Queue, Cache & Cable)
+    config.active_job.queue_adapter = :solid_queue
+    config.solid_queue.connects_to = { database: { writing: :queue } }
+    config.cache_store = :solid_cache_store
+
+    # Mission Control Jobs restricted to local_node_admin / federation_admin
+    config.mission_control.jobs.base_controller_class = "Admin::JobsBaseController"
+    config.mission_control.jobs.http_basic_auth_enabled = false
+
+    # ActiveRecord PostGIS schema dumping
+    config.active_record.schema_format = :ruby
+
+    # Generators default to RSpec
+    config.generators do |g|
+      g.test_framework :rspec
+      g.stylesheets false
+      g.helper false
     end
   end
 end

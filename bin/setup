@@ -1,0 +1,27 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+
+APP_ROOT = File.expand_path("..", __dir__)
+
+def system!(*args)
+  system(*args, exception: true)
+end
+
+FileUtils.chdir APP_ROOT do
+  puts "== Installing dependencies =="
+  system("bundle check") || system!("bundle install")
+
+  puts "\n== Preparing PostgreSQL + PostGIS databases (primary, queue, cache, cable) =="
+  system! "bin/rails db:prepare"
+
+  puts "\n== Seeding initial local node data =="
+  system! "bin/rails db:seed"
+
+  puts "\n== Compiling DartSass stylesheets =="
+  system! "bin/rails dartsass:build"
+
+  puts "\n== Removing old logs and tempfiles =="
+  system! "bin/rails log:clear tmp:clear"
+end

@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 AllCops:
-  TargetRubyVersion: 3.1
+  TargetRubyVersion: 3.2
   NewCops: enable
   Exclude:
     - "vendor/**/*"
     - "node_modules/**/*"
     - "db/schema.rb"
+    - "db/*_schema.rb"
 
 Style/FrozenStringLiteralComment:
   Enabled: true
@@ -22,23 +23,19 @@ Metrics/BlockLength:
   Max: 250
   Exclude:
     - "spec/**/*"
-    - "gems/**/spec/**/*"
-    - "gems/**/db/**/*"
-    - "gems/**/lib/**/seeds.rb"
-    - "gems/**/lib/**/engine.rb"
-    - "gems/**/lib/**/component.rb"
+    - "db/**/*"
+    - "config/routes.rb"
 
 Metrics/MethodLength:
-  Max: 45
+  Max: 50
 
 Metrics/AbcSize:
-  Max: 45
+  Max: 50
 
 Metrics/ClassLength:
   Max: 250
 
 Layout/LineLength:
-  Max: 140
+  Max: 150
   Exclude:
-    - "gems/**/db/seeds.rb"
-    - "gems/**/lib/**/seeds.rb"
+    - "db/seeds.rb"

@@ -1,17 +1,18 @@
-# Render Blueprint (https://render.com/docs/blueprint-spec)
-# Connect GenieSullivan26/The-Common-Need-Main on Render to provision the full stack in 1 click.
+# Render Blueprint — Zero-Redis Standalone Rails 8 + PostGIS PWA
 services:
   - type: web
     name: the-common-need-pwa
     runtime: docker
     dockerfilePath: ./Dockerfile
     plan: starter
-    healthCheckPath: /manifest.json
+    healthCheckPath: /up
     envVars:
       - key: RAILS_ENV
         value: production
       - key: PORT
         value: 8080
+      - key: SOLID_QUEUE_IN_PUMA
+        value: "true"
       - key: LOCAL_NODE_CODE
         value: "#OAK-01"
       - key: HOUSEHOLD_PII_ON_HUB_BYTES
@@ -20,16 +21,6 @@ services:
         fromDatabase:
           name: common-need-postgis
           property: connectionString
-      - key: REDIS_URL
-        fromService:
-          type: redis
-          name: common-need-redis
-          property: connectionString
-
-  - type: redis
-    name: common-need-redis
-    plan: starter
-    ipAllowList: []
 
 databases:
   - name: common-need-postgis

@@ -1,0 +1,34 @@
+<div class="dark-card" data-offline-sync-target="stopCard" data-stop-number="<%= stop.stop_number %>">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+    <span class="mono-sub" style="margin:0;"><%= stop.stop_type_label %></span>
+    <% if stop.confirmed? %>
+      <span class="mono-sub" style="margin:0; border:1px solid var(--lime-bright);"><%= stop.confirmed_badge_text %></span>
+    <% elsif stop.dropoff? %>
+      <button class="olive-badge"
+              style="cursor:pointer;"
+              data-action="click->offline-sync#confirmStop"
+              data-stop-number="<%= stop.stop_number %>"
+              onclick="this.textContent='✓ Delivered'; showToast('Stop #<%= stop.stop_number %> household delivery confirmed!')">
+        <%= stop.action_button_label %>
+      </button>
+    <% else %>
+      <button class="olive-badge"
+              style="cursor:pointer; border-color:var(--lime-bright);"
+              data-action="click->offline-sync#confirmStop"
+              data-stop-number="<%= stop.stop_number %>"
+              onclick="confirmVolunteerStop(<%= stop.stop_number %>)">
+        <%= stop.action_button_label %>
+      </button>
+    <% end %>
+  </div>
+  <div style="font-size:14px; font-weight:800; margin-bottom:4px;"><%= stop.title %></div>
+  <div class="mono-sub"><%= stop.subtitle_or_handoff %></div>
+  <% if stop.parcel_summary.present? %>
+    <div class="item-lime-card" style="flex-direction:column; align-items:flex-start; font-size:12px;">
+      <div><%= stop.parcel_summary %></div>
+      <% if stop.window_recalc_note.present? %>
+        <div style="font-size:11px; margin-top:4px;"><%= stop.window_recalc_note %></div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

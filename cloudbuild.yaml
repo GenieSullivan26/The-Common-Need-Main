@@ -1,19 +1,6 @@
 steps:
-  # 1. Run RSpec & Security Verification Suite (Zero-Means-Testing + Zero-PII Federation)
-  - name: "ruby:3.4-slim-bookworm"
-    id: "verify-rspec-suite"
-    entrypoint: "ruby"
-    args:
-      - "-I"
-      - "gems/decidim-module-common_need/spec"
-      - "-r"
-      - "spec_helper"
-      - "-e"
-      - 'Dir["gems/decidim-module-common_need/spec/**/*_spec.rb"].sort.each { |f| load f }'
-
-  # 2. Build Decidim + Courier PWA Container Image
   - name: "gcr.io/cloud-builders/docker"
-    id: "build-decidim-pwa-image"
+    id: "build-rails8-pwa"
     args:
       - "build"
       - "-t"
@@ -22,15 +9,13 @@ steps:
       - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/the-common-need-pwa:latest"
       - "."
 
-  # 3. Push Image to Artifact Registry
   - name: "gcr.io/cloud-builders/docker"
-    id: "push-decidim-pwa-image"
+    id: "push-rails8-pwa"
     args:
       - "push"
       - "--all-tags"
       - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/the-common-need-pwa"
 
-  # 4. Deploy Self-Hosted OSRM Routing Engine to Cloud Run
   - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
     id: "deploy-osrm-cloudrun"
     entrypoint: "gcloud"
@@ -41,9 +26,8 @@ steps:
       - "deploy/cloudrun/osrm-service.yaml"
       - "--region=${_REGION}"
 
-  # 5. Deploy Decidim Common Need + Courier 5-Role PWA to Cloud Run
   - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
-    id: "deploy-decidim-pwa-cloudrun"
+    id: "deploy-rails8-pwa-cloudrun"
     entrypoint: "gcloud"
     args:
       - "run"
@@ -54,7 +38,7 @@ steps:
       - "--platform=managed"
       - "--allow-unauthenticated"
       - "--port=8080"
-      - "--set-env-vars=RAILS_ENV=production,LOCAL_NODE_CODE=#OAK-01,HOUSEHOLD_PII_ON_HUB_BYTES=0"
+      - "--set-env-vars=RAILS_ENV=production,SOLID_QUEUE_IN_PUMA=true,LOCAL_NODE_CODE=#OAK-01,HOUSEHOLD_PII_ON_HUB_BYTES=0"
 
 substitutions:
   _REGION: "us-west1"

@@ -8,6 +8,7 @@ primary_region = "sjc"
 [env]
   RAILS_ENV = "production"
   PORT = "8080"
+  SOLID_QUEUE_IN_PUMA = "true"
   LOCAL_NODE_CODE = "#OAK-01"
   HOUSEHOLD_PII_ON_HUB_BYTES = "0"
 
@@ -24,7 +25,7 @@ primary_region = "sjc"
     timeout = "5s"
     grace_period = "10s"
     method = "GET"
-    path = "/manifest.json"
+    path = "/up"
 
 [[vm]]
   memory = "1gb"
