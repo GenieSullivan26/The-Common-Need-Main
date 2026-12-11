@@ -2,38 +2,45 @@
 
 source "https://rubygems.org"
 
-ruby ">= 3.1.0"
+ruby ">= 3.2.0"
 
-gem "rails", "~> 7.2.0"
+# Standalone Rails 8.0 Monolith
+gem "rails", "~> 8.0.0"
+gem "propshaft"
+gem "puma", ">= 6.4"
+gem "thruster", require: false
+
+# PostgreSQL + PostGIS (Sole Data Store — Zero Redis)
 gem "pg", "~> 1.5"
-gem "activerecord-postgis-adapter", "~> 9.0"
+gem "activerecord-postgis-adapter", "~> 10.0"
 gem "rgeo", "~> 3.0"
 gem "rgeo-geojson", "~> 2.2"
+gem "solid_cache"
+gem "solid_queue"
+gem "solid_cable"
+
+# Authentication, Authorization, State Machines & Ops
+gem "bcrypt", "~> 3.1.7"
+gem "pundit", "~> 2.4"
 gem "aasm", "~> 5.5"
+gem "mission_control-jobs"
 
-# Decidim v0.32 Participatory Democracy Stack
-gem "decidim", "~> 0.32.0"
-gem "decidim-core", "~> 0.32.0"
-gem "decidim-admin", "~> 0.32.0"
-gem "decidim-meetings", "~> 0.32.0"
-gem "decidim-proposals", "~> 0.32.0"
-gem "decidim-accountability", "~> 0.32.0"
-gem "decidim-verifications", "~> 0.32.0"
-gem "decidim-ai", "~> 0.32.0"
-
-# Hotwire & PWA Stack
+# Hotwire, Importmaps & DartSass (Zero Webpacker/Shakapacker, Zero Tailwind/Bootstrap)
 gem "turbo-rails", "~> 2.0"
 gem "stimulus-rails", "~> 1.3"
-gem "doorkeeper", "~> 5.7"
-
-# Local Mountable Engines
-gem "decidim-common_need", path: "gems/decidim-module-common_need"
-gem "decidim-courier", path: "gems/decidim-module-courier"
-gem "decidim-services", path: "gems/decidim-module-services"
+gem "importmap-rails", "~> 2.0"
+gem "dartsass-rails"
+gem "jbuilder"
 
 group :development, :test do
-  gem "rspec-rails", "~> 7.0"
+  gem "debug", platforms: %i[mri windows], require: "debug/prelude"
+  gem "rspec-rails", "~> 7.1"
   gem "capybara", "~> 3.40"
   gem "factory_bot_rails", "~> 6.4"
-  gem "rubocop-decidim", "~> 0.32.0", require: false
+  gem "selenium-webdriver"
+  gem "rubocop-rails-omakase", require: false
+end
+
+group :development do
+  gem "web-console"
 end

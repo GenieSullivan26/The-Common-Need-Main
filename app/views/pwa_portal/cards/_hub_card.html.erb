@@ -1,0 +1,12 @@
+<div class="dark-card member-hub-card" data-catalog-filter-target="hubCard">
+  <div style="display:flex; justify-content:flex-end; margin-bottom:2px;">
+    <span class="mono-sub" style="margin:0;"><%= hub.audit_score_text %></span>
+  </div>
+  <div class="pantry-title"><%= hub.title %></div>
+  <div class="mono-sub"><%= hub.subtitle_with_distance %></div>
+  <hr>
+
+  <% hub.items.each do |item| %>
+    <%= render "pwa_portal/cards/item_card", item: item %>
+  <% end %>
+</div>
