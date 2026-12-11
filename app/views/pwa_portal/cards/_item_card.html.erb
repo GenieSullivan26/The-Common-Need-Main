@@ -1,4 +1,4 @@
-<div class="item-lime-card" data-category="<%= item.category_slug %>" data-catalog-filter-target="itemCard">
+<div class="item-lime-card" data-category="<%= item.category_slug %>" data-hub-slug="<%= item.hub_slug %>" data-service-item-id="<%= item.service_item_id %>" data-catalog-filter-target="itemCard">
   <div>
     <span class="cat-tag-chip"><%= item.category_chip_label %></span>
     <div class="item-title"><%= item.title %></div>
@@ -23,7 +23,7 @@
   <% else %>
     <button class="olive-badge"
             style="cursor:pointer;"
-            onclick="addItemToBasket(this, '<%= j item.basket_item_name %>', '<%= j item.basket_hub_label %>')">
+            onclick="addItemToBasket(this, '<%= j item.basket_item_name %>', '<%= j item.basket_hub_label %>', '<%= j item.hub_slug %>', '<%= item.service_item_id %>')">
       <%= item.button_label %>
     </button>
   <% end %>

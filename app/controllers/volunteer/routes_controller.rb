@@ -6,12 +6,16 @@ module Volunteer
 
     def index
       authorize Delivery, :index?
-      deliveries = Delivery.includes(:route_stops).order(:id)
+      loop_key = params[:loop_key].to_s.strip.presence
+      deliveries = Delivery.includes(:volunteer, route_stops: %i[hub partner_organization]).order(id: :desc)
+      deliveries = deliveries.where(assigned_loop_key: loop_key) if loop_key && loop_key != "all"
+
       render json: {
+        loop_key: loop_key || "all",
         batch_code: deliveries.first&.batch_code || CommonNeed::DEFAULT_BATCH_CODE,
         loop_title: deliveries.first&.route_title || CommonNeed::DEFAULT_LOOP_TITLE,
         offline_ready: true,
-        deliveries: deliveries.map { |d| { id: d.id, batch_code: d.batch_code, route_title: d.route_title, state: d.state } }
+        deliveries: deliveries.map(&:as_mesh_payload)
       }
     end
 
@@ -21,7 +25,7 @@ module Volunteer
       render json: OsrmRoutingService.new.offline_bundle_payload(
         batch_code: delivery&.batch_code || CommonNeed::DEFAULT_BATCH_CODE,
         route_title: delivery&.route_title || CommonNeed::DEFAULT_LOOP_TITLE
-      )
+      ).merge(delivery: delivery&.as_mesh_payload)
     end
 
     def offline_bundle
@@ -39,7 +43,7 @@ module Volunteer
       code = params[:id].to_s
       Delivery.find_by(id: code) ||
         Delivery.find_by("batch_code ILIKE ?", "%#{code}%") ||
-        Delivery.first
+        Delivery.order(id: :desc).first
     end
   end
 end

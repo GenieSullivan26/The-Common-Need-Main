@@ -29,6 +29,7 @@ module Partner
 
       if result.success?
         ev = result.calendar_event
+        SolidarityMeshChannel.broadcast_event_updated(ev, action: "created")
         render json: {
           status: "published",
           id: ev.id,
@@ -46,6 +47,7 @@ module Partner
     def destroy
       ev = CalendarEvent.find(params[:id])
       authorize ev, :destroy?
+      SolidarityMeshChannel.broadcast_event_updated(ev, action: "deleted")
       ev.destroy!
       render json: { status: "deleted", id: ev.id }
     end

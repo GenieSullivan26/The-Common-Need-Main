@@ -16,6 +16,7 @@ module Federation
       ).call
 
       if result.success?
+        SolidarityMeshChannel.broadcast_inter_node_transfer(result.inter_node_request)
         render json: { status: "dispatched", request: result.inter_node_request.as_json }
       else
         render json: { error: result.error }, status: :unprocessable_entity

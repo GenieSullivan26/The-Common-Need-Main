@@ -647,7 +647,8 @@
     .hidden { display: none !important; }
   </style>
 </head>
-<body class="common-need-pwa-body" data-controller="offline-sync">
+<body class="common-need-pwa-body" data-controller="offline-sync" data-local-node-code="<%= current_local_node_code %>">
+  <script id="initial-mesh-state" type="application/json"><%= raw json_escape((@initial_mesh_state || {}).to_json) %></script>
 
   <!-- IN-APP NOTIFICATION TOAST -->
   <div id="pwa-toast" class="pwa-toast hidden"></div>
@@ -969,7 +970,7 @@
             <hr style="border-color: var(--lime-bright); margin-bottom:10px;">
 
             <div id="dynamic-basket-items-list" style="display:flex; flex-direction:column; gap:10px;">
-              <div class="basket-item-row" data-stepper-id="collards" data-qty="1" data-item-name="Organic Collard Greens, Kale &amp; Grain Box" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+              <div class="basket-item-row" data-stepper-id="collards" data-qty="1" data-hub-slug="east-oakland" data-hub-label="Food • East Oakland Collective Pantry" data-item-name="Organic Collard Greens, Kale &amp; Grain Box" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
                 <div style="min-width:0;">
                   <div style="font-size:13px; font-weight:700;"><span class="basket-row-qty">1</span>x Organic Collard Greens, Kale &amp; Grain Box</div>
                   <div class="mono-sub" style="margin:4px 0 0;">Food • East Oakland Collective Pantry</div>
@@ -980,7 +981,7 @@
                 </div>
               </div>
 
-              <div class="basket-item-row" data-stepper-id="masks" data-qty="1" data-item-name="N95 Particulate Respirator Masks (20-Pack)" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+              <div class="basket-item-row" data-stepper-id="masks" data-qty="1" data-hub-slug="west-county" data-hub-label="Health • West County Health Sanctuary" data-item-name="N95 Particulate Respirator Masks (20-Pack)" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
                 <div style="min-width:0;">
                   <div style="font-size:13px; font-weight:700;"><span class="basket-row-qty">1</span>x N95 Particulate Respirator Masks (20-Pack)</div>
                   <div class="mono-sub" style="margin:4px 0 0;">Health • West County Health Sanctuary</div>
@@ -1354,9 +1355,9 @@
       <div class="pwa-header">
         <div class="header-top-row">
           <span class="app-tag-pill">THE COMMON NEED • VOLUNTEER PWA</span>
-          <span class="olive-badge">BATCH #OAK-409</span>
+          <span class="olive-badge" id="vol-batch-code-badge">BATCH #OAK-409</span>
         </div>
-        <div class="header-subtitle">Deep East Oakland → Fruitvale Loop</div>
+        <div class="header-subtitle" id="vol-route-subtitle">Deep East Oakland → Fruitvale Loop</div>
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <span class="app-tag-pill">42 mins • 4.6 mi</span>
           <span class="olive-badge">📶 Offline Ready</span>
@@ -1368,11 +1369,13 @@
       <div class="pwa-body" id="volunteer-tab-1">
         <div class="lime-dashed-banner" style="display:flex; justify-content:space-between; align-items:center;">
           <div>
-            <div style="font-weight:800;">Local Node Route: East Oakland</div>
+            <div style="font-weight:800;" id="vol-route-banner-title">Local Node Route: East Oakland</div>
             <div>→ 2 Homes (Pedestrian/Bicycle/Car)</div>
           </div>
           <span class="olive-badge">4.6 mi Total</span>
         </div>
+
+        <div class="category-bar" id="volunteer-loop-filter-bar" style="padding:2px 0;"></div>
 
         <div class="dark-card" style="padding:10px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
@@ -1409,20 +1412,22 @@
         <div class="lime-dashed-banner">
           <strong>Community Bulk Distribution Shifts</strong> (Common Need Shifts) • Coordinate neighborhood routes on foot, bicycle, or personal vehicle.
         </div>
-        <div class="dark-card">
-          <div style="font-size:14px; font-weight:800; margin-bottom:4px;">Thu 2:00 PM • East Oakland Loop</div>
-          <div class="mono-sub">Pickup at 7800 MacArthur Blvd • 4 Households (4.6 mi)</div>
-          <div class="item-lime-card" style="margin:8px 0;">
-            <span style="font-size:12px;">Local Node Server: Oakland-East (<%= current_local_node_code %>)</span>
-            <span class="olive-badge">Signed Up ✓</span>
+        <div id="vol-shifts-list" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="dark-card">
+            <div style="font-size:14px; font-weight:800; margin-bottom:4px;">Thu 2:00 PM • East Oakland Loop</div>
+            <div class="mono-sub">Pickup at 7800 MacArthur Blvd • 4 Households (4.6 mi)</div>
+            <div class="item-lime-card" style="margin:8px 0;">
+              <span style="font-size:12px;">Local Node Server: Oakland-East (<%= current_local_node_code %>)</span>
+              <span class="olive-badge">Signed Up ✓</span>
+            </div>
           </div>
-        </div>
-        <div class="dark-card">
-          <div style="font-size:14px; font-weight:800; margin-bottom:4px;">Sat 10:00 AM • Fruitvale & San Antonio Loop</div>
-          <div class="mono-sub">Pickup at 3301 E 12th St • 5 Households (2.1 mi)</div>
-          <div class="item-lime-card" style="margin:8px 0;">
-            <span style="font-size:12px;">Walking / Bicycle / Personal Vehicle</span>
-            <button class="olive-badge" style="cursor:pointer;" onclick="this.textContent='Signed Up ✓'; showToast('Signed up for Saturday 10:00 AM Fruitvale Volunteer Shift!')">+ Sign Up for Shift</button>
+          <div class="dark-card">
+            <div style="font-size:14px; font-weight:800; margin-bottom:4px;">Sat 10:00 AM • Fruitvale &amp; San Antonio Loop</div>
+            <div class="mono-sub">Pickup at 3301 E 12th St • 5 Households (2.1 mi)</div>
+            <div class="item-lime-card" style="margin:8px 0;">
+              <span style="font-size:12px;">Walking / Bicycle / Personal Vehicle</span>
+              <button class="olive-badge" style="cursor:pointer;" onclick="CommonNeedMesh.claimVolunteerShift('SHIFT-OAK-412')">+ Sign Up for Shift</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1514,43 +1519,31 @@
           <div class="kpi-grid" style="margin-top:8px;">
             <div class="kpi-box">
               <div class="kpi-label">SURPLUS NOURISHMENT</div>
-              <div class="kpi-val">1,840 lbs / mo</div>
+              <div class="kpi-val" id="partner-kpi-surplus">1,840 lbs / mo</div>
             </div>
             <div class="kpi-box">
               <div class="kpi-label">STAFF HOURS RECLAIMED</div>
               <div class="kpi-val">18.5 hrs / wk</div>
             </div>
           </div>
+          <div class="category-bar" id="partner-org-filter-bar" style="padding:8px 0 2px;"></div>
         </div>
 
-        <div class="dark-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span class="cat-tag-chip" style="margin:0;">BATCH-OAK-409</span>
-            <span style="font-size:11px; color:var(--lime-bright); font-weight:600;">Arriving in 4 mins</span>
+        <div id="partner-handoff-batches-list" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="dark-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span class="cat-tag-chip" style="margin:0;">BATCH-OAK-409</span>
+              <span style="font-size:11px; color:var(--lime-bright); font-weight:600;">Arriving in 4 mins</span>
+            </div>
+            <div class="item-title" style="font-size:15px;">Marcus T. • Volunteer Courier Route</div>
+            <div class="mono-sub">Serving 4 neighborhood households in this loop</div>
+            <div class="item-lime-card" style="margin-bottom:12px;">
+              <div style="font-size:12.5px;"><strong>Pull from Shelf:</strong> 4x Produce Bundles, 2x Staple Grain Boxes</div>
+            </div>
+            <button class="cta-olive-btn" style="padding:11px;" onclick="CommonNeedMesh.stagePartnerStop('BATCH #OAK-409', 'east-oakland')">
+              ✓ Crates Verified &amp; Staged at Loading Ramp
+            </button>
           </div>
-          <div class="item-title" style="font-size:15px;">Marcus T. • Volunteer Courier Route</div>
-          <div class="mono-sub">Serving 4 neighborhood households in this loop</div>
-          <div class="item-lime-card" style="margin-bottom:12px;">
-            <div style="font-size:12.5px;"><strong>Pull from Shelf:</strong> 4x Produce Bundles, 2x Staple Grain Boxes</div>
-          </div>
-          <button class="cta-olive-btn" style="padding:11px;" onclick="this.textContent='✓ Crates Verified & Staged'; showToast('Batch #OAK-409 crates marked as staged at loading ramp!')">
-            ✓ Crates Verified &amp; Staged at Loading Ramp
-          </button>
-        </div>
-
-        <div class="dark-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span class="cat-tag-chip" style="margin:0;">BATCH-OAK-412</span>
-            <span class="mono-sub" style="margin:0;">Pickup at 3:15 PM</span>
-          </div>
-          <div class="item-title" style="font-size:15px;">Elena R. • Volunteer Courier Route</div>
-          <div class="mono-sub">Serving 7 neighborhood households in this loop</div>
-          <div class="item-lime-card" style="margin-bottom:10px;">
-            <div style="font-size:12.5px;"><strong>Pull from Shelf:</strong> 6x Produce Bundles, 5x Sourdough Loaves, 3x Grain Boxes</div>
-          </div>
-          <button type="button" class="olive-badge" style="width:100%; padding:10px; cursor:pointer; text-align:center;" onclick="this.textContent='✓ Crates Staged Early'; showToast('Batch #OAK-412 pre-staged for 3:15 PM courier pickup!')">
-            + Pre-Stage Crates for 3:15 PM Loop
-          </button>
         </div>
       </div>
 
@@ -1962,11 +1955,11 @@
         <div class="kpi-grid">
           <div class="kpi-box">
             <div class="kpi-label">SURPLUS NOURISHMENT:</div>
-            <div class="kpi-val" style="color:var(--lime-bright)">1,840 lbs / mo</div>
+            <div class="kpi-val" id="ln-kpi-surplus" style="color:var(--lime-bright)">1,840 lbs / mo</div>
           </div>
           <div class="kpi-box">
             <div class="kpi-label">SHIFT FILL RATE:</div>
-            <div class="kpi-val" style="color:var(--lime-bright)">94% (Zero Gap)</div>
+            <div class="kpi-val" id="ln-kpi-fill-rate" style="color:var(--lime-bright)">94% (Zero Gap)</div>
           </div>
         </div>
       </div>
@@ -1977,19 +1970,22 @@
           <strong>Local Node Telemetry:</strong> Track relevant community metrics (nourishment rescued, household delivery completion, active volunteer shifts, and co-op partner compliance) stored securely on this local PostgreSQL/PostGIS server.
         </div>
 
+        <div id="ln-inter-node-notice" class="lime-dashed-banner hidden" style="border-color:var(--lime-bright); color:var(--lime-bright); font-weight:700;"></div>
+
         <div class="dark-card">
           <div style="font-size:14px; font-weight:800; margin-bottom:6px;">📈 Community-Relevant Analytics</div>
           <div style="display:flex; flex-direction:column; gap:8px; font-size:12px; font-family:monospace;">
             <div style="background:var(--bg-outer); padding:8px; border-radius:6px; display:flex; justify-content:space-between;">
-              <span>Active Neighborhood Hubs:</span> <strong style="color:var(--lime-bright)">4 Community Hubs</strong>
+              <span>Active Neighborhood Hubs:</span> <strong id="ln-stat-hubs" style="color:var(--lime-bright)">4 Community Hubs</strong>
             </div>
             <div style="background:var(--bg-outer); padding:8px; border-radius:6px; display:flex; justify-content:space-between;">
-              <span>Households Served (Monthly):</span> <strong style="color:var(--lime-bright)">312 Families</strong>
+              <span>Households Served (Monthly):</span> <strong id="ln-stat-households" style="color:var(--lime-bright)">312 Families</strong>
             </div>
             <div style="background:var(--bg-outer); padding:8px; border-radius:6px; display:flex; justify-content:space-between;">
-              <span>Volunteer Shift Fill Rate:</span> <strong style="color:var(--lime-bright)">94.2%</strong>
+              <span>Volunteer Shift Fill Rate:</span> <strong id="ln-stat-fill-rate" style="color:var(--lime-bright)">94.2%</strong>
             </div>
           </div>
+          <div id="ln-live-activity-feed" style="display:flex; flex-direction:column; gap:6px; margin-top:10px;"></div>
         </div>
       </div>
 
@@ -2004,7 +2000,7 @@
             <div style="font-size:13px; font-weight:700;">Fruitvale Senior Lunch Project (Pending 501c3)</div>
             <div class="mono-sub" style="margin:4px 0;">Submitted Oct 28 • EIN: 94-7728190</div>
             <div style="display:flex; gap:6px; width:100%; margin-top:4px;">
-              <button class="olive-badge" style="flex:1; cursor:pointer; padding:6px;" onclick="this.textContent='✓ Approved on Node'; showToast('Partner organization verified & activated on East Oakland Local Node!')">✓ Approve Partner</button>
+              <button id="ln-approve-fruitvale-btn" class="olive-badge" style="flex:1; cursor:pointer; padding:6px;" onclick="CommonNeedMesh.approvePartnerOrganization(<%= @pending_partners&.first&.id || 'null' %>, 'Fruitvale Senior Lunch Project', '94-7728190', 'fruitvale-senior-lunch').then(() => showToast('Partner organization verified & activated on East Oakland Local Node!'))">✓ Approve Partner</button>
               <button class="olive-badge" style="flex:1; background:#4A1525; border-color:#8B263E; cursor:pointer; padding:6px;" onclick="showToast('Partner application placed on hold for Member Assembly review.')">Hold</button>
             </div>
           </div>
@@ -2030,7 +2026,7 @@
           <div class="item-lime-card" style="flex-direction:column; align-items:flex-start; padding:10px;">
             <div style="font-size:12.5px; font-weight:700;">Flagged Review on West County Pharmacy</div>
             <div class="mono-sub" style="margin:4px 0;">Reported as incorrect address tag by courier</div>
-            <button class="olive-badge" style="cursor:pointer; padding:6px; margin-top:4px;" onclick="this.textContent='✓ Resolved'; showToast('Flagged item resolved & logged in public Common Need Admin Activity Log.')">Resolve / Dismiss Flag</button>
+            <button id="ln-resolve-flag-btn" class="olive-badge" style="cursor:pointer; padding:6px; margin-top:4px;" onclick="CommonNeedMesh.resolveModerationFlag(1).then(() => showToast('Flagged item resolved & logged in public Common Need Admin Activity Log.'))">Resolve / Dismiss Flag</button>
           </div>
         </div>
       </div>
@@ -2048,7 +2044,7 @@
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <span class="mono-sub" style="margin:0;">Quorum: 92% Met</span>
-            <button class="olive-badge" style="cursor:pointer;" onclick="this.textContent = 'Voted Support ✓'">Voted Support ✓</button>
+            <button class="olive-badge" style="cursor:pointer;" onclick="CommonNeedMesh.castVote('local-oak-09'); this.textContent = 'Voted Support ✓'; showToast('Local Ballot #OAK-09 vote synced!')">Voted Support ✓</button>
           </div>
         </div>
       </div>
@@ -2206,7 +2202,7 @@
           <div class="kpi-grid" style="margin-bottom:8px;">
             <div class="kpi-box">
               <div class="kpi-label">HOUSEHOLDS SERVED:</div>
-              <div class="kpi-val" style="color:var(--lime-bright)">4,280 Homes</div>
+              <div class="kpi-val" id="net-kpi-households" style="color:var(--lime-bright)">4,280 Homes</div>
             </div>
             <div class="kpi-box">
               <div class="kpi-label">SHIFT FILL RATE:</div>
@@ -2214,11 +2210,11 @@
             </div>
             <div class="kpi-box">
               <div class="kpi-label">SURPLUS RESCUED:</div>
-              <div class="kpi-val" style="color:var(--lime-bright)">24,680 lbs</div>
+              <div class="kpi-val" id="net-kpi-surplus" style="color:var(--lime-bright)">24,680 lbs</div>
             </div>
             <div class="kpi-box">
               <div class="kpi-label">HOUSEHOLD PII ON HUB:</div>
-              <div class="kpi-val" style="color:var(--lime-bright)">0 Bytes</div>
+              <div class="kpi-val" id="net-kpi-pii" style="color:var(--lime-bright)">0 Bytes</div>
             </div>
           </div>
         </div>
@@ -3485,38 +3481,39 @@
       const mode = modeSelect.value;
       const osm = osmSelect.value;
 
-      peeredNodeCount += 1;
-      const code = `#NODE-${peeredNodeCount}`;
-      document.getElementById('central-node-count-badge').textContent = `${peeredNodeCount} NODES PEERED`;
-
-      const card = document.createElement('div');
-      card.className = 'item-lime-card';
-      card.style.cssText = 'flex-direction:column; align-items:stretch; margin:0;';
-      card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:13px; font-weight:800;">${code} • ${name}</span>
-          <span class="olive-badge">● PEERED & LIVE</span>
-        </div>
-        <div class="mono-sub" style="margin:4px 0 0;">${domain} • ${mode} • ${osm}</div>
-      `;
-      document.getElementById('federated-nodes-list').prepend(card);
-      nameInput.value = '';
-      domainInput.value = '';
-      showToast(`Provisioned ${name} (${domain}) with ${osm} & Doorkeeper OAuth2 bridge!`);
+      CommonNeedMesh.peerFederatedNode(name, domain, mode, osm).then((node) => {
+        const card = document.createElement('div');
+        card.className = 'item-lime-card';
+        card.style.cssText = 'flex-direction:column; align-items:stretch; margin:0;';
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:13px; font-weight:800;">${escapeNavHtml(node.code)} • ${escapeNavHtml(node.name)}</span>
+            <span class="olive-badge">● PEERED & LIVE</span>
+          </div>
+          <div class="mono-sub" style="margin:4px 0 0;">${escapeNavHtml(node.domain)} • ${escapeNavHtml(node.mode)} • ${escapeNavHtml(node.osm)}</div>
+        `;
+        document.getElementById('federated-nodes-list').prepend(card);
+        nameInput.value = '';
+        domainInput.value = '';
+        showToast(`Provisioned ${name} (${domain}) with ${osm} & zero-PII Rails 8 bridge!`);
+      });
     }
 
     function resolveAreaRequest(btn, toastMsg) {
       btn.textContent = '✓ Fulfilled & Synced to Local Node';
       btn.style.backgroundColor = '#120924';
-      openRequestsCount = Math.max(0, openRequestsCount - 1);
-      document.getElementById('central-open-requests-val').textContent = `${openRequestsCount} Active Tickets`;
+      btn.disabled = true;
+      CommonNeedMesh.dispatchInterNodeTransfer(1, 'REQ #401', toastMsg);
       showToast(toastMsg);
     }
 
     function castNetworkVote(propId, direction, btn) {
+      CommonNeedMesh.castVote(propId);
+      const st = CommonNeedMesh.readState();
       if (propId === 'net-88') {
-        document.getElementById('net-88-tally').textContent = '3,843 Support (94.1%) • 245 Oppose';
-        btn.textContent = '✓ Voted Support (3,843)';
+        const count = (st.votes && st.votes.net_88) || 3843;
+        document.getElementById('net-88-tally').textContent = `${count.toLocaleString()} Support (94.1%) • 245 Oppose`;
+        btn.textContent = `✓ Voted Support (${count.toLocaleString()})`;
       }
       showToast('Your verified member vote was signed & syndicated to the Network Assembly tally!');
     }
@@ -3525,21 +3522,26 @@
       collards: {
         name: 'Organic Collard Greens, Kale & Grain Box',
         hub: 'Food • East Oakland Collective Pantry',
+        hubSlug: 'east-oakland',
         badge: '28 lbs / 39 Meals'
       },
       masks: {
         name: 'N95 Particulate Respirator Masks (20-Pack)',
         hub: 'Health • West County Health Sanctuary',
+        hubSlug: 'west-county',
         badge: '20 N95s / Air'
       }
     };
 
-    function createBasketRowElement({ itemName, hubLabel, badgeLabel, qty = 1, stepperId = '' }) {
+    function createBasketRowElement({ itemName, hubLabel, hubSlug = '', serviceItemId = '', badgeLabel, qty = 1, stepperId = '' }) {
       const row = document.createElement('div');
       row.className = 'basket-item-row';
       if (stepperId) row.dataset.stepperId = stepperId;
       row.dataset.qty = String(qty);
       row.dataset.itemName = itemName || 'Community Share';
+      row.dataset.hubLabel = hubLabel || 'Local Community Hub';
+      row.dataset.hubSlug = hubSlug || CommonNeedMesh.inferHubSlug(hubLabel, itemName);
+      if (serviceItemId) row.dataset.serviceItemId = String(serviceItemId);
       row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:10px;';
       const safeName = escapeNavHtml(itemName || 'Community Share');
       const safeHub = escapeNavHtml(hubLabel || 'Local Community Hub');
@@ -3577,6 +3579,7 @@
           listEl.prepend(createBasketRowElement({
             itemName: meta.name,
             hubLabel: meta.hub,
+            hubSlug: meta.hubSlug,
             badgeLabel: meta.badge,
             qty: next,
             stepperId: id
@@ -3586,17 +3589,22 @@
       updateBasketLabels();
     }
 
-    function addItemToBasket(btn, itemName, hubLabel) {
+    function addItemToBasket(btn, itemName, hubLabel, hubSlug, serviceItemId) {
       if (btn) {
         if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent.trim();
         btn.textContent = '✓ Added';
       }
+
+      const resolvedSlug = hubSlug || btn?.closest('[data-hub-slug]')?.dataset?.hubSlug || CommonNeedMesh.inferHubSlug(hubLabel, itemName);
+      const resolvedSvcId = serviceItemId || btn?.closest('[data-service-item-id]')?.dataset?.serviceItemId || '';
 
       const listEl = document.getElementById('dynamic-basket-items-list');
       if (listEl && itemName) {
         const row = createBasketRowElement({
           itemName,
           hubLabel: hubLabel || 'Local Community Hub',
+          hubSlug: resolvedSlug,
+          serviceItemId: resolvedSvcId,
           badgeLabel: 'Solidarity Share',
           qty: 1
         });
@@ -3656,49 +3664,53 @@
       }
     }
 
+    function collectBasketItemsForOrder() {
+      const listEl = document.getElementById('dynamic-basket-items-list');
+      if (!listEl) return [];
+      return Array.from(listEl.querySelectorAll('.basket-item-row')).map(row => {
+        const subEl = row.querySelector('.mono-sub');
+        const badgeEl = row.querySelector('.olive-badge');
+        const hubLabel = row.dataset.hubLabel || (subEl ? subEl.textContent.trim() : 'East Oakland Hub');
+        const itemName = row.dataset.itemName || 'Community Share';
+        return {
+          itemName,
+          hubLabel,
+          hubSlug: row.dataset.hubSlug || CommonNeedMesh.inferHubSlug(hubLabel, itemName),
+          serviceItemId: row.dataset.serviceItemId || '',
+          badgeLabel: badgeEl ? badgeEl.textContent.trim() : 'Solidarity Share',
+          qty: Math.max(1, parseInt(row.dataset.qty || '1', 10) || 1)
+        };
+      });
+    }
+
     function submitFreeDelivery() {
-      if (basketCount === 0) {
+      const items = collectBasketItemsForOrder();
+      if (!items.length || basketCount === 0) {
         showToast('Your Mutual-Aid Basket is empty — tap "+ Add More" to select items first.');
         return;
       }
       syncHandoffNotes();
-      switchMemberTab(2);
-      toggleDeliveryUpdatesBanner(true);
-      const basketTab = document.getElementById('member-tab-2');
-      if (basketTab) basketTab.scrollTop = 0;
-      showToast('Volunteer care courier dispatched! Delivery Updates expanded at top of your Basket.');
+      const steps = !!document.getElementById('chk-steps')?.checked;
+      const wait = !!document.getElementById('chk-wait')?.checked;
+
+      CommonNeedMesh.placeMemberOrder(items, { steps, wait }).then((delivery) => {
+        switchMemberTab(2);
+        toggleDeliveryUpdatesBanner(true);
+        const basketTab = document.getElementById('member-tab-2');
+        if (basketTab) basketTab.scrollTop = 0;
+        if (delivery) {
+          const partnerLabels = (delivery.stops || []).filter(s => s.stop_type === 'pickup').map(s => s.title).join(' & ');
+          showToast(`${delivery.batch_code} sent to ${partnerLabels}! Volunteer ${delivery.assigned_volunteer_name} (${delivery.shift_code}) matched.`);
+        }
+      });
     }
 
-    function confirmVolunteerStop(stopNum) {
-      const headline = document.getElementById('banner-window-headline');
-      const expTitle = document.getElementById('expanded-window-title');
-      const expStops = document.getElementById('expanded-stops-away');
-      const stop2Title = document.getElementById('member-stop-2-title');
-      const stop2Time = document.getElementById('member-stop-2-time');
-      const stop2Desc = document.getElementById('member-stop-2-desc');
-      const stop3Win = document.getElementById('member-stop-3-window');
-      const step3Badge = document.getElementById('milestone-step-3');
-      const volCounter = document.getElementById('vol-stops-counter');
-
-      if (headline) headline.textContent = 'Window: 2:38 PM – 2:45 PM (You Are Next!)';
-      if (expTitle) expTitle.textContent = 'Next Stop! Arriving 2:38 PM – 2:45 PM';
-      if (expStops) expStops.textContent = '● Volunteer Marcus just completed Stop #2 — heading to your block now!';
-      if (stop2Title) stop2Title.textContent = '✓ Stop 2: West County Sanctuary';
-      if (stop2Time) {
-        stop2Time.textContent = '2:26 PM';
-        stop2Time.style.color = 'var(--lime-bright)';
-      }
-      if (stop2Desc) stop2Desc.textContent = 'N95 masks consolidated • Window narrowed to 2:38–2:45 PM';
-      if (stop3Win) stop3Win.textContent = '2:38–2:45 PM';
-      if (step3Badge) {
-        step3Badge.style.background = 'var(--lime-primary)';
-        step3Badge.style.color = 'var(--bg-outer)';
-        step3Badge.style.fontWeight = '800';
-        step3Badge.textContent = '3. Next Stop ✓';
-      }
-      if (volCounter) volCounter.textContent = '2/4 Stops Done';
-
-      showToast('Stop #' + stopNum + ' confirmed! Member delivery window narrowed to 2:38 PM – 2:45 PM.');
+    function confirmVolunteerStop(stopNum, batchCode) {
+      const st = CommonNeedMesh.readState();
+      const code = batchCode || st.activeDeliveryCode || 'BATCH #OAK-409';
+      CommonNeedMesh.confirmVolunteerStop(code, stopNum).then(() => {
+        showToast('Stop #' + stopNum + ' confirmed! Member, Partner & Local Node synced.');
+      });
     }
 
     function removeLiveSurplusItem(itemId) {
@@ -3721,12 +3733,13 @@
       const qty = qtyInput.value || '20';
       const chosenCat = catSelect ? catSelect.value : 'auto';
       const inst = getActiveInstanceInfo();
+      const category = (!chosenCat || chosenCat === 'auto') ? inferSurplusCategory(name) : chosenCat;
 
       const newItem = {
         id: 'surplus-' + Date.now(),
         title: name,
         qty: String(qty),
-        category: (!chosenCat || chosenCat === 'auto') ? inferSurplusCategory(name) : chosenCat,
+        category,
         instanceCode: inst.code,
         postedAt: new Date().toISOString()
       };
@@ -3736,6 +3749,17 @@
         existing.unshift(newItem);
         localStorage.setItem('common_need_live_surplus_items', JSON.stringify(existing.slice(0, 25)));
       } catch (e) {}
+
+      const csrfToken = document.querySelector("meta[name='csrf-token']")?.content;
+      fetch('/partner/surplus_items', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {})
+        },
+        body: JSON.stringify({ title: name, stock_quantity: Number(qty) || 20, category_key: category })
+      }).catch(() => {});
 
       syncLiveSurplusAndEventsToMemberPwa();
       if (nameInput) nameInput.value = '';
@@ -4774,8 +4798,1100 @@
       showToast('Signed out of Common Need Local Node session.');
     }
 
+    /* =========================================================================
+       COMMON NEED CROSS-PWA REAL-TIME MESH (Member ↔ Partner ↔ Volunteer ↔ Node ↔ Federation)
+       Dual Transport: Rails 8 API + Solid Cable (server) AND BroadcastChannel + localStorage (multi-tab/static)
+       ========================================================================= */
+    const MESH_STORAGE_KEY = 'common_need_mesh_state_v1';
+    const MESH_CHANNEL_NAME = 'common_need_mesh_v1';
+    const MESH_HUB_CATALOG = {
+      'east-oakland': {
+        slug: 'east-oakland',
+        shortName: 'East Oakland Pantry',
+        title: 'East Oakland Collective Pantry & Commons',
+        address: '7800 MacArthur Blvd, Oakland, CA',
+        loopKey: 'east_oakland'
+      },
+      'west-county': {
+        slug: 'west-county',
+        shortName: 'West County Sanctuary',
+        title: 'West County Health, Medical & Crisis Sanctuary',
+        address: '3115 San Pablo Ave, Oakland, CA',
+        loopKey: 'east_oakland'
+      },
+      'fruitvale': {
+        slug: 'fruitvale',
+        shortName: 'Fruitvale Hub',
+        title: 'Fruitvale Legal, Housing, Veterans & Civic Resource Hub',
+        address: '3301 E 12th St, Oakland, CA',
+        loopKey: 'fruitvale'
+      },
+      'san-antonio': {
+        slug: 'san-antonio',
+        shortName: 'San Antonio Center',
+        title: 'San Antonio Arts, Youth, Education & Worker Center',
+        address: '2200 Foothill Blvd, Oakland, CA',
+        loopKey: 'fruitvale'
+      },
+      'fruitvale-senior-lunch': {
+        slug: 'fruitvale-senior-lunch',
+        shortName: 'Fruitvale Senior Lunch',
+        title: 'Fruitvale Senior Lunch Project',
+        address: '3410 E 14th St, Oakland, CA',
+        loopKey: 'fruitvale'
+      }
+    };
+
+    const MESH_LOOP_VOLUNTEERS = {
+      east_oakland: {
+        loopKey: 'east_oakland',
+        volunteerName: 'Marcus Vance',
+        shiftCode: 'SHIFT #OAK-409',
+        routeTitle: 'Deep East Oakland → West County Loop',
+        coveredHubSlugs: ['east-oakland', 'west-county']
+      },
+      fruitvale: {
+        loopKey: 'fruitvale',
+        volunteerName: 'Elena R.',
+        shiftCode: 'SHIFT #OAK-412',
+        routeTitle: 'Fruitvale & San Antonio Community Loop',
+        coveredHubSlugs: ['fruitvale', 'san-antonio', 'fruitvale-senior-lunch']
+      }
+    };
+
+    const CommonNeedMesh = (() => {
+      let bc = null;
+      try {
+        if (typeof BroadcastChannel !== 'undefined') bc = new BroadcastChannel(MESH_CHANNEL_NAME);
+      } catch (e) {}
+
+      let selectedPartnerHubSlug = 'all';
+      let selectedVolunteerLoop = 'all';
+
+      function inferHubSlug(hubLabel, itemName) {
+        const text = `${hubLabel || ''} ${itemName || ''}`.toLowerCase();
+        if (text.includes('west county') || text.includes('sanctuary') || text.includes('n95') || text.includes('narcan') || text.includes('walker') || text.includes('blood pressure')) return 'west-county';
+        if (text.includes('fruitvale senior')) return 'fruitvale-senior-lunch';
+        if (text.includes('fruitvale') || text.includes('legal') || text.includes('housing') || text.includes('calfresh') || text.includes('veteran') || text.includes('municipal')) return 'fruitvale';
+        if (text.includes('san antonio') || text.includes('laptop') || text.includes('apprenticeship') || text.includes('screenprint') || text.includes('soccer') || text.includes('diaper') || text.includes('work boot')) return 'san-antonio';
+        return 'east-oakland';
+      }
+
+      function getCsrfToken() {
+        return document.querySelector("meta[name='csrf-token']")?.content || '';
+      }
+
+      function readInitialServerState() {
+        try {
+          const el = document.getElementById('initial-mesh-state');
+          if (el && el.textContent.trim()) return JSON.parse(el.textContent);
+        } catch (e) {}
+        return null;
+      }
+
+      function buildDefaultState() {
+        const server = readInitialServerState();
+        const seededDeliveries = (server && Array.isArray(server.deliveries) && server.deliveries.length)
+          ? server.deliveries
+          : [
+              {
+                id: 1,
+                batch_code: 'BATCH #OAK-409',
+                shift_code: 'SHIFT #OAK-409',
+                route_title: 'Deep East Oakland → Fruitvale Loop',
+                state: 'hubs_loaded',
+                milestone_step: 2,
+                narrowed: false,
+                crates_staged_at_ramp: true,
+                all_partners_staged: true,
+                assigned_volunteer_name: 'Marcus Vance',
+                assigned_loop_key: 'east_oakland',
+                window_headline: 'Window: 2:35 PM – 2:50 PM (2 Stops Away)',
+                expanded_window_title: 'Arriving Today, 2:35 PM – 2:50 PM',
+                expanded_stops_away: "● Your household is 2 stops away (Stop #3 of 4 on Volunteer Marcus's route)",
+                handoff_instructions: 'Handoff: Walk up 4 porch steps & wait 60s',
+                dropoff_block_label: '1400 Block of 62nd Ave',
+                total_weight_lbs: 29,
+                stops: [
+                  {
+                    id: 101,
+                    stop_number: 1,
+                    stop_type: 'pickup',
+                    title: 'East Oakland Collective Pantry',
+                    subtitle: '7800 MacArthur Blvd • Loading Ramp',
+                    hub_slug: 'east-oakland',
+                    partner_name: 'East Oakland Collective Pantry & Commons',
+                    parcel_summary: 'Pull from Shelf: 4x Produce Bundles, 2x Staple Grain Boxes',
+                    items_manifest: [{ item_name: 'Organic Collard Greens, Kale & Grain Box', quantity: 1 }],
+                    partner_staged: true,
+                    scheduled_window: '2:12 PM',
+                    confirmed_badge_text: '✓ Confirmed 2:12 PM',
+                    state: 'confirmed'
+                  },
+                  {
+                    id: 102,
+                    stop_number: 2,
+                    stop_type: 'pickup',
+                    title: 'West County Health Sanctuary',
+                    subtitle: '3115 San Pablo Ave • Side Courtyard',
+                    hub_slug: 'west-county',
+                    partner_name: 'West County Health, Medical & Crisis Sanctuary',
+                    parcel_summary: 'Pull from Shelf: 2x N95 Mask Packs (20-Pack), 1x Clean Air Filter',
+                    items_manifest: [{ item_name: 'N95 Particulate Respirator Masks (20-Pack)', quantity: 1 }],
+                    partner_staged: true,
+                    scheduled_window: 'EST. 2:26 PM',
+                    state: 'pending'
+                  },
+                  {
+                    id: 103,
+                    stop_number: 3,
+                    stop_type: 'dropoff',
+                    title: 'Member Household (62nd Ave)',
+                    subtitle: 'Handoff: Walk up 4 porch steps & wait 60s',
+                    handoff_note: 'Handoff: Walk up 4 porch steps & wait 60s',
+                    scheduled_window: '2:35–2:50 PM',
+                    state: 'pending'
+                  }
+                ]
+              },
+              {
+                id: 2,
+                batch_code: 'BATCH #OAK-412',
+                shift_code: 'SHIFT #OAK-412',
+                route_title: 'Fruitvale & San Antonio Loop',
+                state: 'awaiting_partner_staging',
+                milestone_step: 1,
+                narrowed: false,
+                crates_staged_at_ramp: false,
+                all_partners_staged: false,
+                assigned_volunteer_name: 'Elena R.',
+                assigned_loop_key: 'fruitvale',
+                window_headline: 'Pickup at 3:15 PM (Fruitvale & San Antonio Loop)',
+                expanded_window_title: 'Partner Staging for 3:15 PM Loop',
+                expanded_stops_away: '● Elena R. matched for 3:15 PM Fruitvale & San Antonio route',
+                handoff_instructions: 'Handoff: Porch dropoff & knock twice',
+                dropoff_block_label: '3300 Block of E 12th St',
+                total_weight_lbs: 44,
+                stops: [
+                  {
+                    id: 201,
+                    stop_number: 1,
+                    stop_type: 'pickup',
+                    title: 'Fruitvale Legal, Housing, Veterans & Civic Resource Hub',
+                    subtitle: '3301 E 12th St • Community Desk',
+                    hub_slug: 'fruitvale',
+                    partner_name: 'Fruitvale Legal, Housing, Veterans & Civic Resource Hub',
+                    parcel_summary: 'Pull from Shelf: 6x Produce Bundles, 5x Sourdough Loaves, 3x Grain Boxes',
+                    items_manifest: [{ item_name: 'Emergency Rent Relief & Habitability Care Kit', quantity: 2 }],
+                    partner_staged: false,
+                    scheduled_window: '3:15 PM',
+                    state: 'pending'
+                  },
+                  {
+                    id: 202,
+                    stop_number: 2,
+                    stop_type: 'dropoff',
+                    title: 'Fruitvale Neighbor Households (7 Homes)',
+                    subtitle: 'Handoff: Porch dropoff & knock twice',
+                    handoff_note: 'Handoff: Porch dropoff & knock twice',
+                    scheduled_window: '3:30–3:55 PM',
+                    state: 'pending'
+                  }
+                ]
+              }
+            ];
+
+        const seededShifts = (server && Array.isArray(server.shifts) && server.shifts.length)
+          ? server.shifts
+          : [
+              {
+                shift_code: 'SHIFT-OAK-409',
+                shift_title: 'Thu 2:00 PM • East Oakland Loop',
+                pickup_address: 'Pickup at 7800 MacArthur Blvd • 4 Households (4.6 mi)',
+                loop_key: 'east_oakland',
+                covered_hub_slugs: ['east-oakland', 'west-county'],
+                volunteer_name: 'Marcus Vance',
+                state: 'claimed',
+                status_badge: 'Signed Up ✓'
+              },
+              {
+                shift_code: 'SHIFT-OAK-412',
+                shift_title: 'Sat 10:00 AM • Fruitvale & San Antonio Loop',
+                pickup_address: 'Pickup at 3301 E 12th St • 5 Households (2.1 mi)',
+                loop_key: 'fruitvale',
+                covered_hub_slugs: ['fruitvale', 'san-antonio', 'fruitvale-senior-lunch'],
+                volunteer_name: 'Elena R.',
+                state: 'open',
+                status_badge: '+ Sign Up for Shift'
+              }
+            ];
+
+        return {
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          activeDeliveryCode: seededDeliveries[0]?.batch_code || 'BATCH #OAK-409',
+          deliveries: seededDeliveries,
+          shifts: seededShifts,
+          approvedPartners: [],
+          resolvedFlags: [],
+          dispatchedRequests: [],
+          peeredNodes: [],
+          votes: { local_oak_09: false, net_88: 3842 },
+          metrics: {
+            localHubsCount: 4,
+            localHouseholdsMonthly: 312,
+            localSurplusLbs: 1840,
+            localShiftFillPct: 94.2,
+            networkHouseholdsMonthly: 4280,
+            networkSurplusLbs: 24680,
+            networkShiftFillPct: 95.4,
+            peeredNodesCount: 14,
+            openAreaRequestsCount: 3,
+            householdPiiBytes: 0
+          },
+          activityLog: []
+        };
+      }
+
+      function readState() {
+        try {
+          const raw = localStorage.getItem(MESH_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.deliveries)) return parsed;
+          }
+        } catch (e) {}
+        return buildDefaultState();
+      }
+
+      function writeState(nextState, eventType, meta = {}) {
+        nextState.updatedAt = new Date().toISOString();
+        if (nextState.metrics) nextState.metrics.householdPiiBytes = 0;
+        try {
+          localStorage.setItem(MESH_STORAGE_KEY, JSON.stringify(nextState));
+        } catch (e) {}
+        const envelope = { type: eventType || 'state_sync', state: nextState, meta, ts: Date.now() };
+        try {
+          if (bc) bc.postMessage(envelope);
+        } catch (e) {}
+        renderAllRoles(nextState, eventType, meta);
+        return nextState;
+      }
+
+      function matchVolunteerForHubs(state, hubSlugs) {
+        const fruitvaleSlugs = ['fruitvale', 'san-antonio', 'fruitvale-senior-lunch'];
+        const eastSlugs = ['east-oakland', 'west-county'];
+        const fCount = hubSlugs.filter(s => fruitvaleSlugs.includes(s)).length;
+        const eCount = hubSlugs.filter(s => eastSlugs.includes(s)).length;
+        const targetLoop = fCount > eCount ? 'fruitvale' : 'east_oakland';
+
+        const shift = (state.shifts || []).find(s => s.loop_key === targetLoop);
+        const defaults = MESH_LOOP_VOLUNTEERS[targetLoop] || MESH_LOOP_VOLUNTEERS.east_oakland;
+        return {
+          loopKey: targetLoop,
+          volunteerName: (shift && shift.volunteer_name) || defaults.volunteerName,
+          shiftCode: targetLoop === 'fruitvale' ? 'SHIFT #OAK-412' : 'SHIFT #OAK-409',
+          routeTitle: (shift && shift.shift_title) || defaults.routeTitle
+        };
+      }
+
+      function recomputeDeliveryHeadline(delivery) {
+        const pickups = (delivery.stops || []).filter(s => s.stop_type === 'pickup');
+        const stagedCount = pickups.filter(s => s.partner_staged).length;
+        const pickedUpCount = pickups.filter(s => s.state === 'confirmed' || s.state === 'completed').length;
+        const total = pickups.length;
+
+        if (delivery.state === 'delivered') {
+          delivery.milestone_step = 4;
+          delivery.window_headline = 'Delivered ✓ (Handoff Complete)';
+          delivery.expanded_window_title = 'Delivered ✓ — Handoff Complete';
+          delivery.expanded_stops_away = `● Completed by ${delivery.assigned_volunteer_name} • Handoff confirmed`;
+          return;
+        }
+        if (total > 0 && pickedUpCount >= total) {
+          delivery.narrowed = true;
+          delivery.milestone_step = 3;
+          delivery.state = 'next_stop';
+          delivery.window_headline = 'Window: 2:38 PM – 2:45 PM (You Are Next!)';
+          delivery.expanded_window_title = 'Next Stop! Arriving 2:38 PM – 2:45 PM';
+          delivery.expanded_stops_away = `● Volunteer ${delivery.assigned_volunteer_name} picked up all ${total} hub stop(s) — heading to your block now!`;
+          const drop = (delivery.stops || []).find(s => s.stop_type === 'dropoff');
+          if (drop) drop.scheduled_window = '2:38–2:45 PM';
+          return;
+        }
+        if (total > 0 && stagedCount >= total) {
+          delivery.crates_staged_at_ramp = true;
+          delivery.all_partners_staged = true;
+          delivery.milestone_step = Math.max(delivery.milestone_step || 1, 2);
+          delivery.state = 'ready_for_pickup';
+          const remaining = Math.max(1, total - pickedUpCount);
+          delivery.window_headline = `Window: 2:35 PM – 2:50 PM (${remaining} Stop${remaining === 1 ? '' : 's'} Away)`;
+          delivery.expanded_window_title = `Crates Staged • ${delivery.assigned_volunteer_name} Dispatched`;
+          delivery.expanded_stops_away = `● All ${total} partner hub(s) staged crates — ${delivery.assigned_volunteer_name} (${delivery.shift_code}) dispatched for pickup`;
+          return;
+        }
+        const waitingNames = pickups.filter(s => !s.partner_staged).map(s => (MESH_HUB_CATALOG[s.hub_slug]?.shortName || s.title));
+        delivery.all_partners_staged = false;
+        delivery.milestone_step = 1;
+        delivery.state = 'awaiting_partner_staging';
+        delivery.window_headline = `Order Sent to ${waitingNames.join(' & ')} (${stagedCount}/${total} Staged)`;
+        delivery.expanded_window_title = 'Partner Organization Pulling Your Items';
+        delivery.expanded_stops_away = `● Waiting on ${waitingNames.join(' & ')} to stage crates before ${delivery.assigned_volunteer_name} picks up`;
+      }
+
+      async function placeMemberOrder(basketItems, handoffFlags) {
+        const state = readState();
+        const grouped = {};
+        basketItems.forEach(item => {
+          const slug = item.hubSlug || inferHubSlug(item.hubLabel, item.itemName);
+          if (!grouped[slug]) grouped[slug] = [];
+          grouped[slug].push(item);
+        });
+        const hubSlugs = Object.keys(grouped);
+        if (!hubSlugs.length) return null;
+
+        const match = matchVolunteerForHubs(state, hubSlugs);
+        const batchNum = 500 + (Math.floor(Date.now() / 1000) % 480);
+        const batchCode = `BATCH #OAK-${batchNum}`;
+        const parts = [];
+        if (handoffFlags.steps) parts.push('Walk up 4 porch steps');
+        if (handoffFlags.wait) parts.push('wait 60s');
+        const handoffNote = parts.length ? 'Handoff: ' + parts.join(' & ') : 'Handoff: Standard door dropoff';
+
+        const stops = [];
+        let stopNum = 1;
+        hubSlugs.forEach(slug => {
+          const hubInfo = MESH_HUB_CATALOG[slug] || MESH_HUB_CATALOG['east-oakland'];
+          const items = grouped[slug];
+          const manifestText = items.map(i => `${i.qty}x ${i.itemName}`).join(', ');
+          stops.push({
+            id: Date.now() + stopNum,
+            stop_number: stopNum,
+            stop_type: 'pickup',
+            title: hubInfo.title,
+            subtitle: hubInfo.address,
+            hub_slug: slug,
+            partner_name: hubInfo.title,
+            parcel_summary: `Pull from Shelf: ${manifestText}`,
+            items_manifest: items.map(i => ({ item_name: i.itemName, quantity: i.qty, service_item_id: i.serviceItemId || null })),
+            partner_staged: false,
+            scheduled_window: 'Awaiting Staging',
+            state: 'pending'
+          });
+          stopNum += 1;
+        });
+
+        stops.push({
+          id: Date.now() + stopNum + 10,
+          stop_number: stopNum,
+          stop_type: 'dropoff',
+          title: 'Member Household (62nd Ave)',
+          subtitle: handoffNote,
+          handoff_note: handoffNote,
+          scheduled_window: '2:35–2:50 PM',
+          state: 'pending'
+        });
+
+        const delivery = {
+          id: Date.now(),
+          batch_code: batchCode,
+          shift_code: match.shiftCode,
+          route_title: match.routeTitle,
+          state: 'awaiting_partner_staging',
+          milestone_step: 1,
+          narrowed: false,
+          crates_staged_at_ramp: false,
+          all_partners_staged: false,
+          assigned_volunteer_name: match.volunteerName,
+          assigned_loop_key: match.loopKey,
+          handoff_instructions: handoffNote,
+          dropoff_block_label: '1400 Block of 62nd Ave',
+          total_weight_lbs: basketItems.reduce((s, i) => s + (12 * (i.qty || 1)), 0),
+          stops
+        };
+        recomputeDeliveryHeadline(delivery);
+
+        // Try live Rails 8 API first; merge server delivery if reachable
+        try {
+          const res = await fetch('/member/care_basket/checkout', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {})
+            },
+            body: JSON.stringify({
+              bring_up_porch_steps: !!handoffFlags.steps,
+              wait_60s_at_door: !!handoffFlags.wait,
+              dropoff_block_label: '1400 Block of 62nd Ave',
+              items: basketItems.map(i => ({
+                item_name: i.itemName,
+                hub_label: i.hubLabel,
+                hub_slug: i.hubSlug || inferHubSlug(i.hubLabel, i.itemName),
+                badge_summary: i.badgeLabel,
+                service_item_id: i.serviceItemId || null,
+                quantity: i.qty || 1
+              }))
+            })
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.delivery) Object.assign(delivery, json.delivery);
+          }
+        } catch (e) {}
+
+        state.deliveries.unshift(delivery);
+        state.deliveries = state.deliveries.slice(0, 15);
+        state.activeDeliveryCode = delivery.batch_code;
+        state.activityLog.unshift({
+          ts: new Date().toISOString(),
+          text: `Member placed ${delivery.batch_code} → routed to ${hubSlugs.map(s => MESH_HUB_CATALOG[s]?.shortName || s).join(' + ')} (Volunteer: ${delivery.assigned_volunteer_name})`
+        });
+        state.activityLog = state.activityLog.slice(0, 20);
+
+        writeState(state, 'member_order_placed', { batchCode: delivery.batch_code, hubSlugs });
+        return delivery;
+      }
+
+      async function stagePartnerStop(batchCode, hubSlug) {
+        const state = readState();
+        const delivery = state.deliveries.find(d => d.batch_code === batchCode);
+        if (!delivery) return null;
+        const stop = (delivery.stops || []).find(s => s.stop_type === 'pickup' && s.hub_slug === hubSlug);
+        if (!stop) return null;
+
+        stop.partner_staged = true;
+        stop.partner_staged_at = new Date().toISOString();
+        stop.scheduled_window = `Staged ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+        recomputeDeliveryHeadline(delivery);
+        state.activeDeliveryCode = delivery.batch_code;
+
+        try {
+          const res = await fetch(`/partner/batches/${encodeURIComponent(delivery.id || delivery.batch_code)}/verify_crates`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {})
+            },
+            body: JSON.stringify({ hub_slug: hubSlug, route_stop_id: stop.id })
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.delivery) Object.assign(delivery, json.delivery);
+          }
+        } catch (e) {}
+
+        const partnerShort = MESH_HUB_CATALOG[hubSlug]?.shortName || stop.partner_name;
+        state.activityLog.unshift({
+          ts: new Date().toISOString(),
+          text: `${partnerShort} staged ${delivery.batch_code} → dispatched to ${delivery.assigned_volunteer_name}`
+        });
+        writeState(state, 'partner_crates_staged', { batchCode: delivery.batch_code, hubSlug, allStaged: delivery.all_partners_staged });
+        return delivery;
+      }
+
+      async function confirmVolunteerStop(batchCode, stopNumber) {
+        const state = readState();
+        const delivery = state.deliveries.find(d => d.batch_code === batchCode) || state.deliveries.find(d => d.batch_code === state.activeDeliveryCode) || state.deliveries[0];
+        if (!delivery) return null;
+        const stop = (delivery.stops || []).find(s => Number(s.stop_number) === Number(stopNumber));
+        if (!stop) return null;
+
+        const nowLabel = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        if (stop.stop_type === 'dropoff') {
+          stop.state = 'completed';
+          stop.confirmed_badge_text = `✓ Delivered ${nowLabel}`;
+          delivery.state = 'delivered';
+          delivery.milestone_step = 4;
+          const lbs = Math.max(15, Math.round(Number(delivery.total_weight_lbs) || 28));
+          state.metrics.localHouseholdsMonthly += 1;
+          state.metrics.localSurplusLbs += lbs;
+          state.metrics.networkHouseholdsMonthly += 1;
+          state.metrics.networkSurplusLbs += lbs;
+          state.metrics.householdPiiBytes = 0;
+        } else {
+          stop.partner_staged = true;
+          stop.state = 'confirmed';
+          stop.confirmed_badge_text = `✓ Picked Up ${nowLabel}`;
+          stop.scheduled_window = nowLabel;
+        }
+        recomputeDeliveryHeadline(delivery);
+        state.activeDeliveryCode = delivery.batch_code;
+
+        try {
+          const res = await fetch(`/volunteer/routes/${encodeURIComponent(delivery.id || delivery.batch_code)}/route_stops/${stop.stop_number}/confirm_stop`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {})
+            },
+            body: JSON.stringify({ stop_number: stop.stop_number })
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.delivery) Object.assign(delivery, json.delivery);
+          }
+        } catch (e) {}
+
+        state.activityLog.unshift({
+          ts: new Date().toISOString(),
+          text: stop.stop_type === 'dropoff'
+            ? `${delivery.assigned_volunteer_name} completed ${delivery.batch_code} → Member, Partner, Local Node & Federation Telemetry updated (0B PII)`
+            : `${delivery.assigned_volunteer_name} picked up Stop #${stop.stop_number} (${stop.title}) on ${delivery.batch_code}`
+        });
+        writeState(state, stop.stop_type === 'dropoff' ? 'delivery_completed' : 'volunteer_stop_confirmed', {
+          batchCode: delivery.batch_code,
+          stopNumber: stop.stop_number
+        });
+        return delivery;
+      }
+
+      async function claimVolunteerShift(shiftCode) {
+        const state = readState();
+        const shift = (state.shifts || []).find(s => s.shift_code === shiftCode);
+        if (!shift) return null;
+
+        let volunteerName = shift.volunteer_name || 'Elena R.';
+        try {
+          const sso = JSON.parse(sessionStorage.getItem('common_need_decidim_sso') || 'null');
+          if (sso && sso.name && sso.userType === 'volunteer') volunteerName = sso.name;
+        } catch (e) {}
+
+        shift.state = 'claimed';
+        shift.volunteer_name = volunteerName;
+        shift.status_badge = 'Signed Up ✓';
+        state.metrics.localShiftFillPct = Math.min(100, Number((state.metrics.localShiftFillPct + 1.8).toFixed(1)));
+        state.metrics.networkShiftFillPct = Math.min(100, Number((state.metrics.networkShiftFillPct + 0.4).toFixed(1)));
+
+        (state.deliveries || []).forEach(d => {
+          if (d.assigned_loop_key === shift.loop_key && d.state !== 'delivered') {
+            d.assigned_volunteer_name = volunteerName;
+            recomputeDeliveryHeadline(d);
+          }
+        });
+
+        try {
+          await fetch(`/volunteer/shifts/${encodeURIComponent(shiftCode)}/claim_shift`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {})
+            }
+          });
+        } catch (e) {}
+
+        writeState(state, 'volunteer_shift_claimed', { shiftCode, volunteerName });
+        return shift;
+      }
+
+      async function approvePartnerOrganization(partnerId, name, ein, slug) {
+        const state = readState();
+        if (!state.approvedPartners.some(p => p.slug === slug)) {
+          state.approvedPartners.push({ id: partnerId, name, ein, slug });
+          state.metrics.localHubsCount += 1;
+        }
+        try {
+          if (partnerId) {
+            await fetch(`/admin/partner_applications/${partnerId}/approve`, {
+              method: 'POST',
+              headers: {
+                'Accept': 'application/json',
+                ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {})
+              }
+            });
+          }
+        } catch (e) {}
+        writeState(state, 'partner_approved', { name, slug });
+      }
+
+      async function resolveModerationFlag(flagId) {
+        const state = readState();
+        if (!state.resolvedFlags.includes(flagId)) state.resolvedFlags.push(flagId);
+        try {
+          await fetch(`/admin/moderations/${flagId}/resolve`, {
+            method: 'POST',
+            headers: {
+              'Accept': 'application/json',
+              ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {})
+            }
+          });
+        } catch (e) {}
+        writeState(state, 'moderation_resolved', { flagId });
+      }
+
+      async function dispatchInterNodeTransfer(reqId, reqCode, summary) {
+        const state = readState();
+        if (!state.dispatchedRequests.includes(reqCode)) {
+          state.dispatchedRequests.push(reqCode);
+          state.metrics.openAreaRequestsCount = Math.max(0, state.metrics.openAreaRequestsCount - 1);
+        }
+        try {
+          if (reqId) {
+            await fetch(`/federation/inter_node_requests/${reqId}/dispatch_transfer`, {
+              method: 'POST',
+              headers: {
+                'Accept': 'application/json',
+                ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {})
+              }
+            });
+          }
+        } catch (e) {}
+        writeState(state, 'inter_node_transfer_dispatched', { reqCode, summary });
+      }
+
+      async function peerFederatedNode(name, domain, mode, osm) {
+        const state = readState();
+        state.metrics.peeredNodesCount += 1;
+        const code = `#NODE-${state.metrics.peeredNodesCount}`;
+        state.peeredNodes.unshift({ code, name, domain, mode, osm });
+        try {
+          await fetch('/federation/federated_nodes', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {})
+            },
+            body: JSON.stringify({ name, domain, deployment_mode: mode, osrm_region: osm })
+          });
+        } catch (e) {}
+        writeState(state, 'federated_node_peered', { code, name, domain });
+        return { code, name, domain, mode, osm };
+      }
+
+      function castVote(key) {
+        const state = readState();
+        if (key === 'net-88') {
+          state.votes.net_88 = Math.max(3843, (state.votes.net_88 || 3842) + 1);
+        } else if (key === 'local-oak-09') {
+          state.votes.local_oak_09 = true;
+        }
+        writeState(state, 'vote_cast', { key });
+      }
+
+      function selectPartnerHub(slug) {
+        selectedPartnerHubSlug = slug || 'all';
+        renderPartnerView(readState());
+      }
+
+      function selectVolunteerLoop(loopKey) {
+        selectedVolunteerLoop = loopKey || 'all';
+        renderVolunteerView(readState());
+      }
+
+      function renderMemberDeliveryBanner(state) {
+        const delivery = (state.deliveries || []).find(d => d.batch_code === state.activeDeliveryCode) || (state.deliveries || [])[0];
+        if (!delivery) return;
+
+        const shiftEl = document.getElementById('banner-shift-code');
+        const headEl = document.getElementById('banner-window-headline');
+        const expTitle = document.getElementById('expanded-window-title');
+        const expStops = document.getElementById('expanded-stops-away');
+        if (shiftEl) shiftEl.textContent = `${delivery.batch_code} • ${delivery.shift_code}`;
+        if (headEl) headEl.textContent = delivery.window_headline;
+        if (expTitle) expTitle.textContent = delivery.expanded_window_title;
+        if (expStops) expStops.textContent = delivery.expanded_stops_away;
+
+        const step = Number(delivery.milestone_step) || 1;
+        const milestoneConfigs = [
+          { id: 'milestone-step-1', num: 1, doneText: '1. Order Routed ✓', waitText: '1. Order Routed' },
+          { id: 'milestone-step-2', num: 2, doneText: '2. Crates Staged ✓', waitText: '2. Partner Staging' },
+          { id: 'milestone-step-3', num: 3, doneText: '3. Next Stop ✓', waitText: '3. Next Stop' },
+          { id: 'milestone-step-4', num: 4, doneText: '4. Delivered ✓', waitText: '4. Delivered' }
+        ];
+        milestoneConfigs.forEach(cfg => {
+          const el = document.getElementById(cfg.id);
+          if (!el) return;
+          if (step >= cfg.num) {
+            el.style.background = 'var(--lime-primary)';
+            el.style.color = 'var(--bg-outer)';
+            el.style.fontWeight = '800';
+            el.style.opacity = '1';
+            el.textContent = cfg.doneText;
+          } else if (step + 1 === cfg.num) {
+            el.style.background = 'var(--olive-badge)';
+            el.style.color = 'var(--text-white)';
+            el.style.fontWeight = '700';
+            el.style.opacity = '1';
+            el.style.border = '1px solid var(--lime-bright)';
+            el.textContent = cfg.waitText;
+          } else {
+            el.style.background = 'var(--bg-outer)';
+            el.style.color = 'var(--text-cream)';
+            el.style.fontWeight = '500';
+            el.style.opacity = '0.7';
+            el.style.border = 'none';
+            el.textContent = cfg.waitText;
+          }
+        });
+
+        const stopsContainer = document.getElementById('member-delivery-stops-list');
+        if (stopsContainer && Array.isArray(delivery.stops) && delivery.stops.length) {
+          stopsContainer.innerHTML = delivery.stops.map(s => {
+            const isDrop = s.stop_type === 'dropoff';
+            if (isDrop) {
+              return `
+                <div style="background:var(--olive-badge); padding:8px; border-radius:8px; border:1.5px solid var(--lime-bright);">
+                  <div style="display:flex; justify-content:space-between; font-weight:800;">
+                    <span>${s.state === 'completed' ? '✓' : '●'} Stop ${s.stop_number}: ${escapeNavHtml(s.title)}</span>
+                    <span id="member-stop-3-window" style="color:var(--lime-bright); font-family:monospace;">${escapeNavHtml(s.state === 'completed' ? 'DELIVERED ✓' : (s.scheduled_window || '2:35–2:50 PM'))}</span>
+                  </div>
+                  <div id="live-handoff-note" style="font-size:10.5px; color:var(--lime-bright); font-family:monospace; margin-top:2px;">
+                    ${escapeNavHtml(delivery.handoff_instructions || s.handoff_note || 'Handoff: Walk up 4 porch steps & wait 60s')}
+                  </div>
+                </div>
+              `;
+            }
+            const pickedUp = s.state === 'confirmed' || s.state === 'completed';
+            const staged = !!s.partner_staged;
+            const icon = pickedUp ? '✓' : (staged ? '🟢' : '⏳');
+            const statusText = pickedUp
+              ? `Picked up by ${delivery.assigned_volunteer_name}`
+              : (staged ? `Crates staged at ramp • ${delivery.assigned_volunteer_name} en route` : `Order sent to ${s.partner_name || s.title} — awaiting staging`);
+            const timeLabel = pickedUp ? (s.scheduled_window || 'Picked Up') : (staged ? 'STAGED ✓' : 'PENDING');
+            return `
+              <div style="background:var(--bg-outer); padding:8px; border-radius:8px; border:1px solid ${pickedUp || staged ? 'var(--lime-bright)' : 'rgba(255,255,255,0.22)'};">
+                <div style="display:flex; justify-content:space-between; font-weight:700; gap:6px;">
+                  <span>${icon} Stop ${s.stop_number}: ${escapeNavHtml(s.title)}</span>
+                  <span style="color:${pickedUp || staged ? 'var(--lime-bright)' : 'var(--olive-border)'}; font-family:monospace; flex-shrink:0;">${escapeNavHtml(timeLabel)}</span>
+                </div>
+                <div style="font-size:10.5px; color:var(--text-cream); margin-top:2px;">
+                  ${escapeNavHtml(statusText)}${s.parcel_summary ? ' • ' + escapeNavHtml(s.parcel_summary.replace(/^Pull from Shelf:\s*/i, '')) : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderPartnerView(state) {
+        const filterBar = document.getElementById('partner-org-filter-bar');
+        const listEl = document.getElementById('partner-handoff-batches-list');
+        if (!listEl) return;
+
+        // Gather all partner hubs (4 core + any newly approved partners)
+        const hubs = [
+          { slug: 'all', label: 'All Partner Hubs' },
+          { slug: 'east-oakland', label: 'East Oakland Pantry' },
+          { slug: 'west-county', label: 'West County Sanctuary' },
+          { slug: 'fruitvale', label: 'Fruitvale Hub' },
+          { slug: 'san-antonio', label: 'San Antonio Center' }
+        ];
+        (state.approvedPartners || []).forEach(p => {
+          if (!hubs.some(h => h.slug === p.slug)) hubs.push({ slug: p.slug, label: p.name });
+        });
+
+        // Count pending staging tickets per hub
+        const pendingByHub = {};
+        (state.deliveries || []).forEach(d => {
+          (d.stops || []).filter(s => s.stop_type === 'pickup' && !s.partner_staged && d.state !== 'delivered').forEach(s => {
+            pendingByHub[s.hub_slug] = (pendingByHub[s.hub_slug] || 0) + 1;
+          });
+        });
+
+        if (filterBar) {
+          filterBar.innerHTML = hubs.map(h => {
+            const count = h.slug === 'all'
+              ? Object.values(pendingByHub).reduce((a, b) => a + b, 0)
+              : (pendingByHub[h.slug] || 0);
+            const active = selectedPartnerHubSlug === h.slug ? ' active' : '';
+            return `<button type="button" class="cat-pill${active}" data-partner-hub-filter="${escapeNavHtml(h.slug)}" onclick="CommonNeedMesh.selectPartnerHub('${escapeJsArg(h.slug)}')">${escapeNavHtml(h.label)}${count > 0 ? ` (${count} new)` : ''}</button>`;
+          }).join('');
+        }
+
+        const subtitleEl = document.getElementById('partner-hub-org-subtitle');
+        if (subtitleEl) {
+          const activeHub = MESH_HUB_CATALOG[selectedPartnerHubSlug];
+          subtitleEl.textContent = activeHub
+            ? `${activeHub.title} • <%= current_local_node_code %>`
+            : `All Peered Partner Hubs • <%= current_local_node_code %>`;
+        }
+
+        const kpiSurplus = document.getElementById('partner-kpi-surplus');
+        if (kpiSurplus && state.metrics) {
+          kpiSurplus.textContent = `${state.metrics.localSurplusLbs.toLocaleString()} lbs / mo`;
+        }
+
+        const cards = [];
+        (state.deliveries || []).forEach(d => {
+          (d.stops || []).filter(s => s.stop_type === 'pickup').forEach(stop => {
+            if (selectedPartnerHubSlug !== 'all' && stop.hub_slug !== selectedPartnerHubSlug) return;
+            const pickedUp = stop.state === 'confirmed' || stop.state === 'completed';
+            const delivered = d.state === 'delivered';
+            const staged = !!stop.partner_staged;
+
+            let statusTag = '🔔 New Member Order — Pull & Stage';
+            let statusColor = 'var(--lime-bright)';
+            if (delivered) {
+              statusTag = '✓ Delivered to Household';
+            } else if (pickedUp) {
+              statusTag = `✓ Picked Up by ${d.assigned_volunteer_name}`;
+            } else if (staged) {
+              statusTag = `🟢 Staged • ${d.assigned_volunteer_name} Dispatched`;
+            }
+
+            const btnHtml = delivered
+              ? `<button type="button" class="olive-badge" style="width:100%; padding:10px; text-align:center;" disabled>✓ Order Completed &amp; Delivered</button>`
+              : pickedUp
+                ? `<button type="button" class="olive-badge" style="width:100%; padding:10px; text-align:center;" disabled>✓ Handed Off to ${escapeNavHtml(d.assigned_volunteer_name)}</button>`
+                : staged
+                  ? `<button type="button" class="olive-badge" style="width:100%; padding:10px; text-align:center; border-color:var(--lime-bright);" disabled>✓ Crates Verified &amp; Staged at Ramp (Volunteer Notified)</button>`
+                  : `<button type="button" class="cta-olive-btn" style="padding:11px;" data-stage-batch="${escapeNavHtml(d.batch_code)}" data-stage-hub="${escapeNavHtml(stop.hub_slug)}" onclick="CommonNeedMesh.stagePartnerStop('${escapeJsArg(d.batch_code)}', '${escapeJsArg(stop.hub_slug)}').then(() => showToast('Crates staged at ${escapeJsArg(MESH_HUB_CATALOG[stop.hub_slug]?.shortName || stop.title)} — ${escapeJsArg(d.assigned_volunteer_name)} notified!'))">✓ Crates Verified &amp; Staged at Loading Ramp</button>`;
+
+            cards.push(`
+              <div class="dark-card partner-batch-card" data-batch-code="${escapeNavHtml(d.batch_code)}" data-hub-slug="${escapeNavHtml(stop.hub_slug)}">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px; flex-wrap:wrap;">
+                  <span class="cat-tag-chip" style="margin:0;">${escapeNavHtml(d.batch_code)} • ${escapeNavHtml(MESH_HUB_CATALOG[stop.hub_slug]?.shortName || stop.title)}</span>
+                  <span style="font-size:11px; color:${statusColor}; font-weight:600;">${escapeNavHtml(statusTag)}</span>
+                </div>
+                <div class="item-title" style="font-size:15px;">${escapeNavHtml(d.assigned_volunteer_name)} • Volunteer Courier (${escapeNavHtml(d.shift_code)})</div>
+                <div class="mono-sub">Stop #${stop.stop_number} Pickup • ${escapeNavHtml(d.handoff_instructions || 'Standard handoff')}</div>
+                <div class="item-lime-card" style="margin-bottom:12px;">
+                  <div style="font-size:12.5px;"><strong>${escapeNavHtml(stop.parcel_summary || 'Pull from Shelf: Solidarity Care Parcel')}</strong></div>
+                </div>
+                ${btnHtml}
+              </div>
+            `);
+          });
+        });
+
+        listEl.innerHTML = cards.length
+          ? cards.join('')
+          : `<div class="dark-card" style="text-align:center; padding:18px; color:rgba(244,247,232,0.72); font-size:12.5px;">No incoming member orders routed to this partner hub yet. Orders containing items from this hub will appear here live.</div>`;
+      }
+
+      function renderVolunteerView(state) {
+        const filterBar = document.getElementById('volunteer-loop-filter-bar');
+        const routeFrame = document.getElementById('volunteer-route-frame');
+        const shiftsList = document.getElementById('vol-shifts-list');
+
+        const loops = [
+          { key: 'all', label: 'All Routes' },
+          { key: 'east_oakland', label: 'Marcus Vance (#OAK-409)' },
+          { key: 'fruitvale', label: 'Elena R. (#OAK-412)' }
+        ];
+        if (filterBar) {
+          filterBar.innerHTML = loops.map(l => {
+            const count = (state.deliveries || []).filter(d => d.state !== 'delivered' && (l.key === 'all' || d.assigned_loop_key === l.key)).length;
+            const active = selectedVolunteerLoop === l.key ? ' active' : '';
+            return `<button type="button" class="cat-pill${active}" data-volunteer-loop-filter="${l.key}" onclick="CommonNeedMesh.selectVolunteerLoop('${l.key}')">${escapeNavHtml(l.label)}${count > 0 ? ` (${count})` : ''}</button>`;
+          }).join('');
+        }
+
+        const matchingDeliveries = (state.deliveries || []).filter(d => selectedVolunteerLoop === 'all' || d.assigned_loop_key === selectedVolunteerLoop);
+        const activeDelivery = matchingDeliveries.find(d => d.batch_code === state.activeDeliveryCode) || matchingDeliveries[0] || (state.deliveries || [])[0];
+
+        if (activeDelivery) {
+          const batchEl = document.getElementById('vol-batch-code-badge');
+          const subEl = document.getElementById('vol-route-subtitle');
+          const counterEl = document.getElementById('vol-stops-counter');
+          const bannerTitle = document.getElementById('vol-route-banner-title');
+          const doneCount = (activeDelivery.stops || []).filter(s => s.state === 'confirmed' || s.state === 'completed').length;
+          const totalCount = Math.max(1, (activeDelivery.stops || []).length);
+
+          if (batchEl) batchEl.textContent = activeDelivery.batch_code;
+          if (subEl) subEl.textContent = `${activeDelivery.route_title} • ${activeDelivery.assigned_volunteer_name}`;
+          if (counterEl) counterEl.textContent = `${doneCount}/${totalCount} Stops Done`;
+          if (bannerTitle) bannerTitle.textContent = `Active Courier: ${activeDelivery.assigned_volunteer_name} (${activeDelivery.shift_code})`;
+        }
+
+        if (routeFrame) {
+          if (!matchingDeliveries.length) {
+            routeFrame.innerHTML = `<div class="dark-card" style="text-align:center; padding:18px; color:rgba(244,247,232,0.72); font-size:12.5px;">No routes assigned to this volunteer loop yet.</div>`;
+          } else {
+            routeFrame.innerHTML = matchingDeliveries.slice(0, 4).map(d => {
+              const headerPill = `
+                <div style="display:flex; justify-content:space-between; align-items:center; margin:8px 0 6px; padding:0 2px;">
+                  <span class="cat-tag-chip" style="margin:0;">${escapeNavHtml(d.batch_code)} • ${escapeNavHtml(d.assigned_volunteer_name)}</span>
+                  <span class="mono-sub" style="margin:0; color:${d.state === 'delivered' ? 'var(--lime-bright)' : (d.all_partners_staged ? 'var(--lime-bright)' : 'var(--olive-border)')};">
+                    ${d.state === 'delivered' ? '✓ DELIVERED' : (d.all_partners_staged ? '🟢 READY FOR PICKUP' : '⏳ AWAITING PARTNER STAGING')}
+                  </span>
+                </div>
+              `;
+              const stopCards = (d.stops || []).map(stop => {
+                const isDrop = stop.stop_type === 'dropoff';
+                const isDone = stop.state === 'confirmed' || stop.state === 'completed';
+                const stagedBadge = !isDrop
+                  ? (stop.partner_staged
+                      ? '<span style="color:var(--lime-bright); font-weight:700;">🟢 Crates Staged at Ramp</span>'
+                      : '<span style="color:var(--olive-border); font-weight:700;">⏳ Waiting on Partner to Stage</span>')
+                  : '';
+
+                let actionEl = '';
+                if (isDone) {
+                  actionEl = `<span class="mono-sub" style="margin:0; border:1px solid var(--lime-bright);">${escapeNavHtml(stop.confirmed_badge_text || '✓ Confirmed')}</span>`;
+                } else if (isDrop) {
+                  actionEl = `<button class="olive-badge" style="cursor:pointer; border-color:var(--lime-bright);" data-action="click->offline-sync#confirmStop" data-stop-number="${stop.stop_number}" data-vol-batch="${escapeNavHtml(d.batch_code)}" onclick="CommonNeedMesh.confirmVolunteerStop('${escapeJsArg(d.batch_code)}', ${stop.stop_number}).then(() => showToast('Stop #${stop.stop_number} delivered! Member, Partner, Local Node & Federation Telemetry updated.'))">✓ Complete Dropoff</button>`;
+                } else {
+                  actionEl = `<button class="olive-badge" style="cursor:pointer; border-color:var(--lime-bright);" data-action="click->offline-sync#confirmStop" data-stop-number="${stop.stop_number}" data-vol-batch="${escapeNavHtml(d.batch_code)}" onclick="CommonNeedMesh.confirmVolunteerStop('${escapeJsArg(d.batch_code)}', ${stop.stop_number}).then(() => showToast('Pickup confirmed at ${escapeJsArg(stop.title)}! Member window recalculated.'))">✓ Confirm Pickup</button>`;
+                }
+
+                return `
+                  <div class="dark-card" data-offline-sync-target="stopCard" data-stop-number="${stop.stop_number}" data-batch-code="${escapeNavHtml(d.batch_code)}">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px;">
+                      <span class="mono-sub" style="margin:0;">STOP ${stop.stop_number} • ${isDrop ? 'HOUSEHOLD DROPOFF' : 'PARTNER PICKUP'}</span>
+                      ${actionEl}
+                    </div>
+                    <div style="font-size:14px; font-weight:800; margin-bottom:4px;">${escapeNavHtml(stop.title)}</div>
+                    <div class="mono-sub">${escapeNavHtml(isDrop ? (d.handoff_instructions || stop.subtitle || '') : (stop.subtitle || ''))}</div>
+                    ${stop.parcel_summary ? `
+                      <div class="item-lime-card" style="flex-direction:column; align-items:flex-start; font-size:12px;">
+                        <div>${escapeNavHtml(stop.parcel_summary)}</div>
+                        <div style="font-size:11px; margin-top:4px;">${stagedBadge}</div>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('');
+              return headerPill + stopCards;
+            }).join('');
+          }
+        }
+
+        if (shiftsList && Array.isArray(state.shifts)) {
+          shiftsList.innerHTML = state.shifts.map(sh => {
+            const isClaimed = sh.state === 'claimed' || sh.state === 'completed';
+            return `
+              <div class="dark-card">
+                <div style="font-size:14px; font-weight:800; margin-bottom:4px;">${escapeNavHtml(sh.shift_title)}</div>
+                <div class="mono-sub">${escapeNavHtml(sh.pickup_address || '')} • Volunteer: ${escapeNavHtml(sh.volunteer_name || 'Open')}</div>
+                <div class="item-lime-card" style="margin:8px 0;">
+                  <span style="font-size:12px;">Loop Hubs: ${escapeNavHtml((sh.covered_hub_slugs || []).map(s => MESH_HUB_CATALOG[s]?.shortName || s).join(', '))}</span>
+                  ${isClaimed
+                    ? `<span class="olive-badge">Signed Up ✓</span>`
+                    : `<button class="olive-badge" style="cursor:pointer;" onclick="CommonNeedMesh.claimVolunteerShift('${escapeJsArg(sh.shift_code)}').then(() => showToast('Claimed ${escapeJsArg(sh.shift_title)}! Future loop orders now route to you.'))">+ Sign Up for Shift</button>`}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderLocalNodeAndFederationViews(state) {
+        const m = state.metrics || {};
+        const setText = (id, text) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = text;
+        };
+
+        setText('ln-kpi-surplus', `${(m.localSurplusLbs || 1840).toLocaleString()} lbs / mo`);
+        setText('ln-kpi-fill-rate', `${m.localShiftFillPct || 94.2}% (Zero Gap)`);
+        setText('ln-stat-hubs', `${m.localHubsCount || 4} Community Hubs`);
+        setText('ln-stat-households', `${(m.localHouseholdsMonthly || 312).toLocaleString()} Families`);
+        setText('ln-stat-fill-rate', `${m.localShiftFillPct || 94.2}%`);
+
+        setText('net-kpi-households', `${(m.networkHouseholdsMonthly || 4280).toLocaleString()} Homes`);
+        setText('net-avg-fill-rate', `${m.networkShiftFillPct || 95.4}% Filled`);
+        setText('net-kpi-surplus', `${(m.networkSurplusLbs || 24680).toLocaleString()} lbs`);
+        setText('net-kpi-pii', '0 Bytes');
+        setText('central-node-count-badge', `${m.peeredNodesCount || 14} NODES PEERED`);
+        setText('central-open-requests-val', `${m.openAreaRequestsCount ?? 3} Active Tickets`);
+
+        const feedEl = document.getElementById('ln-live-activity-feed');
+        if (feedEl && Array.isArray(state.activityLog) && state.activityLog.length) {
+          feedEl.innerHTML = state.activityLog.slice(0, 6).map(item => `
+            <div style="background:var(--bg-outer); padding:7px 9px; border-radius:6px; font-size:11px; color:var(--text-cream); border-left:3px solid var(--lime-bright);">
+              ${escapeNavHtml(item.text)}
+            </div>
+          `).join('');
+        }
+
+        const approveBtn = document.getElementById('ln-approve-fruitvale-btn');
+        if (approveBtn && (state.approvedPartners || []).some(p => p.slug === 'fruitvale-senior-lunch')) {
+          approveBtn.textContent = '✓ Approved on Node';
+          approveBtn.disabled = true;
+        }
+
+        const flagBtn = document.getElementById('ln-resolve-flag-btn');
+        if (flagBtn && (state.resolvedFlags || []).includes(1)) {
+          flagBtn.textContent = '✓ Resolved';
+          flagBtn.disabled = true;
+        }
+
+        const reqNotice = document.getElementById('ln-inter-node-notice');
+        if (reqNotice && (state.dispatchedRequests || []).includes('REQ #401')) {
+          reqNotice.classList.remove('hidden');
+          reqNotice.textContent = '🌐 Federation Inter-Node Transfer REQ #401 dispatched from #OAK-01 & #BER-04 → #RCH-03';
+        }
+      }
+
+      function renderAllRoles(state, eventType, meta) {
+        renderMemberDeliveryBanner(state);
+        renderPartnerView(state);
+        renderVolunteerView(state);
+        renderLocalNodeAndFederationViews(state);
+      }
+
+      function applyServerBroadcast(payload) {
+        if (!payload) return;
+        const state = readState();
+        if (payload.delivery) {
+          const idx = state.deliveries.findIndex(d => d.batch_code === payload.delivery.batch_code);
+          if (idx >= 0) {
+            state.deliveries[idx] = payload.delivery;
+          } else {
+            state.deliveries.unshift(payload.delivery);
+          }
+          state.activeDeliveryCode = payload.delivery.batch_code;
+        }
+        if (payload.telemetry && state.metrics) {
+          state.metrics.networkHouseholdsMonthly = payload.telemetry.total_households_served_monthly || state.metrics.networkHouseholdsMonthly;
+          state.metrics.networkSurplusLbs = payload.telemetry.total_surplus_rescued_lbs || state.metrics.networkSurplusLbs;
+          state.metrics.networkShiftFillPct = payload.telemetry.avg_shift_fill_rate_pct || state.metrics.networkShiftFillPct;
+          state.metrics.householdPiiBytes = 0;
+        }
+        try { localStorage.setItem(MESH_STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        renderAllRoles(state, payload.event || 'server_broadcast', payload);
+      }
+
+      if (bc) {
+        bc.onmessage = (ev) => {
+          if (ev && ev.data && ev.data.state) {
+            renderAllRoles(ev.data.state, ev.data.type, ev.data.meta || {});
+          }
+        };
+      }
+
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === MESH_STORAGE_KEY && ev.newValue) {
+          try {
+            renderAllRoles(JSON.parse(ev.newValue), 'storage_sync', {});
+          } catch (e) {}
+        }
+      });
+
+      function init() {
+        const state = readState();
+        renderAllRoles(state, 'init', {});
+      }
+
+      return {
+        init,
+        readState,
+        inferHubSlug,
+        placeMemberOrder,
+        stagePartnerStop,
+        confirmVolunteerStop,
+        claimVolunteerShift,
+        approvePartnerOrganization,
+        resolveModerationFlag,
+        dispatchInterNodeTransfer,
+        peerFederatedNode,
+        castVote,
+        selectPartnerHub,
+        selectVolunteerLoop,
+        applyServerBroadcast,
+        renderAllRoles
+      };
+    })();
+    window.CommonNeedMesh = CommonNeedMesh;
+
     initPartnerOrganizingHub();
     syncLiveSurplusAndEventsToMemberPwa();
+    CommonNeedMesh.init();
     window.addEventListener('storage', (ev) => {
       if (!ev.key || ev.key.startsWith('common_need_live_') || ev.key.startsWith('common_need_org_')) {
         syncLiveSurplusAndEventsToMemberPwa();

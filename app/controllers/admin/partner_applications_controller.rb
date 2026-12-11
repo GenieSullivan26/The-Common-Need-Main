@@ -26,7 +26,9 @@ module Admin
       org = PartnerOrganization.find(params[:id])
       authorize org, :approve?
       org.verify!(by: Current.user)
-      render json: { status: "verified", id: org.id, verified_by_id: Current.user.id, verified_at: org.verified_at }
+      Rails.cache.delete("local_node_analytics:#{CommonNeed.local_node_code}") if defined?(Rails) && Rails.respond_to?(:cache) && Rails.cache
+      SolidarityMeshChannel.broadcast_partner_approved(org)
+      render json: { status: "verified", id: org.id, name: org.name, verified_by_id: Current.user.id, verified_at: org.verified_at }
     end
 
     def suspend
