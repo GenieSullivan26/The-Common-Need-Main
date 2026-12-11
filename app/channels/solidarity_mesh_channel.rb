@@ -166,8 +166,8 @@ class SolidarityMeshChannel < ApplicationCable::Channel
           id: request_record.id,
           request_code: request_record.request_code,
           requesting_node_code: request_record.requesting_node_code,
-          supplying_node_codes: Array(request_record.supplying_node_codes),
-          resource_summary: request_record.resource_summary,
+          source_node_codes: Array(request_record.source_node_codes),
+          need_summary: request_record.need_summary,
           state: request_record.state
         },
         household_pii_bytes: 0,

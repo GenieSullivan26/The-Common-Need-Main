@@ -74,13 +74,13 @@ class MeshStateController < ApplicationController
         { id: p.id, name: p.name, ein_number: p.ein_number, hub_address: p.hub_address, status: p.verification_status }
       end,
       moderation_flags: ModerationFlag.order(:id).map do |f|
-        { id: f.id, title: f.title, description: f.description, state: f.state }
+        { id: f.id, title: f.title, reason: f.reason, status: f.status }
       end,
       governance_proposals: GovernanceProposal.order(:id).map do |g|
         { id: g.id, reference_code: g.reference_code, scope_type: g.scope_type, title: g.title, support_votes_count: g.support_votes_count, oppose_votes_count: g.oppose_votes_count }
       end,
       inter_node_requests: InterNodeRequest.order(:id).map do |r|
-        { id: r.id, request_code: r.request_code, requesting_node_code: r.requesting_node_code, resource_summary: r.resource_summary, state: r.state }
+        { id: r.id, request_code: r.request_code, requesting_node_code: r.requesting_node_code, need_summary: r.need_summary, state: r.state }
       end,
       node_analytics: analytics,
       federation_telemetry: telemetry
