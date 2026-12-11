@@ -71,7 +71,8 @@ jobs:
           DB_PASSWORD: solidarity_ci_password
           OSRM_OFFLINE_ONLY: "true"
         run: |
-          bundle exec rspec --format documentation
+          bundle exec rspec --format documentation > /tmp/ci_rspec.out 2> /tmp/ci_rspec.err || { cat /tmp/ci_rspec.out /tmp/ci_rspec.err; python3 -c 'txt=open("/tmp/ci_rspec.out").read(); idx=txt.find("Failures:"); s=(txt[idx:] if idx>=0 else (open("/tmp/ci_rspec.err").read()+txt))[:1600].replace("\n"," | "); [print(f"::error::{s[i:i+380]}") for i in range(0,len(s),380)]'; exit 1; }
+          cat /tmp/ci_rspec.out
 
       - name: Export Seeded Rails 8 5-Role PWA for GitHub Pages
         env:
