@@ -3,11 +3,11 @@
 class CreateSolidCacheEntries < ActiveRecord::Migration[8.0]
   def change
     create_table :solid_cache_entries do |t|
-      t.binary :key, limit: 1024, null: false
-      t.binary :value, limit: 536_870_912, null: false
+      t.binary :key, null: false
+      t.binary :value, null: false
       t.datetime :created_at, null: false
-      t.integer :key_hash, limit: 8, null: false
-      t.integer :byte_size, limit: 4, null: false
+      t.bigint :key_hash, null: false
+      t.integer :byte_size, null: false
     end
 
     add_index :solid_cache_entries, :byte_size
