@@ -28,9 +28,9 @@ class VolunteerAssignmentService
       loop_key = matched_shift.loop_key.presence || infer_loop_key
       defaults = LOOP_DEFAULTS.fetch(loop_key, LOOP_DEFAULTS["east_oakland"])
       return Assignment.new(
-        volunteer: matched_shift.user || fallback_volunteer_user,
+        volunteer: matched_shift.user,
         volunteer_name: matched_shift.user&.name.presence || defaults[:volunteer_name],
-        shift_code: normalize_shift_code(matched_shift.shift_code),
+        shift_code: normalize_shift_code(matched_shift.shift_code, defaults[:shift_code]),
         loop_key: loop_key,
         route_title: matched_shift.shift_title.presence || defaults[:route_title],
         timebank_entry: matched_shift
@@ -40,7 +40,7 @@ class VolunteerAssignmentService
     loop_key = infer_loop_key
     defaults = LOOP_DEFAULTS.fetch(loop_key, LOOP_DEFAULTS["east_oakland"])
     Assignment.new(
-      volunteer: fallback_volunteer_user,
+      volunteer: loop_key == "east_oakland" ? fallback_volunteer_user : nil,
       volunteer_name: defaults[:volunteer_name],
       shift_code: defaults[:shift_code],
       loop_key: loop_key,
@@ -64,7 +64,7 @@ class VolunteerAssignmentService
       [overlap + claimed_bonus, overlap, shift]
     end
 
-    best_score, best_overlap, best_shift = scored.max_by { |score, overlap, _| [overlap, score] }
+    _, best_overlap, best_shift = scored.max_by { |score, overlap, _| [overlap, score] }
     return best_shift if best_overlap.positive?
 
     target_loop = infer_loop_key
@@ -80,13 +80,13 @@ class VolunteerAssignmentService
     fruitvale_hits > east_hits ? "fruitvale" : "east_oakland"
   end
 
-  def normalize_shift_code(raw)
-    code = raw.to_s.strip
-    return "SHIFT #OAK-409" if code.empty?
+  def normalize_shift_code(raw, fallback_code = "SHIFT #OAK-409")
+    code = raw.to_s.strip.upcase
+    return fallback_code if code.empty?
     return code if code.start_with?("SHIFT #")
-    return "SHIFT ##{code.delete_prefix('#')}" if code.include?("OAK-")
+    return "SHIFT ##{code.delete_prefix('SHIFT-').delete_prefix('#')}" if code.include?("OAK-")
 
-    code == "SHIFT-OAK-412" ? "SHIFT #OAK-412" : "SHIFT #OAK-409"
+    fallback_code
   end
 
   def fallback_volunteer_user

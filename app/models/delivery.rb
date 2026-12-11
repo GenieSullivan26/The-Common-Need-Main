@@ -77,7 +77,7 @@ class Delivery < ApplicationRecord
   end
 
   def volunteer_display_name
-    volunteer&.name.presence || assigned_volunteer_name.presence || "Marcus Vance"
+    assigned_volunteer_name.presence || volunteer&.name.presence || "Marcus Vance"
   end
 
   def recompute_dynamic_window_from_stops!
