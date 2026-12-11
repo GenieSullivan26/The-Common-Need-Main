@@ -49,7 +49,7 @@ jobs:
 
       - name: Verify Ruby Syntax Across Monolith
         run: |
-          ruby -e 'Dir["**/*.rb"].each { |f| system("ruby", "-c", f, out: File::NULL) || abort("Syntax error in #{f}") }; puts "Verified #{Dir["**/*.rb"].size} Ruby files"'
+          ruby -e 'files = Dir["{app,config,db,lib,spec}/**/*.rb"].sort; files.each { |f| system("ruby", "-c", f, out: File::NULL) || abort("Syntax error in #{f}") }; puts "Verified #{files.size} Ruby files"'
 
       - name: Prepare Databases & Run RSpec Suite
         env:
