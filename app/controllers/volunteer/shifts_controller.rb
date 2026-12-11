@@ -24,7 +24,13 @@ module Volunteer
       result = ClaimVolunteerShiftService.new(timebank_entry: shift, user: Current.user).call
 
       if result.success?
-        render json: { status: "claimed", shift_id: shift.shift_code, badge: "Signed Up ✓" }
+        render json: {
+          status: "claimed",
+          shift_id: shift.shift_code,
+          badge: "Signed Up ✓",
+          reassigned_deliveries_count: result.reassigned_deliveries_count,
+          shift: result.timebank_entry.as_mesh_payload
+        }
       else
         render json: { error: result.error }, status: :unprocessable_entity
       end

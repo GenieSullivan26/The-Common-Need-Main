@@ -46,6 +46,9 @@ class PwaPortalController < ApplicationController
     @federated_nodes = FederatedNode.order(:id)
     @inter_node_requests = InterNodeRequest.order(:id)
     @governance_proposals = GovernanceProposal.order(:id)
+    @deliveries = Delivery.includes(:volunteer, :care_basket, route_stops: %i[hub partner_organization]).order(id: :desc).limit(15)
+    @timebank_shifts = TimebankEntry.includes(:user).order(:id)
+    @initial_mesh_state = MeshStateController.build_snapshot
   end
 
   private

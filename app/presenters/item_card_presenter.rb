@@ -53,12 +53,25 @@ class ItemCardPresenter
     fetch_attr(:basket_hub_label, default_hub_label || "East Oakland Hub")
   end
 
+  def hub_slug
+    if item.respond_to?(:hub) && item.hub
+      item.hub.slug
+    else
+      fetch_attr(:hub_slug, infer_hub_slug_from_label(basket_hub_label))
+    end
+  end
+
+  def service_item_id
+    item.respond_to?(:id) ? item.id : fetch_attr(:id)
+  end
+
   def paperwork_template_title
     fetch_attr(:paperwork_template_name) || fetch_attr(:paperwork_template, title)
   end
 
   def as_json(*)
     {
+      id: service_item_id,
       category: category_slug,
       category_chip: category_chip_label,
       title: title,
@@ -68,11 +81,21 @@ class ItemCardPresenter
       button_label: button_label,
       basket_item_name: basket_item_name,
       basket_hub_label: basket_hub_label,
+      hub_slug: hub_slug,
       paperwork_template: paperwork_template_title
     }
   end
 
   private
+
+  def infer_hub_slug_from_label(label)
+    down = label.to_s.downcase
+    return "west-county" if down.include?("west county") || down.include?("sanctuary")
+    return "fruitvale" if down.include?("fruitvale")
+    return "san-antonio" if down.include?("san antonio")
+
+    "east-oakland"
+  end
 
   def fetch_attr(key, default = nil)
     if item.respond_to?(key)

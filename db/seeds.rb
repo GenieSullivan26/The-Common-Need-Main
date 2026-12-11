@@ -598,6 +598,8 @@ module CommonNeedSeeder
       care_basket: basket,
       user: rosa,
       volunteer: marcus,
+      assigned_volunteer_name: "Marcus Vance",
+      assigned_loop_key: "east_oakland",
       shift_code: "SHIFT #OAK-409",
       route_title: "Deep East Oakland → Fruitvale Loop",
       window_headline: "Window: 2:35 PM – 2:50 PM (2 Stops Away)",
@@ -614,7 +616,7 @@ module CommonNeedSeeder
       osrm_polyline: OsrmRoutingService::DEFAULT_POLYLINE,
       osrm_maneuvers: OsrmRoutingService::OFFLINE_MANEUVER_STEPS,
       milestone_step: 2,
-      crates_staged_at_ramp: false,
+      crates_staged_at_ramp: true,
       state: "hubs_loaded"
     )
     delivery1.save!
@@ -624,10 +626,15 @@ module CommonNeedSeeder
         stop_number: 1,
         stop_type: "pickup",
         hub: hubs["east-oakland"],
+        partner_organization: hubs["east-oakland"]&.partner_organization,
         title: "East Oakland Collective Pantry",
         subtitle: "7800 MacArthur Blvd • 4 Crates Loaded",
         address_label: "7800 MacArthur Blvd",
         manifest_summary: "Crates loaded • Window set to 2:35–2:50 PM",
+        parcel_summary: "Pull from Shelf: 4x Produce Bundles, 2x Staple Grain Boxes",
+        items_manifest: [{ "item_name" => "Organic Collard Greens, Kale & Grain Box", "quantity" => 1 }],
+        partner_staged: true,
+        partner_staged_at: Time.current - 20.minutes,
         confirmed_badge_text: "✓ Confirmed 2:12 PM",
         scheduled_window: "2:12 PM",
         confirmed_at: Time.current - 15.minutes,
@@ -639,11 +646,15 @@ module CommonNeedSeeder
         stop_number: 2,
         stop_type: "pickup",
         hub: hubs["west-county"],
+        partner_organization: hubs["west-county"]&.partner_organization,
         title: "West County Mutual Aid Care Hub",
         subtitle: "3115 San Pablo Ave (By 2:30 PM)",
         address_label: "3115 San Pablo Ave",
         manifest_summary: "Consolidating N95 masks • Confirmation narrows your window",
         parcel_summary: "📦 2 sealed medical/hygiene parcels (N95 Masks & Care Kits)",
+        items_manifest: [{ "item_name" => "N95 Particulate Respirator Masks (20-Pack)", "quantity" => 1 }],
+        partner_staged: true,
+        partner_staged_at: Time.current - 10.minutes,
         window_recalc_note: "📝 Confirming pickup recalculates and narrows Stop #3's arrival window.",
         button_label: "✓ Confirm Pickup",
         scheduled_window: "EST. 2:26 PM",
@@ -655,6 +666,7 @@ module CommonNeedSeeder
         stop_number: 3,
         stop_type: "dropoff",
         hub: nil,
+        partner_organization: nil,
         title: "Member Household • 1400 Block of 62nd Ave",
         subtitle: "Handoff: Walk up 4 porch steps & wait 60s at door",
         address_label: "1400 Block of 62nd Ave",
@@ -678,9 +690,11 @@ module CommonNeedSeeder
     delivery2 = Delivery.find_or_initialize_by(batch_code: "BATCH-OAK-412")
     delivery2.assign_attributes(
       user: rosa,
-      volunteer: marcus,
+      volunteer: nil,
+      assigned_volunteer_name: "Elena R.",
+      assigned_loop_key: "fruitvale",
       shift_code: "SHIFT #OAK-412",
-      route_title: "Elena R. (Volunteer Courier Route)",
+      route_title: "Fruitvale & San Antonio Community Loop",
       window_headline: "Pickup at 3:15 PM • Serving 7 neighborhood households in this loop",
       handoff_instructions: "Pull from Shelf: 6x Produce Bundles, 5x Sourdough Loaves, 3x Grain Boxes",
       dropoff_block_label: "Fruitvale & San Antonio Loop",
@@ -689,9 +703,39 @@ module CommonNeedSeeder
       total_distance_miles: 5.4,
       milestone_step: 1,
       crates_staged_at_ramp: false,
-      state: "shift_claimed"
+      state: "awaiting_partner_staging"
     )
     delivery2.save!
+
+    fruitvale_stop = delivery2.route_stops.find_or_initialize_by(stop_number: 1)
+    fruitvale_stop.assign_attributes(
+      stop_type: "pickup",
+      hub: hubs["fruitvale"],
+      partner_organization: hubs["fruitvale"]&.partner_organization,
+      title: "Fruitvale Legal, Housing, Veterans & Civic Resource Hub",
+      subtitle: "3301 E 12th St • Community Desk",
+      address_label: "3301 E 12th St",
+      parcel_summary: "Pull from Shelf: 6x Produce Bundles, 5x Sourdough Loaves, 3x Grain Boxes",
+      items_manifest: [{ "item_name" => "Emergency Rent Relief & Habitability Care Kit", "quantity" => 2 }],
+      partner_staged: false,
+      scheduled_window: "3:15 PM",
+      coordinates: ApplicationRecord.point_from_lat_lng(37.7756, -122.2241),
+      state: "pending"
+    )
+    fruitvale_stop.save!
+
+    fruitvale_drop = delivery2.route_stops.find_or_initialize_by(stop_number: 2)
+    fruitvale_drop.assign_attributes(
+      stop_type: "dropoff",
+      title: "Fruitvale Neighbor Households (7 Homes)",
+      subtitle: "Handoff: Porch dropoff & knock twice",
+      address_label: "3300 Block of E 12th St",
+      handoff_note: "Handoff: Porch dropoff & knock twice",
+      scheduled_window: "3:30–3:55 PM",
+      coordinates: ApplicationRecord.point_from_lat_lng(37.7756, -122.2241),
+      state: "pending"
+    )
+    fruitvale_drop.save!
   end
 
   def seed_timebank_shifts!(users)
@@ -702,6 +746,8 @@ module CommonNeedSeeder
         shift_code: "oak-409",
         shift_title: "Thu 2:00 PM • East Oakland Loop",
         pickup_address: "Pickup at 7800 MacArthur Blvd • 4 Households (4.6 mi)",
+        loop_key: "east_oakland",
+        covered_hub_slugs: %w[east-oakland west-county],
         households_count: 4,
         distance_miles: 4.6,
         transport_mode: "walking_bicycle_vehicle",
@@ -714,6 +760,8 @@ module CommonNeedSeeder
         shift_code: "oak-415",
         shift_title: "Sat 10:00 AM • Fruitvale & San Antonio Loop",
         pickup_address: "Pickup at 3301 E 12th St • 5 Households (2.1 mi)",
+        loop_key: "fruitvale",
+        covered_hub_slugs: %w[fruitvale san-antonio fruitvale-senior-lunch],
         households_count: 5,
         distance_miles: 2.1,
         transport_mode: "walking_bicycle_vehicle",

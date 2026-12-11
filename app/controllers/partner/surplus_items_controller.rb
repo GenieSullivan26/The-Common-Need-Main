@@ -17,6 +17,7 @@ module Partner
 
       if result.success?
         item = result.service_item
+        SolidarityMeshChannel.broadcast_surplus_updated(item, action: "created")
         render json: {
           status: "created",
           id: item.id,
@@ -33,6 +34,7 @@ module Partner
     def destroy
       item = ServiceItem.find(params[:id])
       authorize item, :destroy?
+      SolidarityMeshChannel.broadcast_surplus_updated(item, action: "deleted")
       item.destroy!
       render json: { status: "deleted", id: item.id }
     end

@@ -18,7 +18,8 @@ Rails.application.routes.draw do
   # Mission Control Jobs (restricted to local_node_admin / federation_admin via Admin::JobsBaseController)
   mount MissionControl::Jobs::Engine, at: "/admin/jobs" if defined?(MissionControl::Jobs::Engine)
 
-  # Unified 5-Role PWA Root + Dedicated Role Entrypoints
+  # Unified 5-Role PWA Root + Dedicated Role Entrypoints + Cross-PWA Mesh Snapshot
+  get "/mesh/state", to: "mesh_state#show", defaults: { format: :json }
   root to: "pwa_portal#index"
   get "/member", to: "pwa_portal#index", defaults: { role: "member" }
   get "/volunteer", to: "pwa_portal#index", defaults: { role: "volunteer" }
