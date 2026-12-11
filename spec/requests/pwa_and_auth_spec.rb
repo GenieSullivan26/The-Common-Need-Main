@@ -48,7 +48,9 @@ RSpec.describe "PWA Portal, Native PWA Endpoints, Auth, & Mission Control Jobs",
     post "/session", params: { email_address: "admin@oakland-node.org", password: "solidarity-oak-01" }, as: :json
     expect(response).to have_http_status(:ok)
     get "/admin/jobs"
+    follow_redirect! while response.redirect?
     expect(response).to have_http_status(:ok)
+    expect(request.path).to start_with("/admin/jobs")
   end
 
   it "blocks unauthenticated ?role= bypasses for privileged roles in production" do

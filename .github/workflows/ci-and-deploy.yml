@@ -51,7 +51,7 @@ jobs:
         run: |
           ruby -e 'files = Dir["{app,config,db,lib,spec}/**/*.rb"].sort; files.each { |f| system("ruby", "-c", f, out: File::NULL) || abort("Syntax error in #{f}") }; puts "Verified #{files.size} Ruby files"'
 
-      - name: Prepare Databases & Run RSpec Suite
+      - name: Build DartSass Stylesheets & Prepare Databases
         env:
           RAILS_ENV: test
           DB_HOST: 127.0.0.1
@@ -59,8 +59,20 @@ jobs:
           DB_PASSWORD: solidarity_ci_password
           OSRM_OFFLINE_ONLY: "true"
         run: |
-          bundle exec rails db:prepare
-          bundle exec rspec
+          set -o pipefail
+          bundle exec rails dartsass:build 2>&1 | tee /tmp/ci_build.log || { echo "::error::$(tail -n 15 /tmp/ci_build.log | tr '\n' ' ')"; exit 1; }
+          bundle exec rails db:prepare 2>&1 | tee /tmp/ci_db.log || { echo "::error::$(tail -n 20 /tmp/ci_db.log | tr '\n' ' ')"; exit 1; }
+
+      - name: Run RSpec Suite (PostgreSQL + PostGIS)
+        env:
+          RAILS_ENV: test
+          DB_HOST: 127.0.0.1
+          DB_USER: common_need
+          DB_PASSWORD: solidarity_ci_password
+          OSRM_OFFLINE_ONLY: "true"
+        run: |
+          set -o pipefail
+          bundle exec rspec --format documentation 2>&1 | tee /tmp/ci_rspec.log || { echo "::error::$(tail -n 30 /tmp/ci_rspec.log | tr '\n' ' ')"; exit 1; }
 
   build-ghcr-container:
     name: Build & Push Rails 8 PWA Docker Image (ghcr.io)

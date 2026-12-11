@@ -10,7 +10,7 @@ class PortalPolicy < ApplicationPolicy
   end
 
   def volunteer?
-    authenticated? && volunteer?
+    authenticated? && super
   end
 
   def partner?
