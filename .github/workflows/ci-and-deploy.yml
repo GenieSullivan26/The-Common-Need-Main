@@ -11,6 +11,7 @@ permissions:
   contents: read
   actions: read
   packages: write
+  pages: write
   id-token: write
 
 jobs:
@@ -71,6 +72,41 @@ jobs:
           OSRM_OFFLINE_ONLY: "true"
         run: |
           bundle exec rspec --format documentation
+
+      - name: Export Seeded Rails 8 5-Role PWA for GitHub Pages
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+        env:
+          RAILS_ENV: test
+          DB_HOST: 127.0.0.1
+          DB_USER: common_need
+          DB_PASSWORD: solidarity_ci_password
+          OSRM_OFFLINE_ONLY: "true"
+        run: |
+          bundle exec rails db:seed
+          bundle exec rails pages:export
+
+      - name: Configure GitHub Pages
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+        uses: actions/configure-pages@v5
+
+      - name: Upload 5-Role PWA Pages Artifact (_site/)
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: "./_site"
+
+  deploy-github-pages-pwa:
+    name: Deploy 5-Role PWA to GitHub Pages
+    needs: rspec-and-security-audit
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
 
   build-ghcr-container:
     name: Build & Push Rails 8 PWA Docker Image (ghcr.io)
