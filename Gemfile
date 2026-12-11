@@ -6,6 +6,7 @@ ruby ">= 3.2.0"
 
 # Standalone Rails 8.0 Monolith
 gem "rails", "~> 8.0.0"
+gem "json", "~> 2.9"
 gem "propshaft"
 gem "puma", ">= 6.4"
 gem "thruster", require: false
