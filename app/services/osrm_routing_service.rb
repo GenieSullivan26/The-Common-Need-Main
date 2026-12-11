@@ -91,7 +91,7 @@ class OsrmRoutingService
     end
 
     if defined?(Rails) && Rails.respond_to?(:cache) && Rails.cache
-      Rails.cache.fetch("osrm_offline_bundle:#{batch_code}", expires_in: 10.minutes, &fetch_bundle)
+      Rails.cache.fetch("osrm_offline_bundle:#{batch_code}", expires_in: 10.minutes) { fetch_bundle.call }
     else
       fetch_bundle.call
     end

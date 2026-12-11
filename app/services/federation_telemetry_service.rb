@@ -45,7 +45,7 @@ class FederationTelemetryService
     end
 
     if defined?(Rails) && Rails.respond_to?(:cache) && Rails.cache
-      Rails.cache.fetch("federation_telemetry:aggregate", expires_in: 2.minutes, &compute)
+      Rails.cache.fetch("federation_telemetry:aggregate", expires_in: 2.minutes) { compute.call }
     else
       compute.call
     end

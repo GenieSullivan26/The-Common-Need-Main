@@ -36,7 +36,7 @@ class CareBasket < ApplicationRecord
   end
 
   def recalculate_ledger!
-    active_items = care_basket_items.to_a
+    active_items = persisted? ? CareBasketItem.where(care_basket_id: id).to_a : care_basket_items.to_a
     self.total_meals = active_items.sum { |item| item.meals_count.to_i * item.quantity.to_i }
     self.total_protective_items = active_items.sum { |item| item.protective_gear_count.to_i * item.quantity.to_i }
     self.total_weight_lbs = active_items.sum { |item| item.weight_lbs.to_f * item.quantity.to_i }

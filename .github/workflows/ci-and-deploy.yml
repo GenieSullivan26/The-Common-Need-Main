@@ -59,8 +59,8 @@ jobs:
           DB_PASSWORD: solidarity_ci_password
           OSRM_OFFLINE_ONLY: "true"
         run: |
-          bundle exec rails dartsass:build > /tmp/ci_build.out 2> /tmp/ci_build.err || { cat /tmp/ci_build.out /tmp/ci_build.err; python3 -c 's=open("/tmp/ci_build.err").read()[:1200].replace("\n"," | "); [print(f"::error::{s[i:i+380]}") for i in range(0,len(s),380)]'; exit 1; }
-          bundle exec rails db:prepare > /tmp/ci_db.out 2> /tmp/ci_db.err || { cat /tmp/ci_db.out /tmp/ci_db.err; python3 -c 's=open("/tmp/ci_db.err").read()[:1200].replace("\n"," | "); [print(f"::error::{s[i:i+380]}") for i in range(0,len(s),380)]'; exit 1; }
+          bundle exec rails dartsass:build
+          bundle exec rails db:prepare
 
       - name: Run RSpec Suite (PostgreSQL + PostGIS)
         env:
@@ -70,8 +70,7 @@ jobs:
           DB_PASSWORD: solidarity_ci_password
           OSRM_OFFLINE_ONLY: "true"
         run: |
-          bundle exec rspec --format documentation > /tmp/ci_rspec.out 2> /tmp/ci_rspec.err || { cat /tmp/ci_rspec.out /tmp/ci_rspec.err; python3 -c 'err=open("/tmp/ci_rspec.err").read().strip(); out=open("/tmp/ci_rspec.out").read().strip(); head=out[:1200]; tail=out[-400:] if len(out)>1200 else ""; s=(err+"\n"+head+"\n---\n"+tail).strip().replace("\n"," | "); [print(f"::error::{s[i:i+380]}") for i in range(0,min(len(s),1900),380)]'; exit 1; }
-          cat /tmp/ci_rspec.out
+          bundle exec rspec --format documentation
 
   build-ghcr-container:
     name: Build & Push Rails 8 PWA Docker Image (ghcr.io)
