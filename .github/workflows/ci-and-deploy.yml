@@ -59,9 +59,8 @@ jobs:
           DB_PASSWORD: solidarity_ci_password
           OSRM_OFFLINE_ONLY: "true"
         run: |
-          set -o pipefail
-          bundle exec rails dartsass:build 2>&1 | tee /tmp/ci_build.log || { echo "::error::BUILD: $(tail -c 500 /tmp/ci_build.log | tr '\n' ' ')"; exit 1; }
-          bundle exec rails db:prepare 2>&1 | tee /tmp/ci_db.log || { grep -vE '^(==|--|   ->)' /tmp/ci_db.log | tail -n 12 | while IFS= read -r line; do [ -n "$line" ] && echo "::error::$line"; done; exit 1; }
+          bundle exec rails dartsass:build > /tmp/ci_build.log 2>&1 || { cat /tmp/ci_build.log; python3 -c 's=open("/tmp/ci_build.log").read()[-1200:].replace("\n"," | "); [print(f"::error::{s[i:i+380]}") for i in range(0,len(s),380)]'; exit 1; }
+          bundle exec rails db:prepare > /tmp/ci_db.log 2>&1 || { cat /tmp/ci_db.log; python3 -c 's=open("/tmp/ci_db.log").read()[-1200:].replace("\n"," | "); [print(f"::error::{s[i:i+380]}") for i in range(0,len(s),380)]'; exit 1; }
 
       - name: Run RSpec Suite (PostgreSQL + PostGIS)
         env:
@@ -71,8 +70,8 @@ jobs:
           DB_PASSWORD: solidarity_ci_password
           OSRM_OFFLINE_ONLY: "true"
         run: |
-          set -o pipefail
-          bundle exec rspec --format documentation 2>&1 | tee /tmp/ci_rspec.log || { grep -E '(Failure/Error:|expected|got:|Error:|^\s+1\)|^\s+2\)|^\s+3\)|examples,)' /tmp/ci_rspec.log | head -n 15 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+          bundle exec rspec --format documentation > /tmp/ci_rspec.log 2>&1 || { cat /tmp/ci_rspec.log; python3 -c 's=open("/tmp/ci_rspec.log").read()[-1500:].replace("\n"," | "); [print(f"::error::{s[i:i+380]}") for i in range(0,len(s),380)]'; exit 1; }
+          cat /tmp/ci_rspec.log
 
   build-ghcr-container:
     name: Build & Push Rails 8 PWA Docker Image (ghcr.io)
