@@ -10,7 +10,7 @@ Rails.application.configure do
 
   config.action_dispatch.show_exceptions = :rescuable
   config.action_controller.allow_forgery_protection = false
-  config.active_job.queue_adapter = :test
+  config.active_storage.service = :test
 
   config.active_support.deprecation = :stderr
   config.action_view.annotate_rendered_view_with_filenames = false

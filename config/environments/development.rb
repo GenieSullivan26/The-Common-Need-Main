@@ -17,6 +17,7 @@ Rails.application.configure do
   end
 
   config.cache_store = :solid_cache_store
+  config.active_storage.service = :local
   config.active_support.deprecation = :log
   config.active_record.migration_error = :page_load
   config.active_record.verbose_query_logs = true
