@@ -70,7 +70,7 @@ jobs:
           DB_PASSWORD: solidarity_ci_password
           OSRM_OFFLINE_ONLY: "true"
         run: |
-          bundle exec rspec --format documentation > /tmp/ci_rspec.out 2> /tmp/ci_rspec.err || { cat /tmp/ci_rspec.out /tmp/ci_rspec.err; python3 -c 's=(open("/tmp/ci_rspec.err").read()+"\n"+open("/tmp/ci_rspec.out").read()[-1200:]).strip()[:1500].replace("\n"," | "); [print(f"::error::{s[i:i+380]}") for i in range(0,len(s),380)]'; exit 1; }
+          bundle exec rspec --format documentation > /tmp/ci_rspec.out 2> /tmp/ci_rspec.err || { cat /tmp/ci_rspec.out /tmp/ci_rspec.err; python3 -c 'err=open("/tmp/ci_rspec.err").read().strip(); out=open("/tmp/ci_rspec.out").read().strip(); head=out[:1200]; tail=out[-400:] if len(out)>1200 else ""; s=(err+"\n"+head+"\n---\n"+tail).strip().replace("\n"," | "); [print(f"::error::{s[i:i+380]}") for i in range(0,min(len(s),1900),380)]'; exit 1; }
           cat /tmp/ci_rspec.out
 
   build-ghcr-container:
