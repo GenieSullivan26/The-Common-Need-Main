@@ -12,7 +12,7 @@ gem "thruster", require: false
 
 # PostgreSQL + PostGIS (Sole Data Store — Zero Redis)
 gem "pg", "~> 1.5"
-gem "activerecord-postgis-adapter", "~> 10.0"
+gem "activerecord-postgis-adapter", "~> 11.0.0"
 gem "rgeo", "~> 3.0"
 gem "rgeo-geojson", "~> 2.2"
 gem "solid_cache"
@@ -34,7 +34,7 @@ gem "jbuilder"
 
 group :development, :test do
   gem "debug", platforms: %i[mri windows], require: "debug/prelude"
-  gem "rspec-rails", "~> 7.1"
+  gem "rspec-rails", ">= 7.1"
   gem "capybara", "~> 3.40"
   gem "factory_bot_rails", "~> 6.4"
   gem "selenium-webdriver"

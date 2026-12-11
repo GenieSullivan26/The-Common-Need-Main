@@ -39,7 +39,7 @@ jobs:
       - name: Install PostGIS Native Dev Libraries
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libpq-dev libgeos-dev libproj-dev libvips-dev
+          sudo apt-get install -y -qq libpq-dev libgeos-dev libproj-dev libvips-dev libyaml-dev
 
       - name: Set up Ruby 3.4
         uses: ruby/setup-ruby@v1
