@@ -25,6 +25,51 @@ module CommonNeed
     recreation
   ].freeze
 
+  ORGANIZATION_EXTRA_CATEGORIES = %w[
+    political_education
+    advocacy
+    social_justice
+    labor
+    faith
+  ].freeze
+
+  ORGANIZATION_TAXONOMY_CATEGORIES = (COMMUNITY_TAXONOMY_CATEGORIES + ORGANIZATION_EXTRA_CATEGORIES).freeze
+
+  ORGANIZATION_CATEGORY_PILLS = [
+    { key: "food", emoji: "🍎", label: "Food" },
+    { key: "mutual_aid", emoji: "🤝", label: "Mutual Aid" },
+    { key: "co_ops", emoji: "🌻", label: "Co-ops" },
+    { key: "garden", emoji: "🌱", label: "Garden" },
+    { key: "pets", emoji: "🐾", label: "Pets" },
+    { key: "health", emoji: "😷", label: "Health" },
+    { key: "medical", emoji: "🩺", label: "Medical" },
+    { key: "mental_health", emoji: "🧠", label: "Mental health" },
+    { key: "public_safety", emoji: "🛟", label: "Public safety" },
+    { key: "legal_aid", emoji: "⚖️", label: "Legal aid" },
+    { key: "housing", emoji: "🏠", label: "Housing" },
+    { key: "social_services", emoji: "📋", label: "Social services" },
+    { key: "public_sector", emoji: "🏛️", label: "Public sector" },
+    { key: "veteran_services", emoji: "🎖️", label: "Veteran services" },
+    { key: "employment", emoji: "🛠️", label: "Employment" },
+    { key: "education", emoji: "📚", label: "Education" },
+    { key: "youth_services", emoji: "🎒", label: "Youth services" },
+    { key: "arts", emoji: "🎨", label: "Arts" },
+    { key: "recreation", emoji: "⚽", label: "Recreation" },
+    { key: "political_education", emoji: "📖", label: "Political education" },
+    { key: "advocacy", emoji: "📣", label: "Advocacy" },
+    { key: "social_justice", emoji: "✊", label: "Social justice" },
+    { key: "labor", emoji: "⚒️", label: "Labor" },
+    { key: "faith", emoji: "🕊️", label: "Faith" }
+  ].freeze
+
+  ORGANIZATION_RATING_TAGS = [
+    "Zero Means-Testing",
+    "Welcoming & Respectful",
+    "Accessible Space",
+    "Reliable Goods/Services",
+    "Strong Organizing"
+  ].freeze
+
   PAPERWORK_TEMPLATES = [
     "Social Services: CalFresh / SNAP, Medi-Cal & LIHEAP Packet",
     "Legal Aid: Eviction Defense & Record Expungement Intake",

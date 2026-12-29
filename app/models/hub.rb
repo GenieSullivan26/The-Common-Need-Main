@@ -7,13 +7,16 @@ class Hub < ApplicationRecord
   has_many :service_items, -> { order(:display_order, :id) }, dependent: :destroy, inverse_of: :hub
   has_many :route_stops, dependent: :nullify
   has_many :calendar_events, dependent: :nullify
+  has_many :organization_ratings, -> { order(created_at: :desc, id: :desc) }, dependent: :destroy, inverse_of: :hub
 
   validates :slug, presence: true, uniqueness: true
   validates :title, presence: true
   validates :member_audit_score, numericality: { greater_than_or_equal_to: 0.0, less_than_or_equal_to: 5.0 }
+  validate :validate_category_keys_subset
 
   scope :ordered, -> { order(:display_order, :id) }
   scope :verified_hubs, -> { where(verification_status: "verified") }
+  scope :for_instance, ->(code) { code.present? ? where(node_code: code.to_s) : all }
   scope :pending_moderation, -> { where(verification_status: %w[pending on_hold]) }
   scope :with_category, ->(cat_key) { where("? = ANY(category_keys)", cat_key.to_s) }
   scope :within_radius_meters, lambda { |lat, lng, radius_meters = 12_000|
@@ -67,5 +70,26 @@ class Hub < ApplicationRecord
 
   def longitude
     coordinates&.x
+  end
+
+  def calendar_org_slug
+    slug.to_s.tr("-", "_")
+  end
+
+  def recalculate_audit_score!
+    cnt = organization_ratings.count
+    if cnt.positive?
+      avg = organization_ratings.average(:score).to_f.round(2)
+      update_columns(member_audit_score: avg, ratings_count: cnt, updated_at: Time.current)
+    else
+      update_columns(ratings_count: 0, updated_at: Time.current)
+    end
+  end
+
+  private
+
+  def validate_category_keys_subset
+    invalid = Array(category_keys).map(&:to_s) - CommonNeed::ORGANIZATION_TAXONOMY_CATEGORIES
+    errors.add(:category_keys, "contains unsupported categories: #{invalid.join(', ')}") if invalid.any?
   end
 end

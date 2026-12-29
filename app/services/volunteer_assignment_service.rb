@@ -6,13 +6,13 @@ class VolunteerAssignmentService
       shift_code: "SHIFT #OAK-409",
       volunteer_name: "Marcus Vance",
       route_title: "Deep East Oakland → West County Loop",
-      covered_hub_slugs: %w[east-oakland west-county]
+      covered_hub_slugs: %w[east-oakland west-county interfaith-sanctuary]
     },
     "fruitvale" => {
       shift_code: "SHIFT #OAK-412",
       volunteer_name: "Elena R.",
       route_title: "Fruitvale & San Antonio Community Loop",
-      covered_hub_slugs: %w[fruitvale san-antonio fruitvale-senior-lunch]
+      covered_hub_slugs: %w[fruitvale san-antonio fruitvale-senior-lunch east-bay-pop-ed oakland-labor-advocacy]
     }
   }.freeze
 

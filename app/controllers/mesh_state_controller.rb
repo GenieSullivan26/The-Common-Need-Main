@@ -67,7 +67,11 @@ class MeshStateController < ApplicationController
           address: h.address,
           verification_status: h.verification_status,
           partner_organization_id: h.partner_organization_id,
-          partner_name: h.partner_organization&.name || h.title
+          partner_name: h.partner_organization&.name || h.title,
+          node_code: h.node_code,
+          member_audit_score: h.member_audit_score.to_f,
+          ratings_count: h.ratings_count,
+          category_keys: Array(h.category_keys)
         }
       end,
       pending_partners: PartnerOrganization.pending.order(:created_at).map do |p|

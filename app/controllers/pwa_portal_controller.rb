@@ -34,7 +34,9 @@ class PwaPortalController < ApplicationController
     @allowed_roles = compute_allowed_roles
 
     # Live PostgreSQL queries wrapped in presenters producing the exact UI shape
-    @hubs = Hub.verified_hubs.ordered.includes(:service_items).map { |hub| HubCardPresenter.new(hub) }
+    @hubs = Hub.verified_hubs.for_instance(current_local_node_code).ordered.includes(:service_items).map { |hub| HubCardPresenter.new(hub) }
+    @organization_category_pills = CommonNeed::ORGANIZATION_CATEGORY_PILLS
+    @organizations = OrganizationsQuery.new(node_code: current_local_node_code).call.map { |hub| OrganizationCardPresenter.new(hub) }
     @active_delivery = Delivery.includes(:route_stops).find_by(batch_code: CommonNeed::DEFAULT_BATCH_CODE) || Delivery.includes(:route_stops).first
     @delivery_banner = DeliveryBannerPresenter.new(@active_delivery)
     @calendar_events = CalendarEvent.ordered.map { |event| CalendarEventPresenter.new(event) }

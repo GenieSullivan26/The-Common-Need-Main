@@ -55,6 +55,11 @@ Rails.application.routes.draw do
         post :vote
       end
     end
+    resources :organizations, only: %i[index show] do
+      member do
+        post :rate
+      end
+    end
   end
 
   # Role 2: Volunteer Courier Portal APIs

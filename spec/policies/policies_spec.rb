@@ -19,6 +19,11 @@ RSpec.describe "Pundit Policies" do
     expect(ServiceItemPolicy.new(nil, ServiceItem).index?).to be(true)
     expect(CalendarEventPolicy.new(nil, CalendarEvent).rsvp?).to be(true)
     expect(GovernanceProposalPolicy.new(nil, GovernanceProposal).vote?).to be(true)
+    expect(HubPolicy.new(nil, Hub).index?).to be(true)
+    expect(HubPolicy.new(nil, Hub.new).show?).to be(true)
+    expect(HubPolicy.new(nil, Hub.new).rate?).to be(true)
+    expect(OrganizationRatingPolicy.new(nil, OrganizationRating.new).index?).to be(true)
+    expect(OrganizationRatingPolicy.new(nil, OrganizationRating.new).create?).to be(true)
   end
 
   it "gates Volunteer actions to authenticated volunteers" do

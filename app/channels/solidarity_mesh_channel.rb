@@ -158,6 +158,30 @@ class SolidarityMeshChannel < ApplicationCable::Channel
       payload
     end
 
+    def broadcast_organization_rated(hub, rating, node_code: CommonNeed.local_node_code)
+      payload = {
+        event: "organization_rated",
+        node_code: node_code,
+        hub: {
+          id: hub.id,
+          slug: hub.slug,
+          member_audit_score: hub.member_audit_score.to_f,
+          ratings_count: hub.ratings_count
+        },
+        rating: {
+          id: rating.id,
+          score: rating.score,
+          reviewer_alias: rating.reviewer_alias,
+          tags: Array(rating.tags),
+          comment: rating.comment.to_s,
+          created_at: rating.created_at&.iso8601
+        },
+        timestamp: Time.current.iso8601
+      }
+      broadcast_to(node_stream(node_code), payload)
+      payload
+    end
+
     def broadcast_inter_node_transfer(request_record, node_code: CommonNeed.local_node_code)
       payload = {
         event: "inter_node_transfer_dispatched",

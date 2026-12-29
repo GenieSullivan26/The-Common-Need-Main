@@ -33,6 +33,22 @@ RSpec.describe "The Common Need 5-Role PWA Suite", type: :request do
     expect(response.body).to include('data-offline-sync-target="stopCard"')
   end
 
+  it "renders the Member Organizations directory with 24 category pills, collective cards, and detail modal" do
+    get "/"
+    expect(response.body).to include('id="m-nav-3"')
+    expect(response.body).to include('id="member-orgs-search"')
+    expect(response.body).to include("All (24 Categories)")
+    CommonNeed::ORGANIZATION_TAXONOMY_CATEGORIES.each do |cat|
+      expect(response.body).to include(%(data-org-category="#{cat}"))
+    end
+    expect(response.body).to include('id="member-organizations-frame"')
+    expect(response.body).to include('data-organizations-directory-target="orgCard"')
+    expect(response.body).to include('id="pwa-org-detail-modal"')
+    expect(response.body).to include("East Bay Popular Education &amp; Political Study Collective")
+    expect(response.body).to include("Oakland Tenants Union &amp; Rank-and-File Labor Solidarity Center")
+    expect(response.body).to include("East Oakland Interfaith Sanctuary &amp; Sacred Commons Network")
+  end
+
   it "uses Common Need branding in visible copy with zero Decidim copy leakage" do
     get "/"
     expect(response.body).to include("Sign in with Common Need to open your local instance")

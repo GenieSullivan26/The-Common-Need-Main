@@ -549,3 +549,166 @@ html[data-locked-role] #top-role-switcher {
 .hidden {
   display: none !important;
 }
+
+/* MEMBER ORGANIZATIONS DIRECTORY */
+#member-orgs-header {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px 18px 8px;
+}
+
+#role-view-member #member-orgs-search {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  padding: 9px 14px !important;
+  font-size: 12.5px !important;
+  color: var(--text-white);
+}
+
+.org-card-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.org-rating-pill-btn {
+  cursor: pointer;
+  padding: 4px 10px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.org-card-description {
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(244, 247, 232, 0.85);
+  margin-bottom: 8px;
+}
+
+.org-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 9px;
+}
+
+.org-cat-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-cream);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+
+  &.is-collective-cat {
+    background: rgba(197, 255, 41, 0.11);
+    border-color: rgba(197, 255, 41, 0.35);
+    color: var(--lime-bright);
+  }
+}
+
+.org-stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+  color: rgba(244, 247, 232, 0.72);
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 10px;
+}
+
+.org-card-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.org-view-btn {
+  flex: 1;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  border-radius: 12px;
+  margin-top: 0;
+}
+
+.org-rate-btn {
+  cursor: pointer;
+  padding: 9px 14px;
+  font-size: 12px;
+  border-radius: 12px;
+}
+
+.org-detail-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  margin: 10px 0 12px;
+}
+
+.org-detail-tab-btn {
+  background: transparent;
+  color: rgba(244, 247, 232, 0.75);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 7px 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+
+  &.active {
+    background: var(--lime-bright);
+    color: #120924;
+    border-color: var(--lime-bright);
+  }
+}
+
+.org-star-picker {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 6px 0 8px;
+}
+
+.org-star-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(244, 247, 232, 0.45);
+  border-radius: 10px;
+  width: 38px;
+  height: 36px;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.12s ease;
+
+  &.active {
+    color: var(--lime-bright);
+    border-color: var(--lime-bright);
+    background: rgba(197, 255, 41, 0.14);
+  }
+}
+
+.org-review-card {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

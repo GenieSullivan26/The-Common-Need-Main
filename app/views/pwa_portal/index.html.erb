@@ -645,10 +645,174 @@
     }
 
     .hidden { display: none !important; }
+
+    /* MEMBER ORGANIZATIONS DIRECTORY */
+    #member-orgs-header {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 2px 18px 8px;
+    }
+
+    #role-view-member #member-orgs-search {
+      border-radius: 999px !important;
+      background: rgba(255, 255, 255, 0.06) !important;
+      border: 1px solid rgba(255, 255, 255, 0.15) !important;
+      padding: 9px 14px !important;
+      font-size: 12.5px !important;
+      color: var(--text-white);
+    }
+
+    .org-card-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .org-rating-pill-btn {
+      cursor: pointer;
+      padding: 4px 10px;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
+    .org-card-description {
+      font-size: 12px;
+      line-height: 1.45;
+      color: rgba(244, 247, 232, 0.85);
+      margin-bottom: 8px;
+    }
+
+    .org-chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 9px;
+    }
+
+    .org-cat-chip {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-cream);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .org-cat-chip.is-collective-cat {
+      background: rgba(197, 255, 41, 0.11);
+      border-color: rgba(197, 255, 41, 0.35);
+      color: var(--lime-bright);
+    }
+
+    .org-stat-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: rgba(244, 247, 232, 0.72);
+      padding: 8px 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 10px;
+    }
+
+    .org-card-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .org-view-btn {
+      flex: 1;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      border-radius: 12px;
+      margin-top: 0;
+    }
+
+    .org-rate-btn {
+      cursor: pointer;
+      padding: 9px 14px;
+      font-size: 12px;
+      border-radius: 12px;
+    }
+
+    .org-detail-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      margin: 10px 0 12px;
+    }
+
+    .org-detail-tab-btn {
+      background: transparent;
+      color: rgba(244, 247, 232, 0.75);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 7px 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .org-detail-tab-btn.active {
+      background: var(--lime-bright);
+      color: #120924;
+      border-color: var(--lime-bright);
+    }
+
+    .org-star-picker {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin: 6px 0 8px;
+    }
+
+    .org-star-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: rgba(244, 247, 232, 0.45);
+      border-radius: 10px;
+      width: 38px;
+      height: 36px;
+      font-size: 19px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.12s ease;
+    }
+
+    .org-star-btn.active {
+      color: var(--lime-bright);
+      border-color: var(--lime-bright);
+      background: rgba(197, 255, 41, 0.14);
+    }
+
+    .org-review-card {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
   </style>
 </head>
 <body class="common-need-pwa-body" data-controller="offline-sync" data-local-node-code="<%= current_local_node_code %>">
   <script id="initial-mesh-state" type="application/json"><%= raw json_escape((@initial_mesh_state || {}).to_json) %></script>
+  <script id="initial-organizations-data" type="application/json"><%= raw json_escape((@organizations || []).map(&:as_json).to_json) %></script>
 
   <!-- IN-APP NOTIFICATION TOAST -->
   <div id="pwa-toast" class="pwa-toast hidden"></div>
@@ -782,6 +946,91 @@
       </div>
     </div>
 
+    <!-- IN-APP COLLECTIVE DETAIL, OFFERINGS, EVENTS & RATING MODAL (z-index 925 < RSVP modal 930) -->
+    <div id="pwa-org-detail-modal" class="hidden" style="position:fixed; inset:0; background:rgba(18,9,36,0.94); backdrop-filter:blur(10px); z-index:925; padding:14px; display:flex; flex-direction:column; justify-content:flex-start; align-items:center; overflow-y:auto;">
+      <div class="dark-card" style="width:100%; max-width:470px; background:#1B0F33; border:1.5px solid rgba(197,255,41,0.45); border-radius:22px; padding:16px; box-shadow:0 18px 44px rgba(0,0,0,0.75); margin:auto 0;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+          <div style="min-width:0;">
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <span class="cat-tag-chip" id="org-modal-badge" style="margin:0;">COLLECTIVE</span>
+              <span class="mono-sub" id="org-modal-verified-node" style="margin:0; font-size:10px; color:var(--lime-bright);">✓ Verified • #OAK-01</span>
+            </div>
+            <h2 class="pantry-title" id="org-modal-title" style="font-family:inherit; font-size:17px; margin:6px 0 3px; line-height:1.25;">Collective Name</h2>
+            <div id="org-modal-address" class="mono-sub" style="margin:0; font-size:11px;"></div>
+            <div id="org-modal-hours" class="mono-sub" style="margin:2px 0 0; font-size:11px;"></div>
+          </div>
+          <button type="button" aria-label="Close collective details" onclick="closeOrganizationDetail()" style="background:rgba(255,255,255,0.08); color:var(--text-white); border:1px solid rgba(255,255,255,0.15); border-radius:999px; width:30px; height:30px; font-size:14px; font-weight:700; cursor:pointer; flex-shrink:0;">✕</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap;">
+          <span class="olive-badge" id="org-modal-rating-badge" style="font-size:11px; padding:4px 10px;">★ 5.0 (0 reviews)</span>
+          <div id="org-modal-category-chips" class="org-chip-list" style="margin:0;"></div>
+        </div>
+
+        <div class="org-detail-tabs">
+          <button type="button" class="org-detail-tab-btn active" id="org-modal-tab-btn-goods" onclick="switchOrgModalTab('goods')">📦 Goods &amp; Services</button>
+          <button type="button" class="org-detail-tab-btn" id="org-modal-tab-btn-events" onclick="switchOrgModalTab('events')">📅 Events</button>
+          <button type="button" class="org-detail-tab-btn" id="org-modal-tab-btn-reviews" onclick="switchOrgModalTab('reviews')">★ Rate &amp; Reviews</button>
+          <button type="button" class="org-detail-tab-btn" id="org-modal-tab-btn-about" onclick="switchOrgModalTab('about')">ℹ️ About</button>
+        </div>
+
+        <div id="org-modal-panel-goods" style="display:flex; flex-direction:column; gap:8px;">
+          <div style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright);">OFFERED GOODS &amp; CATALOG SHARES</div>
+          <div id="org-modal-goods-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+          <div style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright); margin-top:6px;">ONGOING COMMUNITY SERVICES</div>
+          <div id="org-modal-services-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+
+        <div id="org-modal-panel-events" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright);">UPCOMING COLLECTIVE EVENTS</span>
+            <button type="button" class="olive-badge" style="cursor:pointer; font-size:10px; padding:4px 8px;" onclick="closeOrganizationDetail(); switchMemberTab(6);">View Full Calendar →</button>
+          </div>
+          <div id="org-modal-events-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <div id="org-modal-panel-reviews" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <div style="background:rgba(255,255,255,0.035); border:1px solid rgba(197,255,41,0.25); border-radius:14px; padding:12px;">
+            <div style="font-size:12px; font-weight:800; color:var(--lime-bright);">Rate This Collective (Member Audit)</div>
+            <div style="font-size:11px; color:rgba(244,247,232,0.72); margin-top:2px;">Share grounded feedback with neighbors in your local node.</div>
+            <div class="org-star-picker" id="org-rating-star-picker" role="radiogroup" aria-label="Star rating">
+              <button type="button" class="org-star-btn active" data-star-val="1" aria-label="1 star" onclick="selectOrgStarRating(1)">★</button>
+              <button type="button" class="org-star-btn active" data-star-val="2" aria-label="2 stars" onclick="selectOrgStarRating(2)">★</button>
+              <button type="button" class="org-star-btn active" data-star-val="3" aria-label="3 stars" onclick="selectOrgStarRating(3)">★</button>
+              <button type="button" class="org-star-btn active" data-star-val="4" aria-label="4 stars" onclick="selectOrgStarRating(4)">★</button>
+              <button type="button" class="org-star-btn active" data-star-val="5" aria-label="5 stars" onclick="selectOrgStarRating(5)">★</button>
+              <span id="org-rating-score-label" class="mono-sub" style="margin:0 0 0 4px; color:var(--lime-bright); font-weight:700;">5 / 5</span>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px;" id="org-rating-tags-bar">
+              <% CommonNeed::ORGANIZATION_RATING_TAGS.each do |tag| %>
+                <button type="button" class="partner-toggle-chip" data-rating-tag="<%= tag %>" onclick="toggleOrgRatingTag(this)"><%= tag %></button>
+              <% end %>
+            </div>
+
+            <input type="text" id="org-rating-alias-input" class="dark-input" placeholder="Your name or alias (e.g., Rosa Morales)" style="margin:0 0 6px 0; padding:8px 11px; font-size:12px;">
+            <textarea id="org-rating-comment-input" class="dark-input" rows="2" placeholder="How was your experience with goods, services, organizing, or accessibility?" style="margin:0 0 8px 0; padding:8px 11px; font-size:12px; resize:vertical;"></textarea>
+
+            <button type="button" id="org-rating-submit-btn" class="cta-olive-btn" style="padding:10px; font-size:12.5px; margin-top:0;" onclick="submitOrganizationRating()">
+              Submit Rating →
+            </button>
+          </div>
+
+          <div>
+            <div style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright); margin-bottom:6px;">RECENT MEMBER AUDIT REVIEWS</div>
+            <div id="org-modal-reviews-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+          </div>
+        </div>
+
+        <div id="org-modal-panel-about" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+          <div id="org-modal-about-content" style="display:flex; flex-direction:column; gap:8px;"></div>
+          <button type="button" class="cta-lime-btn" style="padding:10px; font-size:12.5px; margin-top:4px;" onclick="browseCollectiveItems()">
+            Browse This Collective's Items →
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- =========================================================
          0. SLEEK COMMON NEED SIGN-ON & CREATE ACCOUNT GATE
          ========================================================= -->
@@ -848,7 +1097,7 @@
     <!-- =========================================================
          1. MEMBER PWA (Member Portal • Gemini-Inspired UI)
          ========================================================= -->
-    <div id="role-view-member" data-controller="catalog-filter paperwork-copilot" style="display:flex; flex-direction:column; flex:1; position:relative;">
+    <div id="role-view-member" data-controller="catalog-filter paperwork-copilot organizations-directory" style="display:flex; flex-direction:column; flex:1; position:relative;">
       <!-- TOP BAR (Top-Left Dropdown Menu + Top-Right Profile & Sign Out) -->
       <div id="member-gemini-topbar" style="display:flex; justify-content:space-between; align-items:center; padding:12px 18px 8px; position:relative; z-index:820;">
         <button type="button" id="member-top-menu-btn" onclick="toggleMemberNavDropdown()" style="background:transparent; border:none; color:var(--text-white); display:inline-flex; align-items:center; gap:12px; cursor:pointer; padding:6px 4px; font-family:inherit;">
@@ -875,7 +1124,7 @@
         </div>
       </div>
 
-      <!-- TOP-LEFT DROPDOWN MENU (Links to Resource Navigator, Browse, Basket, Calendar, and Vote) -->
+      <!-- TOP-LEFT DROPDOWN MENU (Links to Resource Navigator, Browse, Organizations, Basket, Calendar, and Vote) -->
       <div id="member-nav-dropdown" class="hidden" style="position:absolute; top:56px; left:16px; width:240px; background:rgba(24,13,46,0.98); backdrop-filter:blur(16px); border:1px solid rgba(197,255,41,0.32); border-radius:20px; padding:8px; box-shadow:0 20px 48px rgba(0,0,0,0.8); z-index:860; display:flex; flex-direction:column; gap:4px;">
         <div style="font-size:10px; font-weight:700; letter-spacing:0.6px; color:rgba(244,247,232,0.45); padding:6px 12px 2px;">
           COMMON NEED MEMBER PORTAL
@@ -887,6 +1136,10 @@
         <button type="button" class="nav-tab" id="m-nav-1" onclick="switchMemberTab(1)" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:10px 12px; font-size:13px; border-radius:12px; width:100%;">
           <span>🛍️</span>
           <span>Browse</span>
+        </button>
+        <button type="button" class="nav-tab" id="m-nav-3" onclick="switchMemberTab(3)" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:10px 12px; font-size:13px; border-radius:12px; width:100%;">
+          <span>🏘️</span>
+          <span>Organizations</span>
         </button>
         <button type="button" class="nav-tab" id="m-nav-2" onclick="switchMemberTab(2)" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:10px 12px; font-size:13px; border-radius:12px; width:100%;">
           <span>📦</span>
@@ -945,6 +1198,32 @@
         </div>
       </div>
 
+      <!-- MEMBER ORGANIZATIONS HEADER (Mirrors Browse search bar + 24 categories including 5 collective categories) -->
+      <div class="pwa-header hidden" id="member-orgs-header">
+        <div id="member-orgs-search-row" style="display:flex; gap:8px; margin-bottom:10px; align-items:center;">
+          <input type="text"
+                 id="member-orgs-search"
+                 class="dark-input"
+                 style="margin:0; flex:1;"
+                 placeholder="🔍 Search collectives, goods, services, events..."
+                 data-organizations-directory-target="searchInput"
+                 data-action="input->organizations-directory#search"
+                 oninput="searchMemberOrganizations(this.value)">
+        </div>
+
+        <div class="category-bar" id="member-orgs-cat-bar">
+          <button type="button" class="cat-pill active" data-organizations-directory-target="pill" data-org-category="all" data-action="click->organizations-directory#filterByPill" onclick="filterOrgCategory('all', this)">All (24 Categories)</button>
+          <% (@organization_category_pills || CommonNeed::ORGANIZATION_CATEGORY_PILLS).each do |pill| %>
+            <button type="button"
+                    class="cat-pill"
+                    data-organizations-directory-target="pill"
+                    data-org-category="<%= pill[:key] %>"
+                    data-action="click->organizations-directory#filterByPill"
+                    onclick="filterOrgCategory('<%= pill[:key] %>', this)"><%= pill[:emoji] %> <%= pill[:label] %></button>
+          <% end %>
+        </div>
+      </div>
+
       <!-- MEMBER TAB 1: Expanded Goods & Community Services Catalog (All 19 Categories) -->
       <div class="pwa-body hidden" id="member-tab-1">
         <turbo-frame id="member-catalog-frame" data-catalog-filter-target="turboFrame">
@@ -953,6 +1232,49 @@
             <%= render "pwa_portal/cards/hub_card", hub: hub %>
           <% end %>
         </turbo-frame>
+      </div>
+
+      <!-- MEMBER TAB 3: Organizations & Collectives Directory (Instance-Scoped) -->
+      <div class="pwa-body hidden" id="member-tab-3">
+        <div class="lime-dashed-banner" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div style="min-width:0;">
+            <div style="font-weight:800; font-size:12px;">
+              📍 Collectives in <span id="member-orgs-instance-label">East Oakland Local Node (<%= current_local_node_code %>)</span>
+            </div>
+            <div style="font-size:11px; opacity:0.85;">Search, inspect goods/services &amp; events, and rate verified collectives</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+            <span class="olive-badge" id="member-orgs-count" data-organizations-directory-target="countLabel" style="padding:4px 9px; font-size:10.5px;">
+              <%= (@organizations || []).size %> <%= (@organizations || []).size == 1 ? "Collective" : "Collectives" %>
+            </span>
+            <select id="member-orgs-sort"
+                    aria-label="Sort collectives"
+                    data-organizations-directory-target="sortSelect"
+                    data-action="change->organizations-directory#sort"
+                    onchange="sortMemberOrganizations(this.value)"
+                    class="dark-input"
+                    style="margin:0; width:auto; padding:5px 8px; font-size:11px; border-radius:999px;">
+              <option value="featured">Featured</option>
+              <option value="rating">Highest Rated ★</option>
+              <option value="distance">Nearest</option>
+              <option value="events">Most Events</option>
+            </select>
+          </div>
+        </div>
+
+        <turbo-frame id="member-organizations-frame">
+          <div id="member-organizations-list" style="display:flex; flex-direction:column; gap:12px;">
+            <% (@organizations || []).each do |org| %>
+              <%= render "pwa_portal/cards/organization_card", org: org %>
+            <% end %>
+          </div>
+        </turbo-frame>
+
+        <div id="member-orgs-empty" class="dark-card hidden" data-organizations-directory-target="emptyState" style="text-align:center; padding:20px;">
+          <div class="pantry-title" style="font-size:14.5px;">No matching collectives found</div>
+          <div class="mono-sub" style="margin:6px 0 12px;">Try clearing your search or choosing another category pill above.</div>
+          <button type="button" class="olive-badge" style="cursor:pointer;" onclick="resetMemberOrgFilters()">Reset Filters</button>
+        </div>
       </div>
 
       <!-- MEMBER TAB 2: Care Basket with Top Expandable Delivery Updates Banner -->
@@ -1213,9 +1535,11 @@
                       class="dark-input"
                       style="margin-top:2px; font-size:11.5px; padding:6px;"
                       onchange="filterMemberCalendar()">
-                <option value="all">All Dates (<span id="cal-total-count" data-calendar-view-target="totalCount">6</span>)</option>
+                <option value="all">All Dates (<span id="cal-total-count" data-calendar-view-target="totalCount">9</span>)</option>
                 <option value="Tue Nov 3">Tue Nov 3</option>
+                <option value="Wed Nov 4">Wed Nov 4</option>
                 <option value="Thu Nov 5">Thu Nov 5</option>
+                <option value="Fri Nov 6">Fri Nov 6</option>
                 <option value="Sat Nov 7">Sat Nov 7</option>
                 <option value="Sun Nov 8">Sun Nov 8</option>
               </select>
@@ -1233,6 +1557,9 @@
                 <option value="west_county">🩺 West County Sanctuary</option>
                 <option value="fruitvale">⚖️ Fruitvale Legal Hub</option>
                 <option value="san_antonio">🎨 San Antonio Center</option>
+                <option value="east_bay_pop_ed">📖 East Bay Pop Ed</option>
+                <option value="oakland_labor_advocacy">⚒️ Labor &amp; Tenants Center</option>
+                <option value="interfaith_sanctuary">🕊️ Interfaith Sanctuary</option>
               </select>
             </div>
           </div>
@@ -1250,6 +1577,9 @@
               <option value="legal">⚖️ Legal Aid & Housing</option>
               <option value="health">🩺 Medical & Mental Health</option>
               <option value="youth">🎒 Youth, Arts & Education</option>
+              <option value="political_education">📖 Political Education</option>
+              <option value="labor">⚒️ Labor &amp; Advocacy</option>
+              <option value="faith">🕊️ Faith &amp; Sanctuary</option>
             </select>
           </div>
         </div>
@@ -1297,12 +1627,18 @@
               <span>3</span>
               <span class="cal-event-dot-pill" id="grid-badge-nov3">1 Event</span>
             </div>
-            <div class="cal-day-cell"><span>4</span></div>
+            <div class="cal-day-cell has-events" data-calendar-view-target="gridDayCell" data-grid-day="Wed Nov 4" data-action="click->calendar-view#selectDayFromGrid" onclick="selectCalendarDayFromGrid('Wed Nov 4')">
+              <span>4</span>
+              <span class="cal-event-dot-pill" id="grid-badge-nov4">1 Event</span>
+            </div>
             <div class="cal-day-cell has-events" data-calendar-view-target="gridDayCell" data-grid-day="Thu Nov 5" data-action="click->calendar-view#selectDayFromGrid" onclick="selectCalendarDayFromGrid('Thu Nov 5')">
               <span>5</span>
               <span class="cal-event-dot-pill" id="grid-badge-nov5">1 Event</span>
             </div>
-            <div class="cal-day-cell"><span>6</span></div>
+            <div class="cal-day-cell has-events" data-calendar-view-target="gridDayCell" data-grid-day="Fri Nov 6" data-action="click->calendar-view#selectDayFromGrid" onclick="selectCalendarDayFromGrid('Fri Nov 6')">
+              <span>6</span>
+              <span class="cal-event-dot-pill" id="grid-badge-nov6">1 Event</span>
+            </div>
             <div class="cal-day-cell has-events" data-calendar-view-target="gridDayCell" data-grid-day="Sat Nov 7" data-action="click->calendar-view#selectDayFromGrid" onclick="selectCalendarDayFromGrid('Sat Nov 7')">
               <span>7</span>
               <span class="cal-event-dot-pill" id="grid-badge-nov7">2 Events</span>
@@ -1311,7 +1647,7 @@
             <!-- Week 2: Nov 8 - Nov 14 -->
             <div class="cal-day-cell has-events" data-calendar-view-target="gridDayCell" data-grid-day="Sun Nov 8" data-action="click->calendar-view#selectDayFromGrid" onclick="selectCalendarDayFromGrid('Sun Nov 8')">
               <span>8</span>
-              <span class="cal-event-dot-pill" id="grid-badge-nov8">2 Events</span>
+              <span class="cal-event-dot-pill" id="grid-badge-nov8">3 Events</span>
             </div>
             <div class="cal-day-cell"><span>9</span></div>
             <div class="cal-day-cell"><span>10</span></div>
@@ -2367,7 +2703,7 @@
 
     function switchMemberTab(tabIndex) {
       toggleMemberNavDropdown(false);
-      [1, 2, 4, 5, 6].forEach(i => {
+      [1, 2, 3, 4, 5, 6].forEach(i => {
         const tabEl = document.getElementById('member-tab-' + i);
         const navEl = document.getElementById('m-nav-' + i);
         if (tabEl) tabEl.classList.toggle('hidden', i !== tabIndex);
@@ -2376,6 +2712,7 @@
       const pageNames = {
         5: 'Resource Navigator',
         1: 'Browse',
+        3: 'Organizations',
         2: 'Basket',
         6: 'Calendar',
         4: 'Vote'
@@ -2386,6 +2723,13 @@
       const showCatalogControls = (tabIndex === 1);
       const headerEl = document.getElementById('member-pwa-header');
       if (headerEl) headerEl.classList.toggle('hidden', !showCatalogControls);
+
+      const showOrgsControls = (tabIndex === 3);
+      const orgsHeaderEl = document.getElementById('member-orgs-header');
+      if (orgsHeaderEl) orgsHeaderEl.classList.toggle('hidden', !showOrgsControls);
+      if (showOrgsControls && typeof syncMemberOrganizationsInstanceBanner === 'function') {
+        syncMemberOrganizationsInstanceBanner();
+      }
     }
 
     let activeCalendarViewMode = 'list';
@@ -4585,7 +4929,10 @@
           instanceHost: inst.host
         };
       }
-      if (role === 'member') updateMemberGeminiHeaderIdentity(activeSession);
+      if (role === 'member') {
+        updateMemberGeminiHeaderIdentity(activeSession);
+        if (typeof syncMemberOrganizationsInstanceBanner === 'function') syncMemberOrganizationsInstanceBanner(activeSession);
+      }
       if (role === 'nonprofit') updatePartnerHeaderIdentity(activeSession);
       const instBarEl = document.getElementById('pwa-active-instance-bar');
       const instTextEl = document.getElementById('pwa-active-instance-text');
@@ -4716,6 +5063,7 @@
         body: JSON.stringify({ address: newAddress })
       }).catch(() => {});
       syncActiveSessionForRole(activeRole);
+      if (typeof syncMemberOrganizationsInstanceBanner === 'function') syncMemberOrganizationsInstanceBanner(updated);
       renderCollectiveCharterPreview();
       closeProfileModal();
       showToast(`✓ Profile address updated — Linked to ${inst.name} (${inst.code})`);
@@ -4833,6 +5181,27 @@
         address: '2200 Foothill Blvd, Oakland, CA',
         loopKey: 'fruitvale'
       },
+      'east-bay-pop-ed': {
+        slug: 'east-bay-pop-ed',
+        shortName: 'East Bay Pop Ed',
+        title: 'East Bay Popular Education & Political Study Collective',
+        address: '4120 International Blvd, Oakland, CA',
+        loopKey: 'fruitvale'
+      },
+      'oakland-labor-advocacy': {
+        slug: 'oakland-labor-advocacy',
+        shortName: 'Labor & Tenants Center',
+        title: 'Oakland Tenants Union & Rank-and-File Labor Solidarity Center',
+        address: '1918 Lakeshore Ave, Oakland, CA',
+        loopKey: 'fruitvale'
+      },
+      'interfaith-sanctuary': {
+        slug: 'interfaith-sanctuary',
+        shortName: 'Interfaith Sanctuary',
+        title: 'East Oakland Interfaith Sanctuary & Sacred Commons Network',
+        address: '6420 Foothill Blvd, Oakland, CA',
+        loopKey: 'east_oakland'
+      },
       'fruitvale-senior-lunch': {
         slug: 'fruitvale-senior-lunch',
         shortName: 'Fruitvale Senior Lunch',
@@ -4848,14 +5217,14 @@
         volunteerName: 'Marcus Vance',
         shiftCode: 'SHIFT #OAK-409',
         routeTitle: 'Deep East Oakland → West County Loop',
-        coveredHubSlugs: ['east-oakland', 'west-county']
+        coveredHubSlugs: ['east-oakland', 'west-county', 'interfaith-sanctuary']
       },
       fruitvale: {
         loopKey: 'fruitvale',
         volunteerName: 'Elena R.',
         shiftCode: 'SHIFT #OAK-412',
         routeTitle: 'Fruitvale & San Antonio Community Loop',
-        coveredHubSlugs: ['fruitvale', 'san-antonio', 'fruitvale-senior-lunch']
+        coveredHubSlugs: ['fruitvale', 'san-antonio', 'fruitvale-senior-lunch', 'east-bay-pop-ed', 'oakland-labor-advocacy']
       }
     };
 
@@ -4870,6 +5239,9 @@
 
       function inferHubSlug(hubLabel, itemName) {
         const text = `${hubLabel || ''} ${itemName || ''}`.toLowerCase();
+        if (text.includes('interfaith') || text.includes('sacred commons')) return 'interfaith-sanctuary';
+        if (text.includes('popular education') || text.includes('pop ed') || text.includes('political study') || text.includes('zine pack')) return 'east-bay-pop-ed';
+        if (text.includes('tenants union') || text.includes('labor solidarity') || text.includes('rank-and-file') || text.includes('labor & tenants')) return 'oakland-labor-advocacy';
         if (text.includes('west county') || text.includes('sanctuary') || text.includes('n95') || text.includes('narcan') || text.includes('walker') || text.includes('blood pressure')) return 'west-county';
         if (text.includes('fruitvale senior')) return 'fruitvale-senior-lunch';
         if (text.includes('fruitvale') || text.includes('legal') || text.includes('housing') || text.includes('calfresh') || text.includes('veteran') || text.includes('municipal')) return 'fruitvale';
@@ -5889,6 +6261,509 @@
     })();
     window.CommonNeedMesh = CommonNeedMesh;
 
+    /* =========================================================================
+       MEMBER ORGANIZATIONS DIRECTORY & RATING RUNTIME
+       Dual Mode: Live Rails 8 JSON API (/member/organizations) + Offline/Static localStorage
+       ========================================================================= */
+    const ORG_RATINGS_STORAGE_KEY = 'common_need_org_ratings_v1';
+    let organizationsCatalog = [];
+    let activeOrgCategory = 'all';
+    let activeOrgModalSlug = null;
+    let activeOrgRatingScore = 5;
+    let orgBroadcastChannel = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') orgBroadcastChannel = new BroadcastChannel(MESH_CHANNEL_NAME);
+    } catch (e) {}
+
+    function loadInitialOrganizationsData() {
+      try {
+        const el = document.getElementById('initial-organizations-data');
+        if (el && el.textContent.trim()) {
+          const parsed = JSON.parse(el.textContent);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    function readLocalOrgRatings() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(ORG_RATINGS_STORAGE_KEY) || '{}');
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function writeLocalOrgRatings(map) {
+      try {
+        localStorage.setItem(ORG_RATINGS_STORAGE_KEY, JSON.stringify(map));
+      } catch (e) {}
+    }
+
+    function formatOrgScore(score) {
+      const n = Number(score || 0);
+      if (Math.round(n * 100) % 10 === 0) return n.toFixed(1);
+      return n.toFixed(2);
+    }
+
+    function getOrganizationBySlug(slug) {
+      return organizationsCatalog.find(o => o.slug === slug) || null;
+    }
+
+    function mergeLocalRatingsIntoOrg(org, localMap) {
+      const baseRatings = Array.isArray(org.recent_ratings) ? org.recent_ratings.slice() : [];
+      const localRows = Array.isArray(localMap[org.slug]) ? localMap[org.slug] : [];
+      const unseenLocal = localRows.filter(lr => !baseRatings.some(br => br.id === lr.id || (br.reviewer_alias === lr.reviewer_alias && br.comment === lr.comment && Number(br.score) === Number(lr.score))));
+      const baseCount = Number(org.ratings_count || 0);
+      const baseSum = Number(org.audit_score || 0) * baseCount;
+      const extraSum = unseenLocal.reduce((acc, r) => acc + Number(r.score || 0), 0);
+      const totalCount = baseCount + unseenLocal.length;
+      const avgScore = totalCount > 0 ? Math.round(((baseSum + extraSum) / totalCount) * 100) / 100 : Number(org.audit_score || 5.0);
+      return Object.assign({}, org, {
+        recent_ratings: unseenLocal.concat(baseRatings).slice(0, 15),
+        ratings_count: totalCount,
+        audit_score: avgScore,
+        formatted_audit_score: formatOrgScore(avgScore)
+      });
+    }
+
+    function refreshOrganizationsCatalogFromLocal() {
+      const base = loadInitialOrganizationsData();
+      const localMap = readLocalOrgRatings();
+      organizationsCatalog = base.map(org => mergeLocalRatingsIntoOrg(org, localMap));
+      organizationsCatalog.forEach(syncOrganizationRatingBadges);
+    }
+
+    function syncOrganizationRatingBadges(org) {
+      if (!org) return;
+      const scoreText = formatOrgScore(org.audit_score);
+      const countNum = Number(org.ratings_count || 0);
+      const badgeText = `★ ${scoreText}${countNum > 0 ? ` (${countNum})` : ''}`;
+
+      document.querySelectorAll(`[data-org-rating-badge="${org.slug}"]`).forEach(el => {
+        el.textContent = badgeText;
+      });
+
+      const card = document.querySelector(`.member-org-card[data-org-slug="${org.slug}"]`);
+      if (card) card.dataset.orgRating = String(org.audit_score);
+
+      if (activeOrgModalSlug === org.slug) {
+        const modalBadge = document.getElementById('org-modal-rating-badge');
+        if (modalBadge) {
+          modalBadge.textContent = `★ ${scoreText} (${countNum} ${countNum === 1 ? 'review' : 'reviews'})`;
+        }
+      }
+
+      document.querySelectorAll('#member-tab-1 .member-hub-card').forEach(hubCard => {
+        const titleEl = hubCard.querySelector('.pantry-title');
+        if (titleEl && titleEl.textContent.trim() === org.title) {
+          const auditSpan = hubCard.querySelector('.mono-sub');
+          if (auditSpan) auditSpan.textContent = `★ ${scoreText} Member Audit`;
+        }
+      });
+    }
+
+    function syncMemberOrganizationsInstanceBanner(sessionOverride) {
+      const inst = sessionOverride
+        ? { code: sessionOverride.instanceCode || '<%= current_local_node_code %>', name: sessionOverride.instanceName || 'East Oakland Local Node' }
+        : getActiveInstanceInfo();
+      const labelEl = document.getElementById('member-orgs-instance-label');
+      if (labelEl) {
+        labelEl.textContent = `${inst.name || 'East Oakland Local Node'} (${inst.code || '<%= current_local_node_code %>'})`;
+      }
+      if (inst.code && inst.code !== '<%= current_local_node_code %>') {
+        fetch(`/member/organizations?node_code=${encodeURIComponent(inst.code)}`, { headers: { 'Accept': 'application/json' } })
+          .then(res => res.ok ? res.json() : null)
+          .then(data => {
+            if (data && Array.isArray(data.organizations) && data.organizations.length > 0) {
+              organizationsCatalog = data.organizations;
+              organizationsCatalog.forEach(syncOrganizationRatingBadges);
+            }
+          })
+          .catch(() => {});
+      }
+    }
+
+    function applyOrgFilters() {
+      const listEl = document.getElementById('member-organizations-list');
+      if (!listEl) return;
+      const cards = Array.from(listEl.querySelectorAll('.member-org-card'));
+      const query = (document.getElementById('member-orgs-search')?.value || '').toLowerCase().trim();
+      const sortBy = document.getElementById('member-orgs-sort')?.value || 'featured';
+
+      let visibleCount = 0;
+      cards.forEach(card => {
+        const cats = (card.dataset.orgCategories || '').split(',').filter(Boolean);
+        const haystack = (card.dataset.orgSearch || card.textContent || '').toLowerCase();
+        const catMatch = (activeOrgCategory === 'all') || cats.includes(activeOrgCategory);
+        const queryMatch = !query || haystack.includes(query);
+        const visible = catMatch && queryMatch;
+        card.style.display = visible ? '' : 'none';
+        if (visible) visibleCount += 1;
+      });
+
+      if (sortBy && sortBy !== 'featured') {
+        const sorted = cards.slice().sort((a, b) => {
+          if (sortBy === 'rating') return parseFloat(b.dataset.orgRating || '0') - parseFloat(a.dataset.orgRating || '0');
+          if (sortBy === 'distance') return parseFloat(a.dataset.orgDistance || '99') - parseFloat(b.dataset.orgDistance || '99');
+          if (sortBy === 'events') return parseInt(b.dataset.orgEventsCount || '0', 10) - parseInt(a.dataset.orgEventsCount || '0', 10);
+          return 0;
+        });
+        sorted.forEach(el => listEl.appendChild(el));
+      }
+
+      const countEl = document.getElementById('member-orgs-count');
+      if (countEl) countEl.textContent = `${visibleCount} ${visibleCount === 1 ? 'Collective' : 'Collectives'}`;
+      const emptyEl = document.getElementById('member-orgs-empty');
+      if (emptyEl) emptyEl.classList.toggle('hidden', visibleCount > 0);
+    }
+
+    function filterOrgCategory(cat, btn) {
+      activeOrgCategory = cat || 'all';
+      document.querySelectorAll('#member-orgs-cat-bar .cat-pill').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      applyOrgFilters();
+    }
+
+    function searchMemberOrganizations() {
+      applyOrgFilters();
+    }
+
+    function sortMemberOrganizations() {
+      applyOrgFilters();
+    }
+
+    function resetMemberOrgFilters() {
+      activeOrgCategory = 'all';
+      const input = document.getElementById('member-orgs-search');
+      if (input) input.value = '';
+      const sortEl = document.getElementById('member-orgs-sort');
+      if (sortEl) sortEl.value = 'featured';
+      document.querySelectorAll('#member-orgs-cat-bar .cat-pill').forEach(b => {
+        b.classList.toggle('active', b.dataset.orgCategory === 'all');
+      });
+      applyOrgFilters();
+    }
+
+    function renderOrgModalGoods(org) {
+      const goodsEl = document.getElementById('org-modal-goods-list');
+      const servicesEl = document.getElementById('org-modal-services-list');
+      const items = Array.isArray(org.goods_and_services) ? org.goods_and_services.slice() : [];
+
+      if (typeof getStoredLiveSurplusItems === 'function') {
+        getStoredLiveSurplusItems().forEach(liveItem => {
+          const inferred = CommonNeedMesh.inferHubSlug(liveItem.hubName || '', liveItem.title || '');
+          if (inferred === org.slug) {
+            items.unshift({
+              id: liveItem.id,
+              category_chip: '🆕 LIVE SURPLUS',
+              title: liveItem.title,
+              tags_summary: `${liveItem.hubName || org.short_name} • Live Partner Post`,
+              yield_summary: `${liveItem.qty || 1} units available`,
+              action_type: 'add_share',
+              button_label: '+ Add Share',
+              basket_item_name: liveItem.title,
+              basket_hub_label: `${liveItem.category || 'Surplus'} • ${org.short_name}`,
+              hub_slug: org.slug
+            });
+          }
+        });
+      }
+
+      if (goodsEl) {
+        goodsEl.innerHTML = items.length
+          ? items.map(item => {
+              const actionHtml = item.action_type === 'ai_paperwork'
+                ? `<button type="button" class="olive-badge" style="cursor:pointer; border-color:var(--lime-bright);" onclick="closeOrganizationDetail(); openAiPaperworkFor('${escapeJsArg(item.paperwork_template || item.title)}')">${escapeNavHtml(item.button_label || '🧭 Open Form')}</button>`
+                : `<button type="button" class="olive-badge" style="cursor:pointer;" onclick="addItemToBasket(this, '${escapeJsArg(item.basket_item_name || item.title)}', '${escapeJsArg(item.basket_hub_label || org.short_name)}', '${escapeJsArg(org.slug)}', '${escapeJsArg(item.id || '')}')">${escapeNavHtml(item.button_label || '+ Add Share')}</button>`;
+              return `
+                <div class="item-lime-card" style="margin-top:0;">
+                  <div style="min-width:0;">
+                    <span class="cat-tag-chip">${escapeNavHtml(item.category_chip || 'SOLIDARITY')}</span>
+                    <div class="item-title">${escapeNavHtml(item.title)}</div>
+                    <div class="mono-sub" style="margin:0;">${escapeNavHtml(item.tags_summary || '')}</div>
+                    <div style="font-size:10.5px; color:rgba(244,247,232,0.75); margin-top:2px;">${escapeNavHtml(item.yield_summary || '')}</div>
+                  </div>
+                  ${actionHtml}
+                </div>
+              `;
+            }).join('')
+          : `<div class="mono-sub" style="margin:0;">No catalog goods currently listed for this collective.</div>`;
+      }
+
+      if (servicesEl) {
+        const services = Array.isArray(org.community_services) ? org.community_services : [];
+        servicesEl.innerHTML = services.length
+          ? services.map(svc => `<div class="org-review-card" style="padding:8px 11px; font-size:12px;">✓ ${escapeNavHtml(svc)}</div>`).join('')
+          : `<div class="mono-sub" style="margin:0;">Community services posted at the desk.</div>`;
+      }
+    }
+
+    function renderOrgModalEvents(org) {
+      const eventsEl = document.getElementById('org-modal-events-list');
+      if (!eventsEl) return;
+      const events = Array.isArray(org.events) ? org.events.slice() : [];
+
+      if (typeof getStoredLivePartnerEvents === 'function') {
+        getStoredLivePartnerEvents().forEach(liveEv => {
+          if (liveEv.orgCode === org.calendar_org_slug || (liveEv.hostName || '').toLowerCase().includes(org.short_name.toLowerCase())) {
+            events.unshift({
+              id: liveEv.id,
+              category_chip: liveEv.catLabel || '🤝 COLLECTIVE EVENT',
+              date_time_badge: liveEv.dayLabel || liveEv.dayVal || 'Upcoming',
+              title: liveEv.title,
+              host_sub: `Hosted by: ${liveEv.hostName || org.title} • 📍 ${liveEv.location || org.address}`,
+              description: liveEv.desc || '',
+              accessibility_badge: '✓ Live Partner Event',
+              rsvp_title: liveEv.title,
+              location: liveEv.location || org.address
+            });
+          }
+        });
+      }
+
+      eventsEl.innerHTML = events.length
+        ? events.map(ev => {
+            const evId = (typeof slugifyEventId === 'function') ? slugifyEventId(ev.rsvp_title || ev.title) : String(ev.id || ev.title);
+            const rsvpTitle = ev.rsvp_title || ev.title;
+            const whenLabel = ev.date_time_badge || ev.day || '';
+            const whereLabel = ev.host_sub || ev.location || org.address;
+            return `
+              <div class="org-review-card" style="gap:6px; padding:11px 12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span class="cat-tag-chip" style="margin:0;">${escapeNavHtml(ev.category_chip || 'EVENT')}</span>
+                  <span class="olive-badge" style="font-size:10px; padding:3px 8px;">${escapeNavHtml(whenLabel)}</span>
+                </div>
+                <div style="font-size:13.5px; font-weight:700; color:var(--text-white);">${escapeNavHtml(ev.title)}</div>
+                <div class="mono-sub" style="margin:0; font-size:11px;">${escapeNavHtml(whereLabel)}</div>
+                <div style="font-size:11.5px; color:rgba(244,247,232,0.82); line-height:1.4;">${escapeNavHtml(ev.description || '')}</div>
+                <button type="button"
+                        class="olive-badge"
+                        style="cursor:pointer; text-align:center; border-color:var(--lime-bright); width:100%; margin-top:2px;"
+                        onclick="openEventRsvpModal({ eventId: '${escapeJsArg(evId)}', title: '${escapeJsArg(rsvpTitle)}', when: '${escapeJsArg(whenLabel)}', where: '${escapeJsArg(whereLabel)}' })">
+                  + RSVP on Local Node
+                </button>
+              </div>
+            `;
+          }).join('')
+        : `<div class="org-review-card" style="font-size:12px; color:rgba(244,247,232,0.75);">No upcoming events posted yet. Check the full Calendar for neighborhood gatherings.</div>`;
+    }
+
+    function renderOrgModalReviews(org) {
+      const listEl = document.getElementById('org-modal-reviews-list');
+      if (!listEl) return;
+      const reviews = Array.isArray(org.recent_ratings) ? org.recent_ratings : [];
+      listEl.innerHTML = reviews.length
+        ? reviews.map(r => {
+            const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.score || 5)))) + '☆'.repeat(Math.max(0, 5 - Number(r.score || 5)));
+            const tagsHtml = Array.isArray(r.tags) && r.tags.length
+              ? `<div class="org-chip-list" style="margin:3px 0 0;">${r.tags.map(t => `<span class="org-cat-chip is-collective-cat" style="font-size:9.5px; padding:2px 7px;">${escapeNavHtml(t)}</span>`).join('')}</div>`
+              : '';
+            return `
+              <div class="org-review-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <span style="font-size:12px; font-weight:700; color:var(--text-white);">${escapeNavHtml(r.reviewer_alias || 'Community Neighbor')}</span>
+                  <span style="font-size:12px; color:var(--lime-bright); letter-spacing:1px;">${stars}</span>
+                </div>
+                ${r.comment ? `<div style="font-size:11.5px; color:rgba(244,247,232,0.85); line-height:1.4;">${escapeNavHtml(r.comment)}</div>` : ''}
+                ${tagsHtml}
+              </div>
+            `;
+          }).join('')
+        : `<div class="org-review-card" style="font-size:12px; color:rgba(244,247,232,0.72);">Be the first neighbor in ${escapeNavHtml(org.node_code)} to rate this collective.</div>`;
+    }
+
+    function renderOrgModalAbout(org) {
+      const aboutEl = document.getElementById('org-modal-about-content');
+      if (!aboutEl) return;
+      const accessHtml = (org.accessibility_features || []).map(f => `<span class="org-cat-chip">✓ ${escapeNavHtml(f)}</span>`).join('');
+      const langHtml = (org.languages_spoken || []).map(l => `<span class="org-cat-chip">🗣️ ${escapeNavHtml(l)}</span>`).join('');
+      aboutEl.innerHTML = `
+        <div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">MISSION</div><div style="font-size:12px; line-height:1.45;">${escapeNavHtml(org.description || '')}</div></div>
+        <div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">GOVERNANCE &amp; VERIFICATION</div><div style="font-size:12px;">${escapeNavHtml(org.governance_model || 'Community-Governed Collective')} • EIN: ${escapeNavHtml(org.ein_number || 'Verified Local Collective')} • Node ${escapeNavHtml(org.node_code)}</div></div>
+        <div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">HOURS, ADDRESS &amp; CONTACT</div><div style="font-size:12px;">🕒 ${escapeNavHtml(org.hours_summary || '')}<br>📍 ${escapeNavHtml(org.address || '')} (${escapeNavHtml(org.formatted_distance_miles || '')} mi)<br>✉️ ${escapeNavHtml(org.contact_channel || '')}</div></div>
+        <div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">LANGUAGES SPOKEN</div><div class="org-chip-list" style="margin:2px 0 0;">${langHtml}</div></div>
+        ${accessHtml ? `<div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">ACCESSIBILITY</div><div class="org-chip-list" style="margin:2px 0 0;">${accessHtml}</div></div>` : ''}
+      `;
+    }
+
+    function openOrganizationDetail(slug, initialTab) {
+      const org = getOrganizationBySlug(slug);
+      if (!org) return;
+      activeOrgModalSlug = org.slug;
+
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+      setText('org-modal-badge', org.badge_label || 'COLLECTIVE');
+      setText('org-modal-verified-node', `✓ Verified • ${org.node_code}`);
+      setText('org-modal-title', org.title);
+      setText('org-modal-address', `📍 ${org.address} (${org.formatted_distance_miles} mi away)`);
+      setText('org-modal-hours', `🕒 ${org.hours_summary}`);
+
+      const chipsEl = document.getElementById('org-modal-category-chips');
+      if (chipsEl) {
+        chipsEl.innerHTML = (org.category_pills || []).map(p => `<span class="org-cat-chip">${escapeNavHtml(p.emoji)} ${escapeNavHtml(p.label)}</span>`).join('');
+      }
+
+      syncOrganizationRatingBadges(org);
+      renderOrgModalGoods(org);
+      renderOrgModalEvents(org);
+      renderOrgModalReviews(org);
+      renderOrgModalAbout(org);
+
+      selectOrgStarRating(5);
+      document.querySelectorAll('#org-rating-tags-bar .partner-toggle-chip').forEach(btn => btn.classList.remove('active'));
+      const aliasInput = document.getElementById('org-rating-alias-input');
+      if (aliasInput) {
+        const info = getActiveInstanceInfo();
+        aliasInput.value = info.userName || 'Rosa Morales';
+      }
+      const commentInput = document.getElementById('org-rating-comment-input');
+      if (commentInput) commentInput.value = '';
+
+      switchOrgModalTab(initialTab || 'goods');
+      const modal = document.getElementById('pwa-org-detail-modal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeOrganizationDetail() {
+      const modal = document.getElementById('pwa-org-detail-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function switchOrgModalTab(tabName) {
+      ['goods', 'events', 'reviews', 'about'].forEach(name => {
+        const btn = document.getElementById('org-modal-tab-btn-' + name);
+        const panel = document.getElementById('org-modal-panel-' + name);
+        if (btn) btn.classList.toggle('active', name === tabName);
+        if (panel) panel.classList.toggle('hidden', name !== tabName);
+      });
+    }
+
+    function selectOrgStarRating(score) {
+      activeOrgRatingScore = Math.max(1, Math.min(5, parseInt(score || 5, 10) || 5));
+      document.querySelectorAll('#org-rating-star-picker .org-star-btn').forEach(btn => {
+        const val = parseInt(btn.dataset.starVal || '0', 10);
+        btn.classList.toggle('active', val <= activeOrgRatingScore);
+      });
+      const label = document.getElementById('org-rating-score-label');
+      if (label) label.textContent = `${activeOrgRatingScore} / 5`;
+    }
+
+    function toggleOrgRatingTag(btn) {
+      if (btn) btn.classList.toggle('active');
+    }
+
+    function submitOrganizationRating() {
+      if (!activeOrgModalSlug) return;
+      const org = getOrganizationBySlug(activeOrgModalSlug);
+      if (!org) return;
+
+      const score = Math.max(1, Math.min(5, parseInt(activeOrgRatingScore || 5, 10) || 5));
+      const tags = Array.from(document.querySelectorAll('#org-rating-tags-bar .partner-toggle-chip.active'))
+        .map(btn => btn.dataset.ratingTag || btn.textContent.trim())
+        .filter(Boolean);
+      const reviewerAlias = (document.getElementById('org-rating-alias-input')?.value || '').trim() || 'Community Neighbor';
+      const comment = (document.getElementById('org-rating-comment-input')?.value || '').trim();
+
+      const localEntry = {
+        id: 'local-' + Date.now(),
+        hub_slug: org.slug,
+        reviewer_alias: reviewerAlias,
+        score,
+        tags,
+        comment,
+        node_code: org.node_code,
+        created_at: new Date().toISOString()
+      };
+
+      const localMap = readLocalOrgRatings();
+      if (!Array.isArray(localMap[org.slug])) localMap[org.slug] = [];
+      localMap[org.slug].unshift(localEntry);
+      writeLocalOrgRatings(localMap);
+
+      const prevCount = Number(org.ratings_count || 0);
+      const prevSum = Number(org.audit_score || 0) * prevCount;
+      const nextCount = prevCount + 1;
+      const nextAvg = Math.round(((prevSum + score) / nextCount) * 100) / 100;
+      org.ratings_count = nextCount;
+      org.audit_score = nextAvg;
+      org.formatted_audit_score = formatOrgScore(nextAvg);
+      org.recent_ratings = [localEntry].concat(Array.isArray(org.recent_ratings) ? org.recent_ratings : []).slice(0, 15);
+
+      syncOrganizationRatingBadges(org);
+      renderOrgModalReviews(org);
+      const commentEl = document.getElementById('org-rating-comment-input');
+      if (commentEl) commentEl.value = '';
+      document.querySelectorAll('#org-rating-tags-bar .partner-toggle-chip').forEach(btn => btn.classList.remove('active'));
+      showToast(`★ Rated ${org.short_name} ${score}/5 — Updated collective audit score to ${org.formatted_audit_score}!`);
+
+      try {
+        if (orgBroadcastChannel) {
+          orgBroadcastChannel.postMessage({ type: 'organization_rated', slug: org.slug, rating: localEntry });
+        }
+      } catch (e) {}
+
+      const csrfToken = document.querySelector("meta[name='csrf-token']")?.content || '';
+      fetch(`/member/organizations/${encodeURIComponent(org.slug)}/rate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {})
+        },
+        body: JSON.stringify({ score, reviewer_alias: reviewerAlias, tags, comment })
+      })
+        .then(res => res.ok ? res.json() : null)
+        .then(data => {
+          if (data && data.organization) {
+            const idx = organizationsCatalog.findIndex(o => o.slug === org.slug);
+            if (idx >= 0) organizationsCatalog[idx] = data.organization;
+            const cleanedMap = readLocalOrgRatings();
+            cleanedMap[org.slug] = (cleanedMap[org.slug] || []).filter(r => r.id !== localEntry.id);
+            writeLocalOrgRatings(cleanedMap);
+            syncOrganizationRatingBadges(data.organization);
+            if (activeOrgModalSlug === org.slug) renderOrgModalReviews(data.organization);
+          }
+        })
+        .catch(() => {});
+    }
+
+    function browseCollectiveItems() {
+      const org = getOrganizationBySlug(activeOrgModalSlug);
+      if (!org) return;
+      closeOrganizationDetail();
+      switchMemberTab(1);
+      document.querySelectorAll('#member-cat-bar .cat-pill').forEach(b => {
+        b.classList.toggle('active', b.dataset.category === 'all');
+      });
+      const searchInput = document.getElementById('member-catalog-search');
+      if (searchInput) searchInput.value = '';
+      document.querySelectorAll('#member-tab-1 .item-lime-card').forEach(card => {
+        card.style.display = (card.dataset.hubSlug === org.slug) ? 'flex' : 'none';
+      });
+      if (typeof updateHubCardVisibility === 'function') updateHubCardVisibility();
+      showToast(`Showing Browse items from ${org.short_name}`);
+    }
+
+    if (orgBroadcastChannel) {
+      orgBroadcastChannel.addEventListener('message', (ev) => {
+        if (ev && ev.data && ev.data.type === 'organization_rated') {
+          refreshOrganizationsCatalogFromLocal();
+          if (activeOrgModalSlug === ev.data.slug) {
+            const updated = getOrganizationBySlug(activeOrgModalSlug);
+            if (updated) renderOrgModalReviews(updated);
+          }
+        }
+      });
+    }
+
+    refreshOrganizationsCatalogFromLocal();
+    syncMemberOrganizationsInstanceBanner();
+
     initPartnerOrganizingHub();
     syncLiveSurplusAndEventsToMemberPwa();
     CommonNeedMesh.init();
@@ -5896,6 +6771,7 @@
       if (!ev.key || ev.key.startsWith('common_need_live_') || ev.key.startsWith('common_need_org_')) {
         syncLiveSurplusAndEventsToMemberPwa();
         initPartnerOrganizingHub();
+        refreshOrganizationsCatalogFromLocal();
       }
     });
     if ('<%= @active_role %>' === 'login') {

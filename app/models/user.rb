@@ -13,6 +13,7 @@ class User < ApplicationRecord
   has_many :timebank_entries, dependent: :nullify
   has_many :event_rsvps, dependent: :nullify
   has_many :governance_votes, dependent: :destroy
+  has_many :organization_ratings, dependent: :nullify
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
 

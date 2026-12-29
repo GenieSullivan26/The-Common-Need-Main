@@ -90,7 +90,10 @@ class ItemCardPresenter
 
   def infer_hub_slug_from_label(label)
     down = label.to_s.downcase
-    return "west-county" if down.include?("west county") || down.include?("sanctuary")
+    return "west-county" if down.include?("west county") || (down.include?("sanctuary") && !down.include?("interfaith"))
+    return "interfaith-sanctuary" if down.include?("interfaith") || down.include?("sacred commons")
+    return "east-bay-pop-ed" if down.include?("popular education") || down.include?("pop ed") || down.include?("political study")
+    return "oakland-labor-advocacy" if down.include?("tenants union") || down.include?("labor solidarity") || down.include?("rank-and-file")
     return "fruitvale" if down.include?("fruitvale")
     return "san-antonio" if down.include?("san antonio")
 

@@ -14,6 +14,7 @@ module CommonNeedSeeder
     seed_basket_and_deliveries!(users, hubs)
     seed_timebank_shifts!(users)
     seed_calendar_events!(hubs, users)
+    seed_organization_ratings!(hubs)
     seed_governance_proposals!
     seed_moderation_flags!
     seed_federated_nodes_and_requests!
@@ -122,6 +123,39 @@ module CommonNeedSeeder
         verified_at: Time.current
       },
       {
+        slug: "east-bay-pop-ed",
+        name: "East Bay Popular Education & Political Study Collective",
+        ein_number: "94-8041120",
+        hub_address: "4120 International Blvd, Oakland, CA",
+        collective_charter_accepted: true,
+        verification_status: :verified,
+        owner: elena,
+        verified_by: admin,
+        verified_at: Time.current
+      },
+      {
+        slug: "oakland-labor-advocacy",
+        name: "Oakland Tenants Union & Rank-and-File Labor Solidarity Center",
+        ein_number: "94-8152231",
+        hub_address: "1918 Lakeshore Ave, Oakland, CA",
+        collective_charter_accepted: true,
+        verification_status: :verified,
+        owner: elena,
+        verified_by: admin,
+        verified_at: Time.current
+      },
+      {
+        slug: "interfaith-sanctuary",
+        name: "East Oakland Interfaith Sanctuary & Sacred Commons Network",
+        ein_number: "94-8263342",
+        hub_address: "6420 Foothill Blvd, Oakland, CA",
+        collective_charter_accepted: true,
+        verification_status: :verified,
+        owner: elena,
+        verified_by: admin,
+        verified_at: Time.current
+      },
+      {
         slug: "fruitvale-senior-lunch",
         name: "Fruitvale Senior Lunch Project",
         ein_number: "94-7728190",
@@ -162,7 +196,20 @@ module CommonNeedSeeder
         ein_number: "94-3108422",
         surplus_nourishment_lbs_monthly: 520,
         staff_hours_reclaimed_weekly: 18.5,
-        category_keys: %w[food mutual_aid co_ops garden pets],
+        node_code: "#OAK-01",
+        description: "Neighbor-led food sovereignty hub uniting produce recovery, mutual aid resilience kits, worker co-op baking, urban gardening, and companion animal care with zero means-testing.",
+        governance_model: "Open Member Assembly (1 Member = 1 Vote)",
+        hours_summary: "Tue–Sat 9:00 AM – 6:00 PM",
+        contact_channel: "desk@eastoaklandpantry.org • #OAK-01 Inbox",
+        languages_spoken: ["English", "Español", "Mam"],
+        accessibility_features: ["ADA Ramp", "Childcare Space", "Porch Delivery Available", "Fragrance-Free Pantry Hour"],
+        community_services: [
+          "Weekly Harvest Produce & Staple Grain Distribution",
+          "Emergency Power-Outage & Hygiene Mutual Aid Kits",
+          "Urban Garden Soil Testing & Seed Library",
+          "Monthly Mobile Street Vet & Pet Supply Pop-Up"
+        ],
+        category_keys: %w[food mutual_aid co_ops garden pets social_justice],
         items: [
           {
             display_order: 1,
@@ -254,7 +301,20 @@ module CommonNeedSeeder
         ein_number: "94-4102938",
         surplus_nourishment_lbs_monthly: 620,
         staff_hours_reclaimed_weekly: 14.0,
-        category_keys: %w[health medical mental_health public_safety],
+        node_code: "#OAK-01",
+        description: "Community-run health sanctuary offering respiratory protection, durable medical equipment loans, bilingual peer trauma counseling, and non-carceral harm reduction care.",
+        governance_model: "Care Worker & Peer Patient Cooperative",
+        hours_summary: "Mon–Sat 10:00 AM – 6:00 PM",
+        contact_channel: "care@westcountysanctuary.org • #OAK-01 Inbox",
+        languages_spoken: ["English", "Español", "Cantonese"],
+        accessibility_features: ["Outdoor / HEPA Filtered", "Fragrance-Free Zone", "ADA Ground Entry", "Quiet Sensory Room"],
+        community_services: [
+          "Street Medicine & Blood Pressure Screenings",
+          "Durable Medical Equipment Fitting & Loan Library",
+          "Bilingual Peer Mental Health & Somatic Circles",
+          "Harm-Reduction Narcan Distribution & Safety Escorts"
+        ],
+        category_keys: %w[health medical mental_health public_safety advocacy],
         items: [
           {
             display_order: 1,
@@ -333,7 +393,20 @@ module CommonNeedSeeder
         ein_number: "94-5291044",
         surplus_nourishment_lbs_monthly: 480,
         staff_hours_reclaimed_weekly: 22.0,
-        category_keys: %w[legal_aid housing social_services public_sector veteran_services],
+        node_code: "#OAK-01",
+        description: "Multi-lingual legal defense, tenant housing advocacy, public benefits navigation, and accredited veteran advocacy hub built to protect neighbors from displacement and red tape.",
+        governance_model: "Tenant & Legal Worker Collective Board",
+        hours_summary: "Mon–Fri 9:30 AM – 5:30 PM",
+        contact_channel: "intake@fruitvalecivichub.org • #OAK-01 Inbox",
+        languages_spoken: ["English", "Español", "Mam", "Vietnamese"],
+        accessibility_features: ["Multilingual Interpretation", "ADA Elevator", "Hybrid Video Clinics", "Confidential Intake Booths"],
+        community_services: [
+          "Eviction Defense & Record Expungement Legal Clinics",
+          "Emergency Rent Relief & Habitability Advocacy",
+          "CalFresh, Medi-Cal, WIC & LIHEAP Navigation",
+          "Municipal ID, Clipper START & VA Claims Desk"
+        ],
+        category_keys: %w[legal_aid housing social_services public_sector veteran_services advocacy social_justice],
         items: [
           {
             display_order: 1,
@@ -419,7 +492,20 @@ module CommonNeedSeeder
         ein_number: "94-6182035",
         surplus_nourishment_lbs_monthly: 220,
         staff_hours_reclaimed_weekly: 16.0,
-        category_keys: %w[employment education youth_services arts recreation],
+        node_code: "#OAK-01",
+        description: "Worker solidarity, union apprenticeship, youth mentorship, digital equity, and community arts center connecting neighbors to dignified jobs and creative power.",
+        governance_model: "Youth, Artist & Trade Worker Council",
+        hours_summary: "Tue–Sun 11:00 AM – 7:00 PM",
+        contact_channel: "hello@sanantonioworkercenter.org • #OAK-01 Inbox",
+        languages_spoken: ["English", "Español", "Cantonese", "Arabic"],
+        accessibility_features: ["Childcare & Playroom", "ADA Studio Access", "Open Wi-Fi & Laptop Lab", "Transit Voucher Desk"],
+        community_services: [
+          "Union Apprenticeship Prep & OSHA-10 Gear Library",
+          "Refurbished Linux Laptop & Adult ESL/GED Tutoring",
+          "Youth STEM Backpacks, Diapers & After-School Care",
+          "Community Screenprinting & Open Mural Studio"
+        ],
+        category_keys: %w[employment education youth_services arts recreation labor political_education],
         items: [
           {
             display_order: 1,
@@ -492,6 +578,145 @@ module CommonNeedSeeder
             basket_hub_label: "Recreation • San Antonio Center"
           }
         ]
+      },
+      {
+        slug: "east-bay-pop-ed",
+        display_order: 5,
+        badge_label: "POPULAR EDUCATION",
+        member_audit_score: 4.9,
+        title: "East Bay Popular Education & Political Study Collective",
+        short_name: "East Bay Pop Ed",
+        categories_summary: "Political Education, Social Justice, Education & Advocacy",
+        distance_miles: 1.3,
+        address: "4120 International Blvd, Oakland, CA",
+        lat: 37.7721,
+        lng: -122.2152,
+        ein_number: "94-8041120",
+        surplus_nourishment_lbs_monthly: 0,
+        staff_hours_reclaimed_weekly: 11.5,
+        node_code: "#OAK-01",
+        description: "Grassroots reading room, zine press, and bilingual political education school building neighborhood literacy in political economy, mutual aid governance, and collective history.",
+        governance_model: "Study-Circle Facilitator Collective",
+        hours_summary: "Wed–Sun 12:00 PM – 8:00 PM",
+        contact_channel: "study@eastbaypoped.org • #OAK-01 Inbox",
+        languages_spoken: ["English", "Español", "Mam"],
+        accessibility_features: ["Childcare Space", "Print & Audio Readers", "ADA Entrance", "Hybrid Zoom Link"],
+        community_services: [
+          "Weekly Political Economy & Mutual Aid Reading Circles",
+          "Free Radical Lending Library & Organizing Zine Press",
+          "Bilingual Facilitator & Workshop Co-Design Training",
+          "Neighborhood History & Tenant Rights Teach-Ins"
+        ],
+        category_keys: %w[political_education social_justice education advocacy mutual_aid],
+        items: [
+          {
+            display_order: 1,
+            category_key: "education",
+            category_chip: "📚 EDUCATION",
+            title: "Political Economy Reader, Community Organizing Zine Pack & Study Guide",
+            dietary_and_safety_tags: "Bilingual EN/ES Print Packet + Discussion Guide + Audio USB",
+            yield_summary: "Yield: 4-Week Neighborhood Study Circle Starter Kit • Available",
+            stock_quantity: 35,
+            weight_lbs: 1.5,
+            interaction_mode: "add_share",
+            cta_label: "+ Add Reader",
+            basket_item_name: "Political Economy Reader & Organizing Zine Pack",
+            basket_hub_label: "Education • East Bay Pop Ed"
+          }
+        ]
+      },
+      {
+        slug: "oakland-labor-advocacy",
+        display_order: 6,
+        badge_label: "WORKER & TENANT LED",
+        member_audit_score: 4.85,
+        title: "Oakland Tenants Union & Rank-and-File Labor Solidarity Center",
+        short_name: "Labor & Tenants Center",
+        categories_summary: "Labor, Advocacy, Social Justice, Housing & Employment",
+        distance_miles: 2.1,
+        address: "1918 Lakeshore Ave, Oakland, CA",
+        lat: 37.8016,
+        lng: -122.2533,
+        ein_number: "94-8152231",
+        surplus_nourishment_lbs_monthly: 0,
+        staff_hours_reclaimed_weekly: 15.0,
+        node_code: "#OAK-01",
+        description: "Worker- and tenant-led advocacy center supporting workplace organizing, wage-theft recovery, strike solidarity funds, and building-level tenant council formation.",
+        governance_model: "Delegate Council (Workplaces & Tenant Locals)",
+        hours_summary: "Mon–Fri 10:00 AM – 7:00 PM • Sat Clinics",
+        contact_channel: "solidarity@oaklandlaborcenter.org • #OAK-01 Inbox",
+        languages_spoken: ["English", "Español", "Vietnamese", "Tagalog"],
+        accessibility_features: ["Interpreter Hotline", "ADA Meeting Hall", "Evening Childcare", "Confidential Union Intake"],
+        community_services: [
+          "Rank-and-File Workplace Organizing Coaching",
+          "Tenant Association Formation & Rent Board Advocacy",
+          "Wage-Theft & Retaliation Rapid-Response Support",
+          "Strike Solidarity Pantry & Picket-Line Logistics"
+        ],
+        category_keys: %w[labor advocacy social_justice housing employment political_education],
+        items: [
+          {
+            display_order: 1,
+            category_key: "employment",
+            category_chip: "🛠️ EMPLOYMENT",
+            title: "Know-Your-Rights Worker & Tenant Organizing Handbook + Bilingual Flyer Kit",
+            dietary_and_safety_tags: "Workplace Safety Cards, Rent Board Forms & Door-Hanger Bundle",
+            yield_summary: "Yield: Block/Workplace Organizing Outreach Pack • High Stock",
+            stock_quantity: 45,
+            weight_lbs: 1.0,
+            interaction_mode: "add_share",
+            cta_label: "+ Add Kit",
+            basket_item_name: "Worker & Tenant Know-Your-Rights Handbook Kit",
+            basket_hub_label: "Employment • Labor & Tenants Center"
+          }
+        ]
+      },
+      {
+        slug: "interfaith-sanctuary",
+        display_order: 7,
+        badge_label: "SANCTUARY & FAITH",
+        member_audit_score: 4.95,
+        title: "East Oakland Interfaith Sanctuary & Sacred Commons Network",
+        short_name: "Interfaith Sanctuary",
+        categories_summary: "Faith, Social Justice, Advocacy, Mutual Aid & Food",
+        distance_miles: 1.1,
+        address: "6420 Foothill Blvd, Oakland, CA",
+        lat: 37.7704,
+        lng: -122.1922,
+        ein_number: "94-8263342",
+        surplus_nourishment_lbs_monthly: 380,
+        staff_hours_reclaimed_weekly: 12.5,
+        node_code: "#OAK-01",
+        description: "Multi-faith sanctuary coalition uniting churches, mosques, synagogues, and spiritual circles around warm shared meals, immigrant accompaniment, grief support, and housing justice.",
+        governance_model: "Interfaith Lay & Clergy Stewardship Circle",
+        hours_summary: "Daily Sanctuary Desk • Sun Supper 5:00 PM",
+        contact_channel: "sanctuary@sacredcommonsoak.org • #OAK-01 Inbox",
+        languages_spoken: ["English", "Español", "Arabic", "Cantonese"],
+        accessibility_features: ["ADA Sanctuary Ramp", "Halal & Vegan Kitchen", "Quiet Reflection Room", "All-Faith Welcome"],
+        community_services: [
+          "Sunday Sacred Commons Hot Family Supper",
+          "Immigrant Sanctuary & Court Accompaniment Network",
+          "Grief, Bereavement & Spiritual Care Listening Circles",
+          "Faith-Based Housing Justice & Tenant Advocacy"
+        ],
+        category_keys: %w[faith social_justice advocacy mutual_aid food mental_health],
+        items: [
+          {
+            display_order: 1,
+            category_key: "food",
+            category_chip: "🍎 FOOD",
+            title: "Interfaith Sacred Commons Warm Family Supper & Pantry Care Box (Halal/Vegan)",
+            dietary_and_safety_tags: "Halal, Vegan & Nut-Free • Hot Stew, Rice, Bread & Tea",
+            yield_summary: "Yield: 6–8 Warm Family Servings + Dry Staples • Sunday/Weekday",
+            stock_quantity: 28,
+            meals_count: 8,
+            weight_lbs: 9.0,
+            interaction_mode: "add_share",
+            cta_label: "+ Add Supper",
+            basket_item_name: "Interfaith Sacred Commons Warm Supper Box",
+            basket_hub_label: "Food • Interfaith Sanctuary"
+          }
+        ]
       }
     ]
 
@@ -504,6 +729,7 @@ module CommonNeedSeeder
       hub.assign_attributes(
         h_data.merge(
           partner_organization: partners[h_data[:slug]],
+          node_code: h_data[:node_code] || "#OAK-01",
           subtitle: "#{h_data[:categories_summary]} • #{h_data[:distance_miles]} mi away",
           verification_status: "verified",
           coordinates: ApplicationRecord.point_from_lat_lng(lat, lng)
@@ -531,6 +757,7 @@ module CommonNeedSeeder
     hub = Hub.find_or_initialize_by(slug: "fruitvale-senior-lunch")
     hub.assign_attributes(
       partner_organization: partners["fruitvale-senior-lunch"],
+      node_code: "#OAK-01",
       title: "Fruitvale Senior Lunch Project (Pending 501c3)",
       short_name: "Fruitvale Senior Lunch",
       subtitle: "Submitted Oct 28 • EIN: 94-7728190",
@@ -747,7 +974,7 @@ module CommonNeedSeeder
         shift_title: "Thu 2:00 PM • East Oakland Loop",
         pickup_address: "Pickup at 7800 MacArthur Blvd • 4 Households (4.6 mi)",
         loop_key: "east_oakland",
-        covered_hub_slugs: %w[east-oakland west-county],
+        covered_hub_slugs: %w[east-oakland west-county interfaith-sanctuary],
         households_count: 4,
         distance_miles: 4.6,
         transport_mode: "walking_bicycle_vehicle",
@@ -761,7 +988,7 @@ module CommonNeedSeeder
         shift_title: "Sat 10:00 AM • Fruitvale & San Antonio Loop",
         pickup_address: "Pickup at 3301 E 12th St • 5 Households (2.1 mi)",
         loop_key: "fruitvale",
-        covered_hub_slugs: %w[fruitvale san-antonio fruitvale-senior-lunch],
+        covered_hub_slugs: %w[fruitvale san-antonio fruitvale-senior-lunch east-bay-pop-ed oakland-labor-advocacy],
         households_count: 5,
         distance_miles: 2.1,
         transport_mode: "walking_bicycle_vehicle",
@@ -936,6 +1163,84 @@ module CommonNeedSeeder
         secondary_payload_title: "Public Sector Municipal ID & Paratransit Waiver",
         secondary_hub_label: "Fruitvale Hub",
         available_slots: 90
+      },
+      {
+        display_order: 7,
+        hub: hubs["east-bay-pop-ed"],
+        day_label: "Wed Nov 4",
+        org_slug: "east_bay_pop_ed",
+        topic_key: "political_education",
+        lat: 37.7721,
+        lng: -122.2152,
+        location: "4120 International Blvd",
+        keywords: "political education study circle zine library popular education organizing east bay pop ed",
+        category_chip: "📖 POLITICAL EDUCATION • ✊ SOCIAL JUSTICE",
+        date_time_badge: "Wed Nov 4 • 6:00 PM – 8:00 PM",
+        start_time: Time.utc(2026, 11, 4, 18, 0),
+        end_time: Time.utc(2026, 11, 4, 20, 0),
+        title: "People's Political Economy Study Circle & Zine Press Night",
+        host_sub: "Hosted by: East Bay Popular Education Collective • 📍 4120 International Blvd (1.3 mi)",
+        description: "Bilingual reading circle on solidarity economics and mutual aid vs. charity, plus hands-on risograph zine printing and take-home readers.",
+        accessibility_badge: "✓ Childcare Space • ✓ EN/ES Interpretation • Hybrid Link",
+        rsvp_label: "+ RSVP on Local Node",
+        rsvp_title: "Political Economy Study Circle & Zine Night",
+        secondary_action_type: "delivery_box",
+        secondary_label: "🚚 Deliver Study Reader",
+        secondary_payload_title: "Political Economy Reader & Organizing Zine Pack",
+        secondary_hub_label: "Education • East Bay Pop Ed",
+        available_slots: 45
+      },
+      {
+        display_order: 8,
+        hub: hubs["oakland-labor-advocacy"],
+        day_label: "Fri Nov 6",
+        org_slug: "oakland_labor_advocacy",
+        topic_key: "labor",
+        lat: 37.8016,
+        lng: -122.2533,
+        location: "1918 Lakeshore Ave",
+        keywords: "labor union tenants union wage theft advocacy social justice organizing assembly",
+        category_chip: "⚒️ LABOR • 📣 ADVOCACY • ✊ SOCIAL JUSTICE",
+        date_time_badge: "Fri Nov 6 • 5:30 PM – 8:00 PM",
+        start_time: Time.utc(2026, 11, 6, 17, 30),
+        end_time: Time.utc(2026, 11, 6, 20, 0),
+        title: "Rank-and-File Organizing Assembly & Wage-Theft Clinic",
+        host_sub: "Hosted by: Oakland Tenants Union & Labor Center • 📍 1918 Lakeshore Ave (2.1 mi)",
+        description: "Workshop on workplace solidarity committees, tenant association formation, and 1-on-1 intake for unpaid wages or landlord retaliation.",
+        accessibility_badge: "✓ Interpreter Hotline • ✓ Evening Childcare • Confidential Intake",
+        rsvp_label: "+ Reserve Assembly Spot",
+        rsvp_title: "Rank-and-File Assembly & Wage-Theft Clinic",
+        secondary_action_type: "delivery_box",
+        secondary_label: "🚚 Deliver Handbook Kit",
+        secondary_payload_title: "Worker & Tenant Know-Your-Rights Handbook Kit",
+        secondary_hub_label: "Employment • Labor & Tenants Center",
+        available_slots: 70
+      },
+      {
+        display_order: 9,
+        hub: hubs["interfaith-sanctuary"],
+        day_label: "Sun Nov 8",
+        org_slug: "interfaith_sanctuary",
+        topic_key: "faith",
+        lat: 37.7704,
+        lng: -122.1922,
+        location: "6420 Foothill Blvd",
+        keywords: "faith interfaith sanctuary vigil supper mutual aid social justice grief prayer",
+        category_chip: "🕊️ FAITH • ✊ SOCIAL JUSTICE • 🍎 FOOD",
+        date_time_badge: "Sun Nov 8 • 5:00 PM – 7:30 PM",
+        start_time: Time.utc(2026, 11, 8, 17, 0),
+        end_time: Time.utc(2026, 11, 8, 19, 30),
+        title: "Interfaith Sacred Commons Supper & Sanctuary Vigil",
+        host_sub: "Hosted by: Interfaith Sanctuary Network • 📍 6420 Foothill Blvd (1.1 mi)",
+        description: "All-faith evening meal (halal and vegan), candlelit solidarity vigil for unhoused and immigrant neighbors, and grief-care listening circle.",
+        accessibility_badge: "✓ ADA Sanctuary Ramp • ✓ Halal & Vegan • All-Faith Welcome",
+        rsvp_label: "+ RSVP for Supper & Vigil",
+        rsvp_title: "Interfaith Sacred Commons Supper & Vigil",
+        secondary_action_type: "delivery_box",
+        secondary_label: "🚚 Request Supper Box",
+        secondary_payload_title: "Interfaith Sacred Commons Warm Supper Box",
+        secondary_hub_label: "Food • Interfaith Sanctuary",
+        available_slots: 90
       }
     ]
 
@@ -950,6 +1255,52 @@ module CommonNeedSeeder
         )
       )
       record.save!
+    end
+  end
+
+  def seed_organization_ratings!(hubs)
+    ratings_by_slug = {
+      "east-oakland" => [
+        { reviewer_alias: "Rosa M.", score: 5, tags: ["Zero Means-Testing", "Welcoming & Respectful"], comment: "Always fresh collards, warm greetings, and zero intrusive paperwork." },
+        { reviewer_alias: "Tomas G.", score: 5, tags: ["Reliable Goods/Services", "Accessible Space"], comment: "Porch delivery saved our week when my knee flared up. Truly neighbor-led." },
+        { reviewer_alias: "Linnea C.", score: 4, tags: ["Welcoming & Respectful"], comment: "Great seed library and sourdough share; Saturday lines move quickly." }
+      ],
+      "west-county" => [
+        { reviewer_alias: "Darnell W.", score: 5, tags: ["Accessible Space", "Welcoming & Respectful"], comment: "Fragrance-free HEPA setup makes it safe for immunocompromised neighbors." },
+        { reviewer_alias: "Mei-Ling H.", score: 5, tags: ["Reliable Goods/Services", "Zero Means-Testing"], comment: "Picked up a mobility walker and N95 kit with compassionate care." }
+      ],
+      "fruitvale" => [
+        { reviewer_alias: "Mateo R.", score: 5, tags: ["Strong Organizing", "Welcoming & Respectful"], comment: "Mam and Spanish interpretation during eviction defense intake changed everything." },
+        { reviewer_alias: "Tanya B.", score: 5, tags: ["Reliable Goods/Services"], comment: "Walked out with my CalFresh packet and VA DD-214 request fully prepped." }
+      ],
+      "san-antonio" => [
+        { reviewer_alias: "Nadia A.", score: 5, tags: ["Strong Organizing", "Accessible Space"], comment: "Refurbished Linux laptop lab and union prep workshop helped my brother land an apprenticeship." },
+        { reviewer_alias: "Devon K.", score: 5, tags: ["Welcoming & Respectful"], comment: "Kids loved the screenprinting jam while parents met trade organizers." }
+      ],
+      "east-bay-pop-ed" => [
+        { reviewer_alias: "Camila S.", score: 5, tags: ["Strong Organizing", "Welcoming & Respectful"], comment: "Best bilingual study circle in East Oakland—sharp discussions and free childcare." },
+        { reviewer_alias: "Jules P.", score: 5, tags: ["Zero Means-Testing", "Accessible Space"], comment: "Loved the lending library and audio zine options for night-shift workers." }
+      ],
+      "oakland-labor-advocacy" => [
+        { reviewer_alias: "Hector L.", score: 5, tags: ["Strong Organizing", "Reliable Goods/Services"], comment: "Helped our building form a tenant council and win emergency heating repairs." },
+        { reviewer_alias: "Priya N.", score: 4, tags: ["Strong Organizing"], comment: "Thorough wage-theft clinic with practical know-your-rights packets." }
+      ],
+      "interfaith-sanctuary" => [
+        { reviewer_alias: "Fatima Z.", score: 5, tags: ["Welcoming & Respectful", "Zero Means-Testing"], comment: "Truly sacred hospitality—delicious halal vegan supper and genuine community." },
+        { reviewer_alias: "Rev. Caleb O.", score: 5, tags: ["Accessible Space", "Strong Organizing"], comment: "Steadfast accompaniment network connecting congregations around housing justice." }
+      ]
+    }
+
+    ratings_by_slug.each do |slug, rows|
+      hub = hubs[slug]
+      next unless hub
+
+      rows.each do |attrs|
+        rating = OrganizationRating.find_or_initialize_by(hub: hub, reviewer_alias: attrs[:reviewer_alias])
+        rating.assign_attributes(attrs.merge(node_code: hub.node_code))
+        rating.save!
+      end
+      hub.recalculate_audit_score!
     end
   end
 
