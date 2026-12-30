@@ -16,9 +16,14 @@ RSpec.describe "The Common Need 5-Role PWA Suite", type: :request do
     expect(response.body).to include("switchRole('member')")
   end
 
-  it "renders all 19 taxonomy pills + All pill and 4 hubs in Member Browse" do
+  it "renders all 19 taxonomy pills + All pill and 4 hubs in Member Free Store without redundant menu lines" do
     get "/"
     expect(response.body).to include("All (19 Categories)")
+    expect(response.body).to include("<span>Free Store</span>")
+    expect(response.body).to include("1: 'Free Store'")
+    expect(response.body).not_to include("width:13px; background:rgba(244,247,232,0.85)")
+    expect(response.body).to include('id="member-top-page-indicator"')
+    expect(response.body).to include("⌄")
     CommonNeed::COMMUNITY_TAXONOMY_CATEGORIES.each do |cat|
       expect(response.body).to include(%(data-category="#{cat}"))
     end
