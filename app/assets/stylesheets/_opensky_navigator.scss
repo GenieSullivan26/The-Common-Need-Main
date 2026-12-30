@@ -1,0 +1,853 @@
+// =============================================================================
+// Opensky App-Scoped Agent • Member PWA Navigator Styles
+// Strictly styled for #role-view-member dark-purple & neon-lime theme
+// =============================================================================
+
+@keyframes openskyClickPing {
+  0% {
+    transform: translate(-50%, -50%) scale(0.45);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes openskyPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.18);
+  }
+}
+
+/* TOPBAR OPENSKY PILL */
+.opensky-topbar-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(197, 255, 41, 0.14);
+  color: var(--lime-bright);
+  border: 1px solid rgba(197, 255, 41, 0.42);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background: rgba(197, 255, 41, 0.24);
+  }
+}
+
+.opensky-status-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  border: 1.5px solid #120924;
+  background: var(--lime-bright);
+  animation: openskyPulse 1.1s ease-in-out infinite;
+
+  &.is-listening {
+    background: #ff5d6c;
+  }
+}
+
+/* SUB-TAB BAR */
+.opensky-subtab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.opensky-subtab-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 3px;
+}
+
+.opensky-subtab-btn {
+  background: transparent;
+  color: rgba(244, 247, 232, 0.72);
+  border: none;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &.active {
+    background: var(--lime-bright);
+    color: #120924;
+    font-weight: 800;
+  }
+}
+
+.opensky-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  background: rgba(197, 255, 41, 0.1);
+  color: var(--lime-bright);
+  border: 1px solid rgba(197, 255, 41, 0.28);
+  cursor: pointer;
+  white-space: nowrap;
+
+  &.is-dry-run {
+    background: rgba(255, 209, 102, 0.14);
+    color: #ffd166;
+    border-color: rgba(255, 209, 102, 0.45);
+  }
+
+  &.is-every-action {
+    background: rgba(124, 198, 254, 0.14);
+    color: #8fd3ff;
+    border-color: rgba(124, 198, 254, 0.42);
+  }
+}
+
+.opensky-scope-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(197, 255, 41, 0.09);
+  border: 1px solid rgba(197, 255, 41, 0.3);
+  color: var(--lime-bright);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  margin-bottom: 4px;
+}
+
+.opensky-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 12px;
+  max-width: 380px;
+}
+
+/* PANELS */
+.opensky-panel {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  gap: 10px;
+  padding-bottom: 8px;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* RECORDING / REVIEW / APPROVAL BANNERS */
+.opensky-recording-banner {
+  width: 100%;
+  background: rgba(255, 93, 108, 0.12);
+  border: 1.5px solid rgba(255, 93, 108, 0.48);
+  border-radius: 16px;
+  padding: 11px 13px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.opensky-recording-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffb3ba;
+}
+
+.opensky-rec-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #ff5d6c;
+  margin-right: 6px;
+  animation: openskyPulse 1s ease-in-out infinite;
+}
+
+.opensky-review-card {
+  width: 100%;
+  background: #1B0F33;
+  border: 1.5px solid rgba(197, 255, 41, 0.48);
+  border-radius: 18px;
+  padding: 13px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+}
+
+.opensky-step-ol {
+  margin: 0;
+  padding: 8px 12px 8px 26px;
+  border-radius: 12px;
+  background: rgba(18, 9, 36, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-cream);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.opensky-approval-card,
+.opensky-floating-approval {
+  width: 100%;
+  background: #23143d;
+  border: 2px solid #ffd166;
+  border-radius: 18px;
+  padding: 13px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+.opensky-approval-card {
+  margin-bottom: 8px;
+}
+
+.opensky-approval-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  color: #ffd166;
+}
+
+.opensky-click-req-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: rgba(255, 93, 108, 0.18);
+  color: #ff9aa3;
+  border: 1px solid rgba(255, 93, 108, 0.45);
+}
+
+.opensky-approval-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-white);
+}
+
+.opensky-approval-preview {
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(244, 247, 232, 0.85);
+}
+
+.opensky-btn-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.opensky-btn-primary,
+.opensky-btn-secondary,
+.opensky-btn-danger {
+  border-radius: 11px;
+  padding: 7px 13px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.opensky-btn-primary {
+  background: var(--lime-bright);
+  color: #120924;
+  border-color: var(--lime-bright);
+}
+
+.opensky-btn-secondary {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-cream);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.opensky-btn-danger {
+  background: rgba(255, 93, 108, 0.16);
+  color: #ff9aa3;
+  border-color: rgba(255, 93, 108, 0.45);
+}
+
+/* ACTIVITY TRACE */
+.opensky-trace-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  text-align: left;
+}
+
+.opensky-trace-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  color: rgba(244, 247, 232, 0.55);
+}
+
+.opensky-link-btn {
+  background: none;
+  border: none;
+  color: var(--lime-bright);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.opensky-trace-card {
+  background: rgba(27, 15, 51, 0.94);
+  border: 1px solid rgba(197, 255, 41, 0.2);
+  border-radius: 16px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+
+.opensky-trace-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.opensky-trace-utterance {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-white);
+  word-break: break-word;
+}
+
+.opensky-badge-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.opensky-engine-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  background: rgba(197, 255, 41, 0.13);
+  color: var(--lime-bright);
+  border: 1px solid rgba(197, 255, 41, 0.35);
+
+  &.is-source {
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(244, 247, 232, 0.72);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  &.is-error {
+    background: rgba(255, 93, 108, 0.16);
+    color: #ff9aa3;
+    border-color: rgba(255, 93, 108, 0.42);
+  }
+
+  &.is-dry-run {
+    background: rgba(255, 209, 102, 0.16);
+    color: #ffd166;
+    border-color: rgba(255, 209, 102, 0.42);
+  }
+}
+
+.opensky-trace-summary {
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--text-cream);
+}
+
+.opensky-step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.opensky-step-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11px;
+  color: rgba(244, 247, 232, 0.8);
+}
+
+.opensky-step-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  margin-top: 4px;
+  flex-shrink: 0;
+  background: rgba(244, 247, 232, 0.45);
+
+  &.is-done {
+    background: var(--lime-bright);
+  }
+
+  &.is-dry-run {
+    background: #ffd166;
+  }
+
+  &.is-denied,
+  &.is-error {
+    background: #ff5d6c;
+  }
+}
+
+.opensky-result-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.opensky-result-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  max-width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-white);
+  border: 1px solid rgba(197, 255, 41, 0.25);
+  border-radius: 11px;
+  padding: 6px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease;
+
+  &:hover {
+    background: rgba(197, 255, 41, 0.13);
+  }
+
+  small {
+    font-size: 10px;
+    font-weight: 500;
+    color: rgba(244, 247, 232, 0.68);
+  }
+}
+
+/* WORKFLOWS & SETTINGS CARDS */
+.opensky-workflow-card,
+.opensky-settings-card {
+  background: #1B0F33;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 16px;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.opensky-workflow-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-white);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.opensky-workflow-desc {
+  font-size: 11.5px;
+  color: rgba(244, 247, 232, 0.72);
+  line-height: 1.4;
+}
+
+.opensky-mode-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.opensky-mode-option {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-cream);
+  cursor: pointer;
+  text-align: left;
+
+  strong {
+    font-size: 12px;
+    color: var(--text-white);
+  }
+
+  span {
+    font-size: 10.5px;
+    color: rgba(244, 247, 232, 0.68);
+  }
+
+  &.active {
+    background: rgba(197, 255, 41, 0.12);
+    border-color: var(--lime-bright);
+
+    strong {
+      color: var(--lime-bright);
+    }
+  }
+}
+
+.opensky-readiness-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.opensky-readiness-item {
+  background: rgba(18, 9, 36, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 11px;
+  padding: 8px 10px;
+  font-size: 10.5px;
+  color: rgba(244, 247, 232, 0.72);
+
+  strong {
+    display: block;
+    font-size: 12.5px;
+    color: var(--lime-bright);
+    margin-top: 2px;
+  }
+}
+
+.opensky-field-label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--lime-bright);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  margin-bottom: 3px;
+}
+
+/* LISTENING & SHORTCUT HINTS */
+.opensky-listening-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  margin-bottom: 7px;
+  border-radius: 14px;
+  background: rgba(255, 93, 108, 0.16);
+  border: 1px solid rgba(255, 93, 108, 0.5);
+  color: #ffc2c8;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.opensky-shortcut-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 6px 0;
+  font-size: 10.5px;
+  color: rgba(244, 247, 232, 0.55);
+
+  kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: var(--text-cream);
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 9.5px;
+  }
+}
+
+/* COMMAND BAR ICON BUTTONS */
+.opensky-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(244, 247, 232, 0.88);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+
+  &.is-active {
+    background: var(--lime-bright);
+    color: #120924;
+    border-color: var(--lime-bright);
+  }
+
+  &.is-listening {
+    background: #d93848;
+    color: #FFFFFF;
+    border-color: #ff8a95;
+    animation: openskyPulse 0.9s ease-in-out infinite;
+  }
+
+  &.is-run {
+    width: 36px;
+    height: 36px;
+    background: var(--lime-bright);
+    color: #120924;
+    border-color: var(--lime-bright);
+    font-size: 16px;
+    font-weight: 900;
+    box-shadow: 0 4px 14px rgba(197, 255, 41, 0.3);
+  }
+
+  &.is-stop {
+    width: 36px;
+    height: 36px;
+    background: #d93848;
+    color: #FFFFFF;
+    border-color: #ff8a95;
+    font-size: 13px;
+  }
+}
+
+/* =============================================================================
+   PERSISTENT MEMBER-SCOPED VISUAL OVERLAY (z-index 950–970 < Toast 9999)
+   ============================================================================= */
+.opensky-numbers-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 950;
+}
+
+.opensky-num-badge {
+  position: fixed;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #C5FF29;
+  color: #120924;
+  border: 1.5px solid #120924;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
+  transform: translate(-35%, -35%);
+  pointer-events: none;
+}
+
+.opensky-highlight-box {
+  position: fixed;
+  pointer-events: none;
+  z-index: 952;
+  border: 2px solid #C5FF29;
+  border-radius: 12px;
+  background: rgba(197, 255, 41, 0.12);
+  box-shadow: 0 0 0 3px rgba(197, 255, 41, 0.22), 0 0 18px rgba(197, 255, 41, 0.38);
+  transition: left 180ms ease, top 180ms ease, width 180ms ease, height 180ms ease;
+}
+
+.opensky-virtual-pointer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 960;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+
+  &.is-clicking .opensky-pointer-ripple {
+    opacity: 1;
+    animation: openskyClickPing 360ms ease-out forwards;
+  }
+}
+
+.opensky-pointer-ripple {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(197, 255, 41, 0.32);
+  border: 2px solid #C5FF29;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.5);
+  pointer-events: none;
+}
+
+.opensky-pointer-caption {
+  margin-left: 18px;
+  margin-top: -6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #C5FF29;
+  color: #120924;
+  border: 1.5px solid #120924;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+}
+
+.opensky-label-banner {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 965;
+  max-width: calc(100vw - 24px);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(27, 15, 51, 0.96);
+  border: 1.5px solid var(--lime-bright);
+  color: var(--lime-bright);
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72);
+  pointer-events: auto;
+}
+
+.opensky-floating-wrap {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100vw - 20px);
+  max-width: 492px;
+  z-index: 970;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.opensky-floating-result {
+  background: rgba(22, 11, 43, 0.97);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(197, 255, 41, 0.34);
+  border-radius: 16px;
+  padding: 10px 12px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.68);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.opensky-floating-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 999px;
+  background: rgba(27, 15, 51, 0.97);
+  backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(197, 255, 41, 0.44);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+}
+
+.opensky-float-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-white);
+  font-size: 13px;
+  outline: none;
+  padding: 4px 6px;
+
+  &::placeholder {
+    color: rgba(244, 247, 232, 0.5);
+  }
+}
+
+.opensky-input-compact {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  border-radius: 11px;
+}

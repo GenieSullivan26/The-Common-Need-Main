@@ -1108,7 +1108,17 @@
           </span>
         </button>
 
-        <div style="display:inline-flex; align-items:center; gap:10px;">
+        <div style="display:inline-flex; align-items:center; gap:8px;">
+          <button type="button"
+                  id="member-opensky-toggle-btn"
+                  class="opensky-topbar-btn"
+                  data-opensky-ui="true"
+                  title="Ask Opensky (Ctrl+Space)"
+                  aria-label="Ask Opensky (Ctrl+Space)"
+                  onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.toggleFloatingBar()">
+            <span>✨ Opensky</span>
+            <span id="member-opensky-status-dot" class="opensky-status-dot hidden"></span>
+          </button>
           <button type="button" title="New Navigator Session" onclick="resetMemberGeminiChat()" style="width:34px; height:34px; border-radius:50%; background:transparent; border:1.5px dashed rgba(244,247,232,0.35); color:var(--text-cream); display:inline-flex; align-items:center; justify-content:center; font-size:14px; cursor:pointer;">
             ✎
           </button>
@@ -1361,131 +1371,9 @@
         </div>
       </div>
 
-      <!-- MEMBER TAB 5 (DEFAULT HOME): Local Resource Navigator & Context Box -->
-      <div class="pwa-body" id="member-tab-5" style="justify-content:space-between; padding:18px 18px 22px; background:radial-gradient(circle at 50% 42%, rgba(197,255,41,0.09) 0%, rgba(22,11,43,0.3) 58%, transparent 100%);">
-        <div class="hidden">
-          LOCAL NODE RESOURCE NAVIGATOR • ZERO EXTERNAL API • OFFLINE-CAPABLE
-        </div>
-
-        <!-- CENTER HERO & CONVERSATION AREA -->
-        <div id="member-navigator-viewport" style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:8px 4px; overflow-y:auto; scrollbar-width:none; -ms-overflow-style:none;">
-          <div id="member-gemini-hero" style="display:flex; flex-direction:column; align-items:center; justify-content:center; transition:all 0.2s ease;">
-            <h1 id="member-gemini-greeting" style="font-size:28px; font-weight:500; color:var(--text-white); letter-spacing:-0.5px; line-height:1.25; margin:8px 0 6px;">
-              What can I help with,<br><span id="member-gemini-first-name" style="color:var(--lime-bright); font-weight:600;">Rosa</span>?
-            </h1>
-            <div id="navigator-live-catalog-badge" style="font-size:11.5px; color:rgba(244,247,232,0.58); margin-bottom:4px;">
-              Synced with 19 live free goods & services • Social Service Guide
-            </div>
-
-            <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:7px; margin-top:12px; max-width:348px;">
-              <button type="button" class="cat-pill" data-action="click->paperwork-copilot#sendQuickPrompt" data-prompt="Find food, garden seeds, pet kibble & co-op bread" onclick="sendLocalAiPrompt('Find food, garden seeds, pet kibble & co-op bread')" style="font-size:11.5px; padding:6px 12px;">🍎 Food & Produce</button>
-              <button type="button" class="cat-pill" data-action="click->paperwork-copilot#sendQuickPrompt" data-prompt="Help me fill out Social Services CalFresh, Medi-Cal & Veteran VA paperwork" onclick="sendLocalAiPrompt('Help me fill out Social Services CalFresh, Medi-Cal & Veteran VA paperwork')" style="font-size:11.5px; padding:6px 12px;">📋 CalFresh & VA</button>
-              <button type="button" class="cat-pill" data-action="click->paperwork-copilot#sendQuickPrompt" data-prompt="I need Legal Aid eviction defense, Housing rent relief & Public Sector ID" onclick="sendLocalAiPrompt('I need Legal Aid eviction defense, Housing rent relief & Public Sector ID')" style="font-size:11.5px; padding:6px 12px;">⚖️ Legal & Housing</button>
-              <button type="button" class="cat-pill" data-action="click->paperwork-copilot#sendQuickPrompt" data-prompt="Find Mental Health counseling, Medical walker & Youth/Arts kits" onclick="sendLocalAiPrompt('Find Mental Health counseling, Medical walker & Youth/Arts kits')" style="font-size:11.5px; padding:6px 12px;">🩺 Health & Care</button>
-              <button type="button" class="cat-pill" data-action="click->paperwork-copilot#sendQuickPrompt" data-prompt="What free goods, new surplus, and clinics are available right now?" onclick="sendLocalAiPrompt('What free goods, new surplus, and clinics are available right now?')" style="font-size:11.5px; padding:6px 12px;">🧭 What's Free & Live Today?</button>
-            </div>
-          </div>
-
-          <div id="local-ai-chat-log" data-paperwork-copilot-target="chatLog" class="hidden" style="width:100%; flex:1; max-height:480px; overflow-y:auto; scrollbar-width:none; -ms-overflow-style:none; display:flex; flex-direction:column; gap:12px; padding:6px 2px; text-align:left;">
-          </div>
-
-          <!-- Guided Government & Non-Profit Paperwork Auto-Filler (Toggled via "Task" mode pill or "+" button) -->
-          <div id="member-paperwork-task-panel" class="dark-card hidden" style="width:100%; text-align:left; margin-top:12px; padding:14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <span class="cat-tag-chip" style="margin:0;">ENCRYPTED LOCAL RESOURCE NAVIGATOR</span>
-              <span class="olive-badge" style="padding:3px 9px; font-size:10px;">ZERO MEANS-TEST</span>
-            </div>
-            <div style="font-size:13.5px; font-weight:700; margin-bottom:6px;">📋 Auto-Fill Non-Profit & Government Forms</div>
-
-            <select id="ai-form-template"
-                    data-paperwork-copilot-target="templateSelect"
-                    data-action="change->paperwork-copilot#updatePreview"
-                    class="dark-input"
-                    style="margin-top:4px;"
-                    onchange="updatePaperworkPreview()">
-              <% @paperwork_templates.each do |tpl| %>
-                <option value="<%= tpl %>"><%= tpl %></option>
-              <% end %>
-            </select>
-
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;">
-              <input type="text"
-                     id="ai-form-household"
-                     data-paperwork-copilot-target="householdInput"
-                     data-action="input->paperwork-copilot#updatePreview"
-                     class="dark-input"
-                     style="margin:0;"
-                     value="Household Size: 3"
-                     oninput="updatePaperworkPreview()">
-              <input type="text"
-                     id="ai-form-lang"
-                     data-paperwork-copilot-target="languageInput"
-                     data-action="input->paperwork-copilot#updatePreview"
-                     class="dark-input"
-                     style="margin:0;"
-                     value="Language: English / Español"
-                     oninput="updatePaperworkPreview()">
-            </div>
-
-            <input type="text"
-                   id="ai-form-situation"
-                   data-paperwork-copilot-target="situationInput"
-                   data-action="input->paperwork-copilot#updatePreview"
-                   class="dark-input"
-                   value="Need expedited processing + porch delivery of printed signature page"
-                   oninput="updatePaperworkPreview()">
-
-            <div class="item-lime-card" style="flex-direction:column; align-items:flex-start; font-size:11px; gap:4px; margin-top:8px;">
-              <div id="ai-form-preview-text" data-paperwork-copilot-target="previewText" style="line-height:1.4;">
-                • Form: Social Services: CalFresh / SNAP, Medi-Cal & LIHEAP Packet<br>
-                • Jurisdiction: Alameda County / Local Node <%= current_local_node_code %><br>
-                • Qualifying 3-Day Expedited Review Checked ✓
-              </div>
-            </div>
-
-            <div style="display:flex; gap:6px; margin-top:10px;">
-              <button class="cta-olive-btn"
-                      style="padding:10px; flex:1; font-size:11.5px;"
-                      data-action="click->paperwork-copilot#completePaperwork"
-                      data-delivery-mode="pdf"
-                      onclick="completeAiPaperwork('pdf')">
-                📄 Save Encrypted PDF
-              </button>
-              <button class="olive-badge"
-                      style="padding:10px; flex:1; font-size:11.5px; cursor:pointer; text-align:center;"
-                      data-action="click->paperwork-copilot#completePaperwork"
-                      data-delivery-mode="courier"
-                      onclick="completeAiPaperwork('courier')">
-                🚚 Add Packet to Basket
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- BOTTOM RESOURCE NAVIGATOR CONTEXT BOX -->
-        <div style="display:flex; flex-direction:column; align-items:center; width:100%;">
-          <div id="member-gemini-context-box" style="width:100%; background:#1C1032; border:1.5px solid rgba(197,255,41,0.28); border-radius:36px; padding:9px 11px 9px 15px; display:flex; align-items:center; gap:10px; box-shadow:0 12px 34px rgba(0,0,0,0.6);">
-            <button type="button" title="Toggle Auto-Fill Forms" onclick="const p=document.getElementById('member-paperwork-task-panel'); if(p) p.classList.toggle('hidden');" style="background:transparent; border:none; color:rgba(244,247,232,0.82); font-size:24px; font-weight:300; line-height:1; cursor:pointer; padding:0 4px;">
-              +
-            </button>
-            <input type="text"
-                   id="local-ai-user-input"
-                   data-paperwork-copilot-target="userInput"
-                   placeholder="Ask The Common Need"
-                   onkeydown="if(event.key==='Enter') sendLocalAiMessage()"
-                   style="background:transparent; border:none; color:var(--text-white); font-size:15px; flex:1; outline:none; margin:0; padding:6px 0;">
-            <button type="button" title="Voice Input" onclick="triggerMemberVoicePrompt()" style="background:transparent; border:none; color:rgba(244,247,232,0.78); font-size:16px; cursor:pointer; padding:4px;">
-              🎙️
-            </button>
-            <button type="button"
-                    title="Send to Resource Navigator"
-                    data-action="click->paperwork-copilot#sendMessage"
-                    onclick="sendLocalAiMessage()"
-                    style="width:38px; height:38px; border-radius:50%; background:var(--lime-bright); color:#120924; border:none; display:inline-flex; align-items:center; justify-content:center; font-size:17px; font-weight:900; cursor:pointer; flex-shrink:0; box-shadow:0 4px 14px rgba(197,255,41,0.3);">
-              ↑
-            </button>
-          </div>
-        </div>
+      <!-- MEMBER TAB 5 (DEFAULT HOME): Opensky App-Scoped Navigator Console -->
+      <div class="pwa-body" id="member-tab-5" style="justify-content:space-between; padding:12px 18px 18px; background:radial-gradient(circle at 50% 42%, rgba(197,255,41,0.09) 0%, rgba(22,11,43,0.3) 58%, transparent 100%);">
+        <%= render "pwa_portal/opensky/navigator_console" %>
       </div>
 
       <!-- MEMBER TAB 6: Searchable Centralized Local Partner Calendar (Common Need Shifts) -->
@@ -1678,6 +1566,8 @@
           </div>
         </turbo-frame>
       </div>
+
+      <%= render "pwa_portal/opensky/overlay" %>
     </div>
 
     <!-- =========================================================
@@ -2622,6 +2512,7 @@
       if (role === 'volunteer' && !leafletMap) {
         setTimeout(initLeafletMap, 200);
       }
+      if (window.CommonNeedOpensky) window.CommonNeedOpensky.onRoleChange(role);
     }
 
     function toggleMemberNavDropdown(forceOpen) {
@@ -2668,30 +2559,7 @@
       taskPanel.classList.toggle('hidden', !shouldShow);
     }
 
-    function resetMemberGeminiChat() {
-      switchMemberTab(5);
-      toggleMemberGeminiMode('chat');
-      const heroEl = document.getElementById('member-gemini-hero');
-      if (heroEl) heroEl.classList.remove('hidden');
-      const viewportEl = document.getElementById('member-navigator-viewport');
-      if (viewportEl) viewportEl.style.justifyContent = 'center';
-      const chatLog = document.getElementById('local-ai-chat-log');
-      if (chatLog) {
-        chatLog.innerHTML = '';
-        chatLog.classList.add('hidden');
-      }
-      const inputEl = document.getElementById('local-ai-user-input');
-      if (inputEl) inputEl.value = '';
-    }
-
-    function triggerMemberVoicePrompt() {
-      const inputEl = document.getElementById('local-ai-user-input');
-      if (inputEl) {
-        inputEl.value = 'Find fresh produce, garden seeds & CalFresh assistance';
-        inputEl.focus();
-      }
-      showToast('🎙️ Listening on Local Node <%= current_local_node_code %> (Zero Cloud Voice)...');
-    }
+    /* resetMemberGeminiChat & triggerMemberVoicePrompt are bridged to window.CommonNeedOpensky in opensky/_engine_script.html.erb */
 
     function switchMemberTab(tabIndex) {
       toggleMemberNavDropdown(false);
@@ -2722,6 +2590,7 @@
       if (showOrgsControls && typeof syncMemberOrganizationsInstanceBanner === 'function') {
         syncMemberOrganizationsInstanceBanner();
       }
+      if (window.CommonNeedOpensky) window.CommonNeedOpensky.onTabChange(tabIndex);
     }
 
     let activeCalendarViewMode = 'list';
@@ -3451,6 +3320,7 @@
 
     function openAiPaperworkFor(formTitle) {
       switchMemberTab(5);
+      if (window.CommonNeedOpensky) window.CommonNeedOpensky.switchSubTab('agent');
       toggleMemberGeminiMode('task');
       const selectEl = document.getElementById('ai-form-template');
       if (selectEl) {
@@ -3462,7 +3332,7 @@
         }
         updatePaperworkPreview();
       }
-      sendLocalAiPrompt(`Help me complete the ${formTitle} on our local server`);
+      sendLocalAiPrompt(`open paperwork for ${formTitle}`);
     }
 
     function escapeNavHtml(str) {
@@ -3638,102 +3508,7 @@
       }
     }
 
-    function sendLocalAiPrompt(promptText) {
-      const inputEl = document.getElementById('local-ai-user-input');
-      if (inputEl) inputEl.value = promptText;
-      sendLocalAiMessage();
-    }
-
-    function sendLocalAiMessage() {
-      const inputEl = document.getElementById('local-ai-user-input');
-      const chatLog = document.getElementById('local-ai-chat-log');
-      if (!inputEl || !chatLog) return;
-
-      const userText = (inputEl.value || '').trim();
-      if (!userText) return;
-
-      const heroEl = document.getElementById('member-gemini-hero');
-      if (heroEl) heroEl.classList.add('hidden');
-      const viewportEl = document.getElementById('member-navigator-viewport');
-      if (viewportEl) viewportEl.style.justifyContent = 'flex-start';
-      chatLog.classList.remove('hidden');
-
-      const userBubble = document.createElement('div');
-      userBubble.style.cssText = 'align-self:flex-end; background:rgba(197,255,41,0.14); border:1px solid rgba(197,255,41,0.35); border-radius:18px 18px 4px 18px; padding:10px 14px; font-size:13px; color:var(--text-white); max-width:85%;';
-      userBubble.textContent = userText;
-      chatLog.appendChild(userBubble);
-
-      syncLiveSurplusAndEventsToMemberPwa();
-      const lower = userText.toLowerCase();
-      const liveCards = Array.from(document.querySelectorAll('#member-tab-1 .item-lime-card'));
-      const tokens = (lower.match(/[a-z0-9\-]+/g) || []).filter(w => w.length >= 3);
-
-      const matchedDomCards = liveCards
-        .map(c => {
-          const title = (c.querySelector('.item-title')?.textContent || '').trim();
-          const blob = c.textContent.toLowerCase();
-          let score = c.dataset.liveSurplus === 'true' ? 2 : 0;
-          tokens.forEach(t => {
-            if (title.toLowerCase().includes(t)) score += 6;
-            else if (blob.includes(t)) score += 2;
-          });
-          return { title, isSurplus: c.dataset.liveSurplus === 'true', score };
-        })
-        .filter(x => x.title && x.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 4);
-
-      const liveItemsListHtml = matchedDomCards.length > 0
-        ? matchedDomCards.map(m => `• ${m.isSurplus ? '<strong>[NEW LIVE SURPLUS]</strong> ' : ''}<strong>${escapeNavHtml(m.title)}</strong>`).join('<br>')
-        : '• <strong>Organic Collard Greens &amp; 25lb Staple Grain Box</strong><br>• <strong>Urban Garden Seed/Starts &amp; 20lb Pet Kibble</strong>';
-
-      let guidanceHtml = '';
-      if (lower.includes('veteran') || lower.includes('va ') || lower.includes('calfresh') || lower.includes('social')) {
-        guidanceHtml = `
-          <div><strong>Social Services, CalFresh (SNAP) &amp; Veterans Navigation</strong></div>
-          <div style="margin-top:4px;">• <strong>3-Day Expedited CalFresh:</strong> Households with &lt;$150 monthly income &amp; &lt;$100 liquid cash (or rent+utilities &gt; income) qualify for 3-day emergency EBT with no asset test and zero Public Charge impact.</div>
-          <div>• <strong>$0 VA Intent to File:</strong> VA Form 21-0966 locks in up to 1 year of retroactive disability back-pay via an accredited VSO.</div>
-          <div style="margin-top:6px;"><strong>📦 Live Free Goods &amp; Services Matched (${liveCards.length} on Instance):</strong><br>${liveItemsListHtml}</div>
-          <button class="olive-badge" style="margin-top:8px; cursor:pointer;" onclick="addItemToBasket(this, 'Veteran & Social Services Care Packet', 'Veteran & Social Services')">+ Add Printed Packet &amp; Veteran Care Tote</button>
-        `;
-      } else if (lower.includes('legal') || lower.includes('housing') || lower.includes('public sector') || lower.includes('eviction') || lower.includes('rent')) {
-        guidanceHtml = `
-          <div><strong>Housing Stability, Eviction Defense &amp; Municipal ID Navigation</strong></div>
-          <div style="margin-top:4px;">• <strong>Urgent 10-Business-Day Rule:</strong> File an Answer (<code>UD-105</code>) within 10 court business days of an Unlawful Detainer summons to prevent default lockout. Landlords cannot legally self-evict or shut off utilities.</div>
-          <div>• <strong>Rent, LIHEAP &amp; City ID:</strong> Combine emergency back-rent grants, LIHEAP utility shutoff protection, and fee-waived Municipal IDs.</div>
-          <div style="margin-top:6px;"><strong>📦 Live Free Goods &amp; Services Matched (${liveCards.length} on Instance):</strong><br>${liveItemsListHtml}</div>
-          <button class="olive-badge" style="margin-top:8px; cursor:pointer;" onclick="addItemToBasket(this, 'Legal Aid, Housing Weatherization & Municipal ID Packet', 'Legal & Housing Hub')">+ Add Housing Kit &amp; Legal Packet</button>
-        `;
-      } else if (lower.includes('mental') || lower.includes('medical') || lower.includes('youth') || lower.includes('art') || lower.includes('diaper') || lower.includes('walker')) {
-        guidanceHtml = `
-          <div><strong>Full-Scope Medi-Cal, Medical Equipment, Peer Support &amp; Youth Care</strong></div>
-          <div style="margin-top:4px;">• <strong>Full-Scope Medi-Cal &amp; IHSS:</strong> Available to income-eligible CA residents of all ages regardless of immigration status (no asset test), including IHSS paid family caregiving.</div>
-          <div>• <strong>Zero-Barrier Delivery:</strong> Sanitized ADA walkers, N95s, non-police peer counseling kits, and Size 1–5 infant diapers deliver free.</div>
-          <div style="margin-top:6px;"><strong>📦 Live Free Goods &amp; Services Matched (${liveCards.length} on Instance):</strong><br>${liveItemsListHtml}</div>
-          <button class="olive-badge" style="margin-top:8px; cursor:pointer;" onclick="addItemToBasket(this, 'Holistic Health, Youth & Arts Bundle', 'Multi-Hub Care Share')">+ Add Matched Care Bundle</button>
-        `;
-      } else {
-        guidanceHtml = `
-          <div><strong>Live Community Nourishment &amp; Social Service Navigation</strong></div>
-          <div style="margin-top:4px;">• <strong>100% Unconditional Solidarity:</strong> All ${liveCards.length} free goods, partner surplus shares, and clinics on this PWA require $0 and zero means-testing.</div>
-          <div>• <strong>Benefits Co-Navigation:</strong> Ask about 3-day emergency CalFresh, eviction defense, Medi-Cal/IHSS, WIC/diapers, VA claims, or union work gear anytime.</div>
-          <div style="margin-top:6px;"><strong>📦 Live Free Goods &amp; Services Matched (${liveCards.length} on Instance):</strong><br>${liveItemsListHtml}</div>
-          <button class="olive-badge" style="margin-top:8px; cursor:pointer;" onclick="addItemToBasket(this, 'Food, Garden, Pet & Co-op Solidarity Bundle', 'East Oakland Commons')">+ Add Matched Items to Care Basket</button>
-        `;
-      }
-
-      const aiBubble = document.createElement('div');
-      aiBubble.style.cssText = 'background:rgba(27,15,51,0.95); border:1px solid rgba(197,255,41,0.22); border-radius:18px 18px 18px 4px; padding:12px 14px; font-size:12.5px; line-height:1.5;';
-      aiBubble.innerHTML = `
-        <div style="font-family:monospace; font-size:10px; color:var(--lime-bright); font-weight:700; margin-bottom:5px;">
-          🧭 COMMON NEED RESOURCE NAVIGATOR • <%= current_local_node_code %> (${liveCards.length} LIVE ITEMS)
-        </div>
-        ${guidanceHtml}
-      `;
-      chatLog.appendChild(aiBubble);
-      chatLog.scrollTop = chatLog.scrollHeight;
-      inputEl.value = '';
-    }
+    /* sendLocalAiPrompt & sendLocalAiMessage are bridged to window.CommonNeedOpensky in opensky/_engine_script.html.erb */
 
     function updatePaperworkPreview() {
       const formName = document.getElementById('ai-form-template').value;
@@ -6766,6 +6541,7 @@
         refreshOrganizationsCatalogFromLocal();
       }
     });
+<%= render "pwa_portal/opensky/engine_script" %>
     if ('<%= @active_role %>' === 'login') {
       openDecidimSignOn('member');
     } else {

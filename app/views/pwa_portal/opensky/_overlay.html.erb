@@ -1,0 +1,128 @@
+<!-- OPENSKY APP-SCOPED VISUAL OVERLAY (Member PWA Only • Excluded from control scanning via data-opensky-ui="true") -->
+<div id="opensky-app-overlay" data-opensky-ui="true">
+  <!-- Numbered Controls Layer (z-index 950) -->
+  <div id="opensky-numbers-layer" class="opensky-numbers-layer hidden" data-opensky-ui="true" aria-hidden="true"></div>
+
+  <!-- Target Highlight Ring (z-index 952) -->
+  <div id="opensky-highlight-box" class="opensky-highlight-box hidden" data-opensky-ui="true" aria-hidden="true"></div>
+
+  <!-- Animated Virtual Pointer (z-index 960) -->
+  <div id="opensky-virtual-pointer" class="opensky-virtual-pointer hidden" data-opensky-ui="true" aria-hidden="true">
+    <div class="opensky-pointer-ripple"></div>
+    <svg width="24" height="24" viewBox="0 0 24 24" style="filter:drop-shadow(0 4px 10px rgba(0,0,0,0.68)); display:block;">
+      <path d="M4 2 L20 12 L12.5 13.5 L9.5 21 Z" fill="#C5FF29" stroke="#120924" stroke-width="1.8" stroke-linejoin="round" />
+    </svg>
+    <div id="opensky-pointer-caption" class="opensky-pointer-caption hidden"></div>
+  </div>
+
+  <!-- Label / Guide Mode Banner (z-index 965) -->
+  <div id="opensky-label-banner" class="opensky-label-banner hidden" data-opensky-ui="true">
+    <span id="opensky-label-text"></span>
+    <button type="button"
+            aria-label="Dismiss banner"
+            onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.clearLabelBanner()"
+            style="background:transparent; border:none; color:var(--text-cream); font-size:13px; font-weight:800; cursor:pointer; padding:0;">
+      ✕
+    </button>
+  </div>
+
+  <!-- Persistent Floating Opensky Command Bar (z-index 970) -->
+  <div id="opensky-floating-wrap" class="opensky-floating-wrap hidden" data-opensky-ui="true">
+    <!-- Floating Approval Card -->
+    <div id="opensky-floating-approval" class="opensky-floating-approval hidden" data-opensky-ui="true">
+      <div class="opensky-approval-kicker">
+        <span id="opensky-float-approval-risk">Approval Required</span>
+        <span id="opensky-float-approval-click-badge" class="opensky-click-req-badge hidden">Click required</span>
+      </div>
+      <div id="opensky-float-approval-title" class="opensky-approval-title"></div>
+      <div id="opensky-float-approval-preview" class="opensky-approval-preview"></div>
+      <div class="opensky-btn-row">
+        <button type="button" class="opensky-btn-secondary" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.resolveApproval(false)">Deny</button>
+        <button type="button" class="opensky-btn-primary" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.resolveApproval(true)">Allow</button>
+      </div>
+    </div>
+
+    <!-- Floating Last Result Drawer -->
+    <div id="opensky-floating-result" class="opensky-floating-result hidden" data-opensky-ui="true">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <span id="opensky-float-result-meta" class="opensky-engine-badge">Local</span>
+        <button type="button"
+                aria-label="Dismiss result"
+                onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.hideFloatingResult()"
+                style="background:transparent; border:none; color:rgba(244,247,232,0.65); font-size:12px; cursor:pointer; padding:0;">
+          ✕
+        </button>
+      </div>
+      <div id="opensky-float-result-summary" class="opensky-trace-summary"></div>
+      <div id="opensky-float-result-chips" class="opensky-result-chips"></div>
+    </div>
+
+    <!-- Floating Voice Interim Transcript -->
+    <div id="opensky-floating-listening" class="opensky-listening-banner hidden" style="margin:0;" data-opensky-ui="true">
+      <span style="display:inline-flex; align-items:center; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+        <span class="opensky-rec-dot"></span>
+        <span id="opensky-float-listening-text">Listening…</span>
+      </span>
+      <button type="button" class="opensky-link-btn" style="color:#ffffff; text-decoration:underline;" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.toggleListening()">Stop</button>
+    </div>
+
+    <!-- Floating Command Bar Form -->
+    <form id="opensky-floating-form"
+          class="opensky-floating-bar"
+          data-opensky-ui="true"
+          onsubmit="event.preventDefault(); if(window.CommonNeedOpensky) window.CommonNeedOpensky.submitFloatingInput();">
+      <button type="button"
+              id="opensky-float-voice-btn"
+              class="opensky-icon-btn"
+              title="Voice command"
+              aria-label="Voice command"
+              onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.toggleListening()">
+        🎙️
+      </button>
+      <input type="text"
+             id="opensky-float-input"
+             class="opensky-float-input"
+             placeholder='Ask Opensky… ("show numbers", "click 3", "find food")'
+             autocomplete="off">
+      <button type="button"
+              id="opensky-float-numbers-btn"
+              class="opensky-icon-btn"
+              title="Show numbered controls"
+              aria-label="Show numbered controls"
+              onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.toggleNumbersOverlay()">
+        #
+      </button>
+      <button type="submit"
+              id="opensky-float-submit-btn"
+              class="opensky-icon-btn is-run"
+              style="width:32px; height:32px; font-size:14px;"
+              title="Run command"
+              aria-label="Run command">
+        ↑
+      </button>
+      <button type="button"
+              id="opensky-float-stop-btn"
+              class="opensky-icon-btn is-stop hidden"
+              style="width:32px; height:32px; font-size:11px;"
+              title="Stop Opensky (Esc)"
+              aria-label="Stop Opensky (Esc)"
+              onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.stop()">
+        ■
+      </button>
+      <button type="button"
+              class="opensky-icon-btn"
+              title="Return to Navigator"
+              aria-label="Return to Navigator"
+              onclick="switchMemberTab(5)">
+        🧭
+      </button>
+      <button type="button"
+              class="opensky-icon-btn"
+              title="Close floating bar"
+              aria-label="Close floating bar"
+              onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.closeFloatingBar()">
+        ✕
+      </button>
+    </form>
+  </div>
+</div>

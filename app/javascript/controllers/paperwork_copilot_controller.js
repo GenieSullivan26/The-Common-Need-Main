@@ -27,6 +27,11 @@ export default class extends Controller {
 
   sendQuickPrompt(event) {
     const promptText = event.currentTarget.dataset.prompt || event.currentTarget.textContent
+    if (window.CommonNeedOpensky && typeof window.CommonNeedOpensky.runCommand === "function") {
+      if (event.type === "click" && event.currentTarget.hasAttribute("onclick")) return
+      window.CommonNeedOpensky.runCommand(promptText, "text")
+      return
+    }
     if (this.hasUserInputTarget) {
       this.userInputTarget.value = promptText
     }
@@ -37,6 +42,9 @@ export default class extends Controller {
     const formTitle = event.currentTarget.dataset.paperworkTitle || PAPERWORK_TEMPLATES[0]
     if (typeof window.switchMemberTab === "function") {
       window.switchMemberTab(5)
+    }
+    if (window.CommonNeedOpensky && typeof window.CommonNeedOpensky.switchSubTab === "function") {
+      window.CommonNeedOpensky.switchSubTab("agent")
     }
 
     if (this.hasTemplateSelectTarget) {
@@ -50,6 +58,12 @@ export default class extends Controller {
       this.updatePreview()
     }
 
+    if (window.CommonNeedOpensky && typeof window.CommonNeedOpensky.runCommand === "function") {
+      if (event.type === "click" && event.currentTarget.hasAttribute("onclick")) return
+      window.CommonNeedOpensky.runCommand(`open paperwork for ${formTitle}`, "text")
+      return
+    }
+
     if (this.hasUserInputTarget) {
       this.userInputTarget.value = `Help me complete the ${formTitle} on our local server`
       this.sendMessage()
@@ -58,6 +72,16 @@ export default class extends Controller {
 
   sendMessage(event) {
     if (event) event.preventDefault()
+    if (event && event.type === "click" && event.currentTarget && event.currentTarget.hasAttribute("onclick")) {
+      return
+    }
+    if (window.CommonNeedOpensky && typeof window.CommonNeedOpensky.runCommand === "function" && this.hasUserInputTarget) {
+      const text = (this.userInputTarget.value || "").trim()
+      if (!text) return
+      this.userInputTarget.value = ""
+      window.CommonNeedOpensky.runCommand(text, "text")
+      return
+    }
     if (typeof window.sendLocalAiMessage === "function") {
       window.sendLocalAiMessage()
       return

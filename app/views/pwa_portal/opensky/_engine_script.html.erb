@@ -1,0 +1,2438 @@
+    /* =========================================================================
+       OPENSKY APP-SCOPED AGENT (Strictly Member PWA Only • Zero External Telemetry)
+       4-Tier Local Engine:
+         1. Deterministic Command & Multi-Step Chain Parser (';' / 'then')
+         2. Built-in Social-Service & App Guide Q&A (local_docs)
+         3. Universal Weighted Fuzzy Search across Store, Collectives, Events, Basket, Votes
+         4. Optional Loopback-Only Ollama / OpenAI-Compatible Server (localhost / 127.0.0.1 / ::1)
+       ========================================================================= */
+    (function initCommonNeedOpensky() {
+      const NODE_CODE = <%= raw current_local_node_code.to_json %>;
+      const SETTINGS_KEY = 'cn_opensky_settings_v1';
+      const WORKFLOWS_KEY = 'cn_opensky_workflows_v1';
+      const CONTROL_SELECTOR = 'button, a[href], input:not([type="hidden"]), textarea, select, [role="button"], [role="tab"]';
+      const MEMBER_MODAL_IDS = ['pwa-event-rsvp-modal', 'pwa-org-detail-modal', 'pwa-profile-modal'];
+      const ALLOWED_LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]', '::1'];
+
+      const DEFAULT_SETTINGS = {
+        approvalMode: 'risky_only',
+        aiMode: 'local_only',
+        voiceLanguage: 'en-US',
+        customBaseUrl: 'http://127.0.0.1:11434/v1',
+        customModel: 'qwen2.5:7b',
+        customApiKey: ''
+      };
+
+      const BUILT_IN_WORKFLOWS = [
+        {
+          id: 'wf-find-food',
+          name: 'find-food',
+          description: 'Open Free Store, filter to Food, and number visible controls.',
+          steps: ['open free store', 'filter free store by food', 'show numbers'],
+          builtIn: true
+        },
+        {
+          id: 'wf-explore-advocacy',
+          name: 'explore-advocacy',
+          description: 'Browse Advocacy collectives sorted by highest member rating.',
+          steps: ['open collectives', 'filter collectives by advocacy', 'sort collectives by rating'],
+          builtIn: true
+        },
+        {
+          id: 'wf-calfresh-packet',
+          name: 'calfresh-packet',
+          description: 'Open Navigator paperwork auto-filler for CalFresh and point to Save PDF.',
+          steps: ['open navigator', 'open paperwork for CalFresh', 'point to Save Encrypted PDF'],
+          builtIn: true
+        },
+        {
+          id: 'wf-weekend-events',
+          name: 'weekend-events',
+          description: 'Open Calendar, search matching events, and number visible controls.',
+          placeholder: 'clinic',
+          steps: ['open calendar', 'search calendar for {input}', 'show numbers'],
+          builtIn: true
+        }
+      ];
+
+      const FREE_STORE_CATS = {
+        all: 'all', everything: 'all',
+        food: 'food', produce: 'food', greens: 'food', groceries: 'food', pantry: 'food', grain: 'food',
+        'mutual aid': 'mutual_aid', mutual_aid: 'mutual_aid', lantern: 'mutual_aid',
+        'co-ops': 'co_ops', coops: 'co_ops', 'co ops': 'co_ops', coop: 'co_ops', co_ops: 'co_ops', bread: 'co_ops',
+        garden: 'garden', seeds: 'garden', plants: 'garden',
+        pets: 'pets', pet: 'pets', kibble: 'pets',
+        health: 'health', masks: 'health', n95: 'health', narcan: 'health',
+        medical: 'medical', walker: 'medical', ada: 'medical',
+        'mental health': 'mental_health', mental_health: 'mental_health', counseling: 'mental_health', peer: 'mental_health',
+        'public safety': 'public_safety', public_safety: 'public_safety', safety: 'public_safety',
+        'legal aid': 'legal_aid', legal_aid: 'legal_aid', legal: 'legal_aid', eviction: 'legal_aid',
+        housing: 'housing', rent: 'housing', weatherization: 'housing',
+        'social services': 'social_services', social_services: 'social_services', calfresh: 'social_services', snap: 'social_services', 'medi-cal': 'social_services', medical_benefits: 'social_services',
+        'public sector': 'public_sector', public_sector: 'public_sector', 'city id': 'public_sector', municipal: 'public_sector', paratransit: 'public_sector',
+        'veteran services': 'veteran_services', veteran_services: 'veteran_services', veteran: 'veteran_services', veterans: 'veteran_services', va: 'veteran_services',
+        employment: 'employment', jobs: 'employment', work: 'employment', gear: 'employment',
+        education: 'education', laptop: 'education', stem: 'education', tutoring: 'education',
+        'youth services': 'youth_services', youth_services: 'youth_services', youth: 'youth_services', diapers: 'youth_services', kids: 'youth_services',
+        arts: 'arts', art: 'arts', culture: 'arts',
+        recreation: 'recreation', sports: 'recreation'
+      };
+
+      const COLLECTIVE_ONLY_CATS = {
+        'political education': 'political_education', political_education: 'political_education', 'political ed': 'political_education', 'popular ed': 'political_education', 'popular education': 'political_education', study: 'political_education',
+        advocacy: 'advocacy', organizing: 'advocacy', campaign: 'advocacy',
+        'social justice': 'social_justice', social_justice: 'social_justice', justice: 'social_justice',
+        labor: 'labor', union: 'labor', worker: 'labor', workers: 'labor', tenants: 'labor', tenant: 'labor',
+        faith: 'faith', interfaith: 'faith', sanctuary: 'faith', church: 'faith', sacred: 'faith'
+      };
+
+      const COLLECTIVE_CATS = Object.assign({}, FREE_STORE_CATS, COLLECTIVE_ONLY_CATS);
+
+      const APP_GUIDE_DOCS = [
+        {
+          id: 'doc-calfresh',
+          title: '3-Day Expedited CalFresh (SNAP)',
+          category: 'Social Services',
+          tags: 'calfresh snap ebt food benefits expedited public charge asset test social services',
+          content: 'Households with under $150 monthly income & under $100 liquid cash (or rent+utilities exceeding income) qualify for 3-day emergency EBT with no asset test and zero Public Charge impact.',
+          actionLabel: 'Open CalFresh Paperwork',
+          run: 'open paperwork for CalFresh'
+        },
+        {
+          id: 'doc-medical',
+          title: 'Full-Scope Medi-Cal & IHSS Caregiving',
+          category: 'Health & Care',
+          tags: 'medi-cal medical ihss health insurance caregiving immigration asset test',
+          content: 'Full-Scope Medi-Cal is open to income-eligible California residents of all ages regardless of immigration status with zero asset test, including IHSS paid family caregiving.',
+          actionLabel: 'Filter Free Store: Health',
+          run: 'open free store; filter health'
+        },
+        {
+          id: 'doc-eviction',
+          title: 'Eviction Defense (UD-105 10-Day Rule)',
+          category: 'Legal & Housing',
+          tags: 'eviction ud-105 unlawful detainer tenant legal aid housing lockout landlord answer',
+          content: 'File an Answer (UD-105) within 10 court business days of an Unlawful Detainer summons to prevent default lockout. Landlords cannot legally self-evict or shut off utilities.',
+          actionLabel: 'Open Eviction Paperwork',
+          run: 'open paperwork for Legal Aid'
+        },
+        {
+          id: 'doc-rent-liheap',
+          title: 'Emergency Rent Relief & LIHEAP Utility Aid',
+          category: 'Housing',
+          tags: 'rent relief liheap utilities shutoff pg&e housing weatherization energy',
+          content: 'Combine emergency back-rent grants with LIHEAP utility shutoff protection and weatherization kits through Fruitvale & local housing collectives.',
+          actionLabel: 'Open Housing Paperwork',
+          run: 'open paperwork for Housing'
+        },
+        {
+          id: 'doc-va',
+          title: 'VA Form 21-0966 Intent to File & DD-214',
+          category: 'Veteran Services',
+          tags: 'va veteran veterans disability dd-214 21-0966 intent to file vso backpay',
+          content: 'Filing $0 VA Form 21-0966 (Intent to File) locks in up to 1 year of retroactive disability back-pay while working with an accredited VSO to gather DD-214 records.',
+          actionLabel: 'Open VA Paperwork',
+          run: 'open paperwork for Veteran'
+        },
+        {
+          id: 'doc-city-id',
+          title: 'Municipal City ID & Paratransit Fee Waivers',
+          category: 'Public Sector',
+          tags: 'city id municipal paratransit public sector waiver transit',
+          content: 'Fee-waived Municipal IDs and paratransit passes help neighbors access libraries, clinics, and transit without barrier fees.',
+          actionLabel: 'Open Public Sector Paperwork',
+          run: 'open paperwork for Public Sector'
+        },
+        {
+          id: 'doc-free-store',
+          title: 'Free Store Guide (19 Categories)',
+          category: 'App Guide',
+          tags: 'free store browse goods surplus pantry categories food',
+          content: 'All 19 categories of goods, live partner surplus, and services in the Free Store require $0 and zero means-testing. Say "open free store; filter food" to jump straight there.',
+          actionLabel: 'Open Free Store',
+          run: 'open free store'
+        },
+        {
+          id: 'doc-basket',
+          title: 'Care Basket & Accessibility Handoff',
+          category: 'App Guide',
+          tags: 'basket cart courier delivery porch steps wait 60s accessibility',
+          content: 'Manage requested items, toggle porch-step carry or 60-second mobility wait flags, and dispatch a volunteer courier. Dispatching and removing items always ask confirmation.',
+          actionLabel: 'Open Basket',
+          run: 'open basket'
+        },
+        {
+          id: 'doc-collectives',
+          title: 'Collectives Directory & Ratings (24 Categories)',
+          category: 'App Guide',
+          tags: 'collectives organizations directory political education advocacy social justice labor faith rate',
+          content: 'Search verified instance collectives across all 24 categories (including Political Education, Advocacy, Social Justice, Labor, and Faith), inspect goods & events, and submit ratings.',
+          actionLabel: 'Open Collectives',
+          run: 'open collectives'
+        },
+        {
+          id: 'doc-calendar',
+          title: 'Partner Calendar & QR Check-In Passes',
+          category: 'App Guide',
+          tags: 'calendar events rsvp qr pass schedule clinic workshop',
+          content: 'Switch between List View and Calendar Grid View, filter by date/partner/topic, and reserve offline QR passes with optional childcare, ADA seating, or interpretation.',
+          actionLabel: 'Open Calendar',
+          run: 'open calendar'
+        },
+        {
+          id: 'doc-votes',
+          title: 'Democratic Governance (1 Member = 1 Vote)',
+          category: 'App Guide',
+          tags: 'votes governance ballot proposal referendum democracy',
+          content: 'Review active instance proposals and cast your democratic vote. Casting a vote asks explicit approval before updating your ballot.',
+          actionLabel: 'Open Votes',
+          run: 'open votes'
+        },
+        {
+          id: 'doc-opensky',
+          title: 'Opensky App-Only Voice & Text Guide',
+          category: 'Opensky Help',
+          tags: 'opensky skydive help commands show numbers dry run workflow privacy voice shortcut',
+          content: 'Opensky operates strictly inside the Member PWA and never touches your device or external cloud APIs. Try "show numbers", "click 3", "open free store; filter food", "find tenants union", "learn workflow my-flow", or press Ctrl+Space anywhere.',
+          actionLabel: 'Show Numbered Controls',
+          run: 'show numbers'
+        }
+      ];
+
+      const TAB_ROUTES = [
+        { tab: 5, label: 'Navigator', aliases: ['navigator', 'home', 'opensky', 'assistant', 'agent', 'start', 'main'] },
+        { tab: 1, label: 'Free Store', aliases: ['free store', 'store', 'browse', 'catalog', 'goods', 'items', 'pantry', 'market'] },
+        { tab: 2, label: 'Basket', aliases: ['basket', 'care basket', 'cart', 'bag', 'delivery', 'checkout'] },
+        { tab: 3, label: 'Collectives', aliases: ['collectives', 'organizations', 'orgs', 'org', 'groups', 'directory', 'partners'] },
+        { tab: 6, label: 'Calendar', aliases: ['calendar', 'events', 'schedule', 'shifts', 'workshops'] },
+        { tab: 4, label: 'Votes', aliases: ['votes', 'vote', 'governance', 'ballots', 'proposals', 'polls'] }
+      ];
+
+      const state = {
+        settings: loadSettings(),
+        workflows: loadWorkflows(),
+        subTab: 'agent',
+        activeMemberTab: 5,
+        trace: [],
+        running: false,
+        floatingOpen: false,
+        floatingDismissedResult: false,
+        numberedControls: [],
+        controlMap: new Map(),
+        highlightRect: null,
+        labelBanner: null,
+        pointer: { x: 160, y: 160, visible: false, clicking: false, caption: '' },
+        pendingApproval: null,
+        listening: false,
+        interimTranscript: '',
+        recognition: null,
+        abortController: null,
+        recordingWorkflow: null,
+        draftWorkflow: null,
+        cardActionHandlers: []
+      };
+
+      function loadSettings() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+          if (parsed && typeof parsed === 'object') {
+            return Object.assign({}, DEFAULT_SETTINGS, parsed);
+          }
+        } catch (e) {}
+        return Object.assign({}, DEFAULT_SETTINGS);
+      }
+
+      function persistSettings() {
+        try {
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
+        } catch (e) {}
+      }
+
+      function loadWorkflows() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(WORKFLOWS_KEY) || '[]');
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const custom = parsed.filter(w => w && !w.builtIn && w.name && Array.isArray(w.steps));
+            return BUILT_IN_WORKFLOWS.concat(custom);
+          }
+        } catch (e) {}
+        return BUILT_IN_WORKFLOWS.slice();
+      }
+
+      function persistWorkflows() {
+        try {
+          const custom = state.workflows.filter(w => !w.builtIn);
+          localStorage.setItem(WORKFLOWS_KEY, JSON.stringify(custom));
+        } catch (e) {}
+      }
+
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function uid(prefix) {
+        return (prefix || 'osk') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+      }
+
+      function delay(ms, signal) {
+        return new Promise(resolve => {
+          if (signal && signal.aborted) return resolve();
+          const timer = setTimeout(resolve, ms);
+          if (signal) {
+            signal.addEventListener('abort', () => {
+              clearTimeout(timer);
+              resolve();
+            }, { once: true });
+          }
+        });
+      }
+
+      function notify(msg) {
+        if (typeof window.showToast === 'function') window.showToast(msg);
+      }
+
+      function isOpenskyUi(el) {
+        return !!(el && el.closest && el.closest('[data-opensky-ui="true"]'));
+      }
+
+      function isMemberRoleActive() {
+        const memberView = document.getElementById('role-view-member');
+        return !!(memberView && !memberView.classList.contains('hidden'));
+      }
+
+      function getTopVisibleMemberModal() {
+        for (const id of MEMBER_MODAL_IDS) {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains('hidden')) return el;
+        }
+        return null;
+      }
+
+      function getScopedRoots() {
+        if (!isMemberRoleActive()) return [];
+        const modal = getTopVisibleMemberModal();
+        if (modal) return [modal];
+        const memberView = document.getElementById('role-view-member');
+        return memberView ? [memberView] : [];
+      }
+
+      function isControlVisible(el) {
+        if (!el || !el.isConnected) return false;
+        if (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') return false;
+        if (el.closest('.hidden')) return false;
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity || '1') === 0) return false;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 12 || rect.height < 12) return false;
+        if (rect.bottom < 0 || rect.top > window.innerHeight || rect.right < 0 || rect.left > window.innerWidth) return false;
+        return true;
+      }
+
+      function getControlLabel(el) {
+        const aria = (el.getAttribute('aria-label') || '').trim();
+        if (aria) return aria;
+        const placeholder = (el.getAttribute('placeholder') || '').trim();
+        if (placeholder) return placeholder;
+        const title = (el.getAttribute('title') || '').trim();
+        if (title) return title;
+        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
+          const id = el.getAttribute('id');
+          if (id) {
+            const labelEl = document.querySelector('label[for="' + CSS.escape(id) + '"]');
+            const txt = (labelEl && labelEl.textContent || '').trim();
+            if (txt) return txt;
+          }
+          const name = (el.getAttribute('name') || '').trim();
+          if (name) return name;
+        }
+        const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+        return text ? text.slice(0, 60) : el.tagName.toLowerCase();
+      }
+
+      function scanAppControls(maxControls) {
+        const limit = maxControls || 60;
+        const roots = getScopedRoots();
+        const controls = [];
+        const elements = new Map();
+        for (const root of roots) {
+          const nodes = Array.from(root.querySelectorAll(CONTROL_SELECTOR));
+          for (const el of nodes) {
+            if (controls.length >= limit) break;
+            if (isOpenskyUi(el) || !isControlVisible(el)) continue;
+            const rect = el.getBoundingClientRect();
+            const index = controls.length + 1;
+            controls.push({
+              index,
+              label: getControlLabel(el),
+              tag: el.tagName.toLowerCase(),
+              role: el.getAttribute('role') || el.tagName.toLowerCase(),
+              rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+            });
+            elements.set(index, el);
+          }
+        }
+        return { controls, elements };
+      }
+
+      function findControlByTarget(target, controlMap) {
+        const numMatch = typeof target === 'number'
+          ? target
+          : (/^\s*#?(\d+)\s*$/.test(String(target)) ? parseInt(String(target).replace(/[^0-9]/g, ''), 10) : null);
+
+        if (numMatch !== null) {
+          const map = (controlMap && controlMap.size > 0) ? controlMap : scanAppControls().elements;
+          const el = map.get(numMatch);
+          if (el && el.isConnected && !isOpenskyUi(el) && isControlVisible(el)) {
+            return { element: el, label: getControlLabel(el), index: numMatch };
+          }
+          return null;
+        }
+
+        const q = String(target || '').trim().toLowerCase();
+        if (!q) return null;
+        const roots = getScopedRoots();
+        const candidates = [];
+        roots.forEach(root => {
+          Array.from(root.querySelectorAll(CONTROL_SELECTOR)).forEach(el => {
+            if (!isOpenskyUi(el) && isControlVisible(el)) candidates.push(el);
+          });
+        });
+
+        if (q === 'search' || q === 'search box' || q === 'filter') {
+          const searchInput = candidates.find(el => {
+            if (el.tagName !== 'INPUT') return false;
+            const blob = ((el.getAttribute('placeholder') || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('type') || '')).toLowerCase();
+            return blob.includes('search') || blob.includes('filter') || blob.includes('find');
+          });
+          if (searchInput) return { element: searchInput, label: getControlLabel(searchInput) };
+        }
+
+        let best = null;
+        const activeTabEl = document.getElementById('member-tab-' + state.activeMemberTab);
+        candidates.forEach(el => {
+          const lbl = getControlLabel(el).toLowerCase();
+          if (!lbl) return;
+          let score = 0;
+          if (lbl === q) score = 100;
+          else if (lbl.startsWith(q)) score = 75;
+          else if (lbl.includes(q)) score = 50;
+          else if (q.includes(lbl) && lbl.length >= 3) score = 30;
+          else return;
+          if (el.closest('#pwa-event-rsvp-modal, #pwa-org-detail-modal, #pwa-profile-modal')) score += 20;
+          else if (activeTabEl && activeTabEl.contains(el)) score += 10;
+          if (!best || score > best.score) best = { element: el, label: getControlLabel(el), score };
+        });
+        return best;
+      }
+
+      function performDomClick(el) {
+        if (!el || !el.isConnected || isOpenskyUi(el)) {
+          return { ok: false, error: 'Target control disappeared or is outside the Member PWA scope.' };
+        }
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        el.focus();
+        el.click();
+        return { ok: true };
+      }
+
+      function performDomType(el, value) {
+        if (!el || !el.isConnected || isOpenskyUi(el)) {
+          return { ok: false, error: 'Input control disappeared or is outside the Member PWA scope.' };
+        }
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        el.focus();
+        if (el instanceof HTMLInputElement) {
+          const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+          if (desc && desc.set) desc.set.call(el, value);
+          else el.value = value;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          return { ok: true };
+        }
+        if (el instanceof HTMLTextAreaElement) {
+          const desc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+          if (desc && desc.set) desc.set.call(el, value);
+          else el.value = value;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          return { ok: true };
+        }
+        return { ok: false, error: 'Control "' + getControlLabel(el) + '" is not editable.' };
+      }
+
+      function performDomSelect(el, optionText) {
+        if (!(el instanceof HTMLSelectElement)) {
+          return { ok: false, error: 'Control "' + getControlLabel(el) + '" is not a dropdown menu.' };
+        }
+        if (!el.isConnected || isOpenskyUi(el)) {
+          return { ok: false, error: 'Dropdown element is unavailable.' };
+        }
+        const want = String(optionText || '').trim().toLowerCase();
+        const opts = Array.from(el.options);
+        const match = opts.find(o => o.text.toLowerCase() === want || o.value.toLowerCase() === want)
+          || opts.find(o => o.text.toLowerCase().includes(want) || o.value.toLowerCase().includes(want));
+        if (!match) return { ok: false, error: 'No option matching "' + optionText + '".' };
+        const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+        if (desc && desc.set) desc.set.call(el, match.value);
+        else el.value = match.value;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        return { ok: true, chosen: match.text };
+      }
+
+      function performAppScroll(direction) {
+        const modal = getTopVisibleMemberModal();
+        const activeTab = document.getElementById('member-tab-' + state.activeMemberTab);
+        const scroller = (modal && modal.scrollHeight > modal.clientHeight + 20)
+          ? modal
+          : ((activeTab && activeTab.scrollHeight > activeTab.clientHeight + 20) ? activeTab : window);
+
+        const delta = direction === 'down' ? 420 : -420;
+        if (scroller === window) {
+          const top = direction === 'top' ? 0 : (direction === 'bottom' ? document.documentElement.scrollHeight : Math.max(0, window.scrollY + delta));
+          window.scrollTo({ top, behavior: 'smooth' });
+        } else {
+          const top = direction === 'top' ? 0 : (direction === 'bottom' ? scroller.scrollHeight : Math.max(0, scroller.scrollTop + delta));
+          scroller.scrollTo({ top, behavior: 'smooth' });
+        }
+      }
+
+      function checkPageContainsText(text) {
+        const needle = String(text || '').trim().toLowerCase();
+        if (!needle) return false;
+        return getScopedRoots().some(root => (root.innerText || root.textContent || '').toLowerCase().includes(needle));
+      }
+
+      /* ---------------- VISUAL OVERLAY RENDERING ---------------- */
+      function renderNumbersLayer() {
+        const layer = document.getElementById('opensky-numbers-layer');
+        if (!layer) return;
+        if (!isMemberRoleActive() || state.numberedControls.length === 0) {
+          layer.innerHTML = '';
+          layer.classList.add('hidden');
+          return;
+        }
+        layer.innerHTML = state.numberedControls.map(c => (
+          '<span class="opensky-num-badge" style="left:' + Math.max(10, Math.round(c.rect.left)) + 'px; top:' + Math.max(10, Math.round(c.rect.top)) + 'px;">' + c.index + '</span>'
+        )).join('');
+        layer.classList.remove('hidden');
+      }
+
+      function renderHighlightAndPointer() {
+        const box = document.getElementById('opensky-highlight-box');
+        if (box) {
+          if (!isMemberRoleActive() || !state.highlightRect) {
+            box.classList.add('hidden');
+          } else {
+            const r = state.highlightRect;
+            box.style.left = Math.max(2, r.left - 3) + 'px';
+            box.style.top = Math.max(2, r.top - 3) + 'px';
+            box.style.width = Math.max(18, r.width + 6) + 'px';
+            box.style.height = Math.max(18, r.height + 6) + 'px';
+            box.classList.remove('hidden');
+          }
+        }
+        const ptr = document.getElementById('opensky-virtual-pointer');
+        const cap = document.getElementById('opensky-pointer-caption');
+        if (ptr) {
+          if (!isMemberRoleActive() || !state.pointer.visible) {
+            ptr.classList.add('hidden');
+          } else {
+            ptr.classList.remove('hidden');
+            ptr.classList.toggle('is-clicking', !!state.pointer.clicking);
+            ptr.style.transform = 'translate(' + Math.round(state.pointer.x) + 'px, ' + Math.round(state.pointer.y) + 'px)';
+            if (cap) {
+              cap.textContent = state.pointer.caption || '';
+              cap.classList.toggle('hidden', !state.pointer.caption);
+            }
+          }
+        }
+        const banner = document.getElementById('opensky-label-banner');
+        const bannerText = document.getElementById('opensky-label-text');
+        if (banner && bannerText) {
+          if (!isMemberRoleActive() || !state.labelBanner) {
+            banner.classList.add('hidden');
+          } else {
+            bannerText.textContent = state.labelBanner;
+            banner.classList.remove('hidden');
+          }
+        }
+      }
+
+      async function animatePointerTo(el, caption, signal, withClick) {
+        if (!el || !el.isConnected) return;
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        await delay(90, signal);
+        const rect = el.getBoundingClientRect();
+        state.highlightRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+        state.pointer = {
+          x: rect.left + Math.min(rect.width / 2, 120),
+          y: rect.top + rect.height / 2,
+          visible: true,
+          clicking: false,
+          caption: caption || ''
+        };
+        renderHighlightAndPointer();
+        syncUiChrome();
+        await delay(260, signal);
+        if (withClick && (!signal || !signal.aborted)) {
+          state.pointer.clicking = true;
+          renderHighlightAndPointer();
+          await delay(190, signal);
+          state.pointer.clicking = false;
+          renderHighlightAndPointer();
+        }
+      }
+
+      function showNumbers() {
+        if (!isMemberRoleActive()) return 0;
+        const scan = scanAppControls(60);
+        state.numberedControls = scan.controls;
+        state.controlMap = scan.elements;
+        renderNumbersLayer();
+        syncUiChrome();
+        return scan.controls.length;
+      }
+
+      function clearLabelBanner() {
+        state.labelBanner = null;
+        renderHighlightAndPointer();
+        syncUiChrome();
+      }
+
+      function clearOverlay() {
+        state.numberedControls = [];
+        state.controlMap = new Map();
+        state.highlightRect = null;
+        state.labelBanner = null;
+        state.pointer = { x: 160, y: 160, visible: false, clicking: false, caption: '' };
+        renderNumbersLayer();
+        renderHighlightAndPointer();
+        syncUiChrome();
+      }
+
+      function toggleNumbersOverlay() {
+        if (state.numberedControls.length > 0) {
+          clearOverlay();
+        } else {
+          const count = showNumbers();
+          notify('Numbered ' + count + ' visible Member PWA controls. Try "click 1" or "type ... into 2".');
+        }
+      }
+
+      /* ---------------- UI SYNC ---------------- */
+      function syncUiChrome() {
+        const memberActive = isMemberRoleActive();
+        const hasOverlay = state.numberedControls.length > 0 || !!state.highlightRect || !!state.labelBanner;
+
+        // Topbar dot
+        const dot = document.getElementById('member-opensky-status-dot');
+        if (dot) {
+          dot.classList.toggle('hidden', !memberActive || (!state.running && !state.listening));
+          dot.classList.toggle('is-listening', state.listening);
+        }
+
+        // Sub-tabs
+        ['agent', 'workflows', 'settings'].forEach(key => {
+          const btn = document.getElementById('opensky-subtab-' + key);
+          const panel = document.getElementById('opensky-panel-' + key);
+          const active = state.subTab === key;
+          if (btn) {
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          }
+          if (panel) panel.classList.toggle('hidden', !active);
+        });
+
+        // Mode pill
+        const modePill = document.getElementById('opensky-mode-pill');
+        if (modePill) {
+          const am = state.settings.approvalMode;
+          modePill.textContent = am === 'dry_run' ? 'Dry-Run Guide' : (am === 'every_action' ? 'Every Action' : 'Risky Only');
+          modePill.classList.toggle('is-dry-run', am === 'dry_run');
+          modePill.classList.toggle('is-every-action', am === 'every_action');
+        }
+
+        // Run / Stop / Numbers / Voice buttons
+        [['opensky-submit-btn', 'opensky-stop-btn', 'opensky-numbers-btn', 'opensky-voice-btn'],
+         ['opensky-float-submit-btn', 'opensky-float-stop-btn', 'opensky-float-numbers-btn', 'opensky-float-voice-btn']].forEach(ids => {
+          const sub = document.getElementById(ids[0]);
+          const stp = document.getElementById(ids[1]);
+          const num = document.getElementById(ids[2]);
+          const mic = document.getElementById(ids[3]);
+          if (sub) sub.classList.toggle('hidden', state.running);
+          if (stp) stp.classList.toggle('hidden', !state.running);
+          if (num) num.classList.toggle('is-active', state.numberedControls.length > 0);
+          if (mic) mic.classList.toggle('is-listening', state.listening);
+        });
+
+        const clearLink = document.getElementById('opensky-clear-overlay-link');
+        if (clearLink) clearLink.classList.toggle('hidden', !hasOverlay);
+
+        // Listening banners
+        const inlineListen = document.getElementById('opensky-listening-banner');
+        const inlineListenText = document.getElementById('opensky-listening-text');
+        const floatListen = document.getElementById('opensky-floating-listening');
+        const floatListenText = document.getElementById('opensky-float-listening-text');
+        const listenMsg = state.interimTranscript || ('Listening (' + state.settings.voiceLanguage + ')… speak a command');
+        if (inlineListen) inlineListen.classList.toggle('hidden', !state.listening);
+        if (inlineListenText) inlineListenText.textContent = listenMsg;
+        if (floatListen) floatListen.classList.toggle('hidden', !state.listening || state.activeMemberTab === 5);
+        if (floatListenText) floatListenText.textContent = listenMsg;
+
+        // Floating bar visibility (never show when leaving Member role or on Navigator tab unless explicitly toggled)
+        const floatWrap = document.getElementById('opensky-floating-wrap');
+        if (floatWrap) {
+          const showFloat = memberActive && state.floatingOpen && state.activeMemberTab !== 5;
+          floatWrap.classList.toggle('hidden', !showFloat);
+        }
+
+        // Settings buttons
+        document.querySelectorAll('[data-opensky-approval]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.openskyApproval === state.settings.approvalMode);
+        });
+        document.querySelectorAll('[data-opensky-ai-mode]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.openskyAiMode === state.settings.aiMode);
+        });
+        const customFields = document.getElementById('opensky-custom-server-fields');
+        if (customFields) customFields.classList.toggle('hidden', state.settings.aiMode !== 'custom_server');
+
+        renderRecordingAndReview();
+        renderApprovalCards();
+        renderTraceFeed();
+        renderFloatingResult();
+      }
+
+      function renderRecordingAndReview() {
+        const recEl = document.getElementById('opensky-recording-banner');
+        const recTitle = document.getElementById('opensky-recording-title');
+        const recSteps = document.getElementById('opensky-recording-steps');
+        if (recEl && recTitle && recSteps) {
+          if (!state.recordingWorkflow) {
+            recEl.classList.add('hidden');
+          } else {
+            recEl.classList.remove('hidden');
+            recTitle.textContent = 'Recording "' + state.recordingWorkflow.name + '" (' + state.recordingWorkflow.steps.length + ' steps)';
+            recSteps.classList.toggle('hidden', state.recordingWorkflow.steps.length === 0);
+            recSteps.innerHTML = state.recordingWorkflow.steps.map(s => '<li>' + esc(s) + '</li>').join('');
+          }
+        }
+
+        const revEl = document.getElementById('opensky-review-card');
+        if (revEl) {
+          if (!state.draftWorkflow) {
+            revEl.classList.add('hidden');
+          } else {
+            revEl.classList.remove('hidden');
+            document.getElementById('opensky-review-name').textContent = state.draftWorkflow.name;
+            document.getElementById('opensky-review-desc').textContent = state.draftWorkflow.description;
+            document.getElementById('opensky-review-steps').innerHTML = state.draftWorkflow.steps.map(s => '<li>' + esc(s) + '</li>').join('');
+          }
+        }
+      }
+
+      function renderApprovalCards() {
+        const a = state.pendingApproval;
+        const inlineEl = document.getElementById('opensky-inline-approval');
+        const floatEl = document.getElementById('opensky-floating-approval');
+        if (inlineEl) {
+          inlineEl.classList.toggle('hidden', !a || state.activeMemberTab !== 5);
+          if (a) {
+            document.getElementById('opensky-inline-approval-risk').textContent = 'Approval Required · ' + a.risk;
+            document.getElementById('opensky-inline-approval-click-badge').classList.toggle('hidden', !a.requireClickOnly);
+            document.getElementById('opensky-inline-approval-title').textContent = a.actionLabel;
+            document.getElementById('opensky-inline-approval-preview').textContent = a.preview;
+          }
+        }
+        if (floatEl) {
+          floatEl.classList.toggle('hidden', !a || state.activeMemberTab === 5);
+          if (a) {
+            document.getElementById('opensky-float-approval-risk').textContent = 'Approval Required · ' + a.risk;
+            document.getElementById('opensky-float-approval-click-badge').classList.toggle('hidden', !a.requireClickOnly);
+            document.getElementById('opensky-float-approval-title').textContent = a.actionLabel;
+            document.getElementById('opensky-float-approval-preview').textContent = a.preview;
+          }
+        }
+      }
+
+      function engineLabel(engine) {
+        if (engine === 'local_docs') return 'Local Docs';
+        if (engine === 'local_search') return 'Local Search';
+        if (engine === 'custom_model') return 'Local Ollama';
+        return 'Local';
+      }
+
+      function registerCardAction(fn) {
+        const idx = state.cardActionHandlers.length;
+        state.cardActionHandlers.push(fn);
+        return idx;
+      }
+
+      function renderTraceFeed() {
+        const traceEl = document.getElementById('opensky-trace-list');
+        const heroEl = document.getElementById('member-gemini-hero');
+        const vpEl = document.getElementById('member-navigator-viewport');
+        if (!traceEl) return;
+
+        if (state.trace.length === 0) {
+          traceEl.classList.add('hidden');
+          traceEl.innerHTML = '';
+          if (heroEl) heroEl.classList.remove('hidden');
+          if (vpEl) vpEl.style.justifyContent = 'center';
+          return;
+        }
+
+        if (heroEl) heroEl.classList.add('hidden');
+        if (vpEl) vpEl.style.justifyContent = 'flex-start';
+        traceEl.classList.remove('hidden');
+
+        state.cardActionHandlers = [];
+        const header = '<div class="opensky-trace-head"><span>Activity (' + state.trace.length + ')</span><button type="button" class="opensky-link-btn" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.clearTrace()">Clear</button></div>';
+        const cardsHtml = state.trace.map(entry => {
+          const statusCls = entry.status === 'error' ? ' is-error' : (entry.status === 'stopped' ? ' is-dry-run' : '');
+          const msPart = typeof entry.durationMs === 'number' ? ' · ' + entry.durationMs + 'ms' : '';
+          const stepsHtml = (entry.steps || []).map(st => {
+            const dotCls = st.status === 'done' ? 'is-done' : (st.status === 'dry_run' ? 'is-dry-run' : ((st.status === 'denied' || st.status === 'error') ? 'is-error' : ''));
+            return '<div class="opensky-step-row"><span class="opensky-step-dot ' + dotCls + '"></span><span><strong>' + esc(st.label) + '</strong>' + (st.detail ? ' — ' + esc(st.detail) : '') + '</span></div>';
+          }).join('');
+          const chipsHtml = (entry.cards || []).map(card => {
+            const idx = registerCardAction(card.onClick || (() => { if (card.run) runCommand(card.run, 'text'); }));
+            return '<button type="button" class="opensky-result-chip" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.executeCardAction(' + idx + ')"><span>' + esc(card.title) + (card.badge ? ' · ' + esc(card.badge) : '') + '</span>' + (card.subtitle ? '<small>' + esc(card.subtitle) + '</small>' : '') + '</button>';
+          }).join('');
+          return (
+            '<article class="opensky-trace-card">'
+            + '<div class="opensky-trace-top">'
+            + '<span class="opensky-trace-utterance">' + esc(entry.utterance) + '</span>'
+            + '<span class="opensky-badge-row">'
+            + '<span class="opensky-engine-badge is-source">' + esc(entry.source) + '</span>'
+            + '<span class="opensky-engine-badge' + statusCls + '">' + esc(engineLabel(entry.engine)) + msPart + '</span>'
+            + '</span></div>'
+            + (entry.summary ? '<div class="opensky-trace-summary">' + esc(entry.summary) + '</div>' : '')
+            + (stepsHtml ? '<div class="opensky-step-list">' + stepsHtml + '</div>' : '')
+            + (chipsHtml ? '<div class="opensky-result-chips">' + chipsHtml + '</div>' : '')
+            + '</article>'
+          );
+        }).join('');
+        traceEl.innerHTML = header + cardsHtml;
+      }
+
+      function renderFloatingResult() {
+        const resEl = document.getElementById('opensky-floating-result');
+        if (!resEl) return;
+        const latest = state.trace[0];
+        if (!latest || state.pendingApproval || state.floatingDismissedResult || state.activeMemberTab === 5) {
+          resEl.classList.add('hidden');
+          return;
+        }
+        resEl.classList.remove('hidden');
+        document.getElementById('opensky-float-result-meta').textContent = engineLabel(latest.engine) + (typeof latest.durationMs === 'number' ? ' · ' + latest.durationMs + 'ms' : '');
+        document.getElementById('opensky-float-result-summary').textContent = latest.summary || 'Running…';
+        const chipsWrap = document.getElementById('opensky-float-result-chips');
+        chipsWrap.innerHTML = (latest.cards || []).slice(0, 3).map(card => {
+          const idx = registerCardAction(card.onClick || (() => { if (card.run) runCommand(card.run, 'text'); }));
+          return '<button type="button" class="opensky-result-chip" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.executeCardAction(' + idx + ')"><span>' + esc(card.title) + '</span></button>';
+        }).join('');
+      }
+
+      function renderWorkflowsPanel() {
+        const listEl = document.getElementById('opensky-workflows-list');
+        if (!listEl) return;
+        listEl.innerHTML = state.workflows.map(wf => {
+          const hasInput = wf.steps.some(s => s.includes('{input}'));
+          const inputHtml = hasInput
+            ? '<input type="text" id="opensky-wf-input-' + esc(wf.id) + '" class="dark-input opensky-input-compact" placeholder="' + esc(wf.placeholder || 'value') + '">'
+            : '';
+          const delBtn = wf.builtIn ? '' : '<button type="button" class="opensky-btn-danger" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.deleteWorkflowById(\'' + esc(wf.id) + '\')">Delete</button>';
+          return (
+            '<div class="opensky-workflow-card">'
+            + '<div class="opensky-workflow-title"><span>' + esc(wf.name) + '</span><span class="opensky-engine-badge">' + (wf.builtIn ? 'Built-in' : 'Saved') + '</span></div>'
+            + '<div class="opensky-workflow-desc">' + esc(wf.description || '') + '</div>'
+            + '<ol class="opensky-step-ol">' + wf.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>'
+            + inputHtml
+            + '<div class="opensky-btn-row">' + delBtn + '<button type="button" class="opensky-btn-primary" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runWorkflowById(\'' + esc(wf.id) + '\')">▶ Run</button></div>'
+            + '</div>'
+          );
+        }).join('');
+      }
+
+      function renderReadinessCheck() {
+        const box = document.getElementById('opensky-readiness-box');
+        if (!box) return;
+        const controls = scanAppControls(60).controls.length;
+        const speechOk = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+        const itemsCount = document.querySelectorAll('#member-tab-1 .item-lime-card').length;
+        const orgsCount = typeof organizationsCatalog !== 'undefined' && Array.isArray(organizationsCatalog) ? organizationsCatalog.length : document.querySelectorAll('.member-org-card').length;
+        const eventsCount = document.querySelectorAll('#member-calendar-events-list .calendar-event-card').length;
+        const engineLabelText = state.settings.aiMode === 'custom_server'
+          ? (isAllowedLocalUrl(state.settings.customBaseUrl) ? 'Local Ollama' : 'Blocked Host')
+          : '100% Local';
+
+        box.innerHTML = [
+          ['Controls Scanned', controls + ' visible'],
+          ['Web Speech API', speechOk ? 'Supported' : 'Text Only'],
+          ['Free Store Items', itemsCount + ' indexed'],
+          ['Collectives', orgsCount + ' indexed'],
+          ['Calendar Events', eventsCount + ' indexed'],
+          ['Guide Docs', APP_GUIDE_DOCS.length + ' offline'],
+          ['AI Engine', engineLabelText],
+          ['External Telemetry', '0 bytes']
+        ].map(pair => '<div class="opensky-readiness-item">' + esc(pair[0]) + '<strong>' + esc(pair[1]) + '</strong></div>').join('');
+      }
+
+      /* ---------------- LOCALHOST-ONLY CUSTOM SERVER ---------------- */
+      function isAllowedLocalUrl(rawUrl) {
+        try {
+          const parsed = new URL(String(rawUrl || '').trim());
+          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+          return ALLOWED_LOCAL_HOSTS.includes(parsed.hostname.toLowerCase());
+        } catch (e) {
+          return false;
+        }
+      }
+
+      async function testCustomServer() {
+        saveCustomSettings();
+        const statusEl = document.getElementById('opensky-custom-status');
+        const url = state.settings.customBaseUrl.trim().replace(/\/+$/, '');
+        if (!isAllowedLocalUrl(url)) {
+          if (statusEl) {
+            statusEl.style.color = '#ff9aa3';
+            statusEl.textContent = 'Blocked: only localhost / 127.0.0.1 / ::1 hosts allowed.';
+          }
+          return;
+        }
+        if (statusEl) {
+          statusEl.style.color = 'var(--text-cream)';
+          statusEl.textContent = 'Testing loopback connection…';
+        }
+        try {
+          const headers = {};
+          if (state.settings.customApiKey) headers.Authorization = 'Bearer ' + state.settings.customApiKey;
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 5000);
+          const res = await fetch(url + '/models', { headers, signal: ctrl.signal });
+          clearTimeout(t);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json().catch(() => ({}));
+          const count = Array.isArray(data.data) ? data.data.length : 0;
+          if (statusEl) {
+            statusEl.style.color = 'var(--lime-bright)';
+            statusEl.textContent = 'Connected (' + (count > 0 ? count + ' models' : 'ready') + ').';
+          }
+        } catch (err) {
+          if (statusEl) {
+            statusEl.style.color = '#ff9aa3';
+            statusEl.textContent = 'Unreachable: ' + (err && err.message ? err.message : 'offline');
+          }
+        }
+      }
+
+      async function planWithCustomLocalServer(utterance, docs, signal) {
+        const baseUrl = state.settings.customBaseUrl.trim().replace(/\/+$/, '');
+        if (!isAllowedLocalUrl(baseUrl)) {
+          throw new Error('Local-only AI policy violation: only localhost / 127.0.0.1 / ::1 endpoints are permitted.');
+        }
+        const controls = scanAppControls(35).controls.map(c => '#' + c.index + ' ' + c.label).join(', ');
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.settings.customApiKey) headers.Authorization = 'Bearer ' + state.settings.customApiKey;
+        const sysPrompt = 'You are Opensky, an app-scoped assistant for The Common Need Member PWA. Respond ONLY with a JSON array of action objects chosen from: navigate_tab (tab: 1|2|3|4|5|6), filter_store_category (category), search_free_store (query), filter_collectives_category (category), search_collectives (query), search_calendar (query), show_numbers, hide_numbers, click_control (target), type_into (target, text), scroll (direction: up|down|top|bottom), label (text), app_summary, search_app (query). Never suggest OS or device actions. Active controls: ' + controls + '. Relevant doc titles: ' + docs.map(d => d.title).join(', ');
+        const res = await fetch(baseUrl + '/chat/completions', {
+          method: 'POST',
+          headers,
+          signal,
+          body: JSON.stringify({
+            model: state.settings.customModel || 'qwen2.5:7b',
+            temperature: 0,
+            messages: [
+              { role: 'system', content: sysPrompt },
+              { role: 'user', content: utterance }
+            ]
+          })
+        });
+        if (!res.ok) throw new Error('Local server returned HTTP ' + res.status);
+        const data = await res.json();
+        const content = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '[]';
+        const match = content.match(/\[[\s\S]*\]/);
+        const parsed = match ? JSON.parse(match[0]) : [];
+        const allowedTypes = new Set([
+          'navigate_tab', 'filter_store_category', 'search_free_store',
+          'filter_collectives_category', 'search_collectives', 'search_calendar',
+          'show_numbers', 'hide_numbers', 'click_control', 'type_into',
+          'scroll', 'label', 'app_summary', 'search_app'
+        ]);
+        return Array.isArray(parsed) ? parsed.filter(a => a && allowedTypes.has(a.type)) : [];
+      }
+
+      /* ---------------- TIER 2 & 3: LOCAL DOCS + UNIVERSAL FUZZY SEARCH ---------------- */
+      function tokenize(text) {
+        return (String(text || '').toLowerCase().match(/[a-z0-9-]+/g) || []).filter(w => w.length >= 2);
+      }
+
+      function fuzzyWordMatch(token, haystack) {
+        if (haystack.includes(token)) return 1.0;
+        if (token.length >= 4) {
+          const prefix = token.slice(0, Math.max(3, token.length - 1));
+          if (haystack.includes(prefix)) return 0.72;
+        }
+        if (token.length >= 5) {
+          const words = haystack.split(/\s+/);
+          for (const w of words) {
+            if (Math.abs(w.length - token.length) > 1) continue;
+            let diff = 0;
+            for (let i = 0; i < Math.min(w.length, token.length); i++) {
+              if (w[i] !== token[i]) diff++;
+              if (diff > 1) break;
+            }
+            if (diff <= 1) return 0.6;
+          }
+        }
+        return 0;
+      }
+
+      function scoreDoc(doc, tokens) {
+        const title = (doc.title || '').toLowerCase();
+        const tags = (doc.tags || '').toLowerCase();
+        const sub = (doc.subtitle || '').toLowerCase();
+        const body = (doc.body || doc.content || '').toLowerCase();
+        let total = 0;
+        let matchedCount = 0;
+        for (const t of tokens) {
+          let hit = 0;
+          hit = Math.max(hit, fuzzyWordMatch(t, title) * 3.5);
+          hit = Math.max(hit, fuzzyWordMatch(t, tags) * 2.2);
+          hit = Math.max(hit, fuzzyWordMatch(t, sub) * 1.8);
+          hit = Math.max(hit, fuzzyWordMatch(t, body) * 1.0);
+          if (hit > 0) matchedCount++;
+          total += hit;
+        }
+        return { score: total, allMatched: matchedCount === tokens.length };
+      }
+
+      function searchLocalDocs(query, limit) {
+        const tokens = tokenize(query);
+        if (tokens.length === 0) return [];
+        return APP_GUIDE_DOCS
+          .map(doc => ({ doc, res: scoreDoc(doc, tokens) }))
+          .filter(x => x.res.score > 0)
+          .sort((a, b) => b.res.score - a.res.score)
+          .slice(0, limit || 3)
+          .map(x => x.doc);
+      }
+
+      function isQuestionLike(raw) {
+        return /\?$/.test(raw.trim()) || /^(how|what|when|where|who|can i|do i|eviction|ud-105|calfresh|snap|medi-?cal|ihss|liheap|va |dd-214|city id)/i.test(raw.trim());
+      }
+
+      function buildUniversalIndex() {
+        const docs = [];
+
+        // Free Store items & live surplus
+        document.querySelectorAll('#member-tab-1 .item-lime-card').forEach(card => {
+          const title = (card.querySelector('.item-title') && card.querySelector('.item-title').textContent || '').trim();
+          if (!title) return;
+          const cat = card.dataset.category || 'mutual_aid';
+          const isSurplus = card.dataset.liveSurplus === 'true';
+          docs.push({
+            id: 'item:' + title,
+            scope: 'store',
+            badge: isSurplus ? 'Live Surplus' : 'Free Store',
+            title,
+            subtitle: cat.replace(/_/g, ' '),
+            tags: 'free store item good ' + cat.replace(/_/g, ' ') + (isSurplus ? ' surplus live' : ''),
+            body: card.textContent || '',
+            onClick: () => {
+              navigateToTab(1, true);
+              if (typeof window.searchMemberCatalog === 'function') window.searchMemberCatalog(title.split(' ').slice(0, 2).join(' '));
+              const input = document.getElementById('member-catalog-search');
+              if (input) input.value = title;
+            }
+          });
+        });
+
+        // Collectives (including goods/services & reviews)
+        const orgs = typeof organizationsCatalog !== 'undefined' && Array.isArray(organizationsCatalog) ? organizationsCatalog : [];
+        orgs.forEach(org => {
+          const offeringsText = (org.goods_and_services || []).map(g => g.title || g.name || '').join(' ');
+          const reviewText = (org.recent_ratings || []).map(r => r.comment || '').join(' ');
+          docs.push({
+            id: 'org:' + org.slug,
+            scope: 'collectives',
+            badge: 'Collective',
+            title: org.title,
+            subtitle: '★ ' + (org.formatted_audit_score || org.audit_score || '5.0') + ' · ' + (org.address || ''),
+            tags: 'collective org organization ' + (org.category_keys || []).join(' ').replace(/_/g, ' '),
+            body: (org.description || '') + ' ' + offeringsText + ' ' + reviewText,
+            onClick: () => {
+              navigateToTab(3, true);
+              if (typeof window.openOrganizationDetail === 'function') window.openOrganizationDetail(org.slug, 'goods');
+            }
+          });
+        });
+
+        // Calendar events
+        document.querySelectorAll('#member-calendar-events-list .calendar-event-card').forEach(card => {
+          const title = (card.querySelector('.pantry-title') && card.querySelector('.pantry-title').textContent || '').trim();
+          if (!title) return;
+          docs.push({
+            id: 'evt:' + title,
+            scope: 'calendar',
+            badge: 'Event',
+            title,
+            subtitle: (card.dataset.day || '') + ' · ' + (card.dataset.location || ''),
+            tags: 'calendar event ' + (card.dataset.topic || '') + ' ' + (card.dataset.keywords || ''),
+            body: card.textContent || '',
+            onClick: () => {
+              navigateToTab(6, true);
+              const s = document.getElementById('calendar-search-input');
+              if (s) s.value = title;
+              if (typeof window.filterMemberCalendar === 'function') window.filterMemberCalendar();
+            }
+          });
+        });
+
+        // Care Basket items
+        document.querySelectorAll('#dynamic-basket-items-list .basket-item-row').forEach(row => {
+          const name = row.dataset.itemName || '';
+          if (!name) return;
+          docs.push({
+            id: 'bsk:' + name,
+            scope: 'basket',
+            badge: 'Basket',
+            title: name,
+            subtitle: row.dataset.hubLabel || 'Care Basket',
+            tags: 'basket cart delivery item',
+            body: row.textContent || '',
+            onClick: () => navigateToTab(2, true)
+          });
+        });
+
+        // Governance ballots
+        document.querySelectorAll('#member-tab-4 .dark-card').forEach(card => {
+          const title = (card.querySelector('.pantry-title') && card.querySelector('.pantry-title').textContent || '').trim();
+          if (!title) return;
+          docs.push({
+            id: 'vote:' + title,
+            scope: 'votes',
+            badge: 'Ballot',
+            title,
+            subtitle: '1 Member = 1 Vote Proposal',
+            tags: 'vote governance ballot proposal',
+            body: card.textContent || '',
+            onClick: () => navigateToTab(4, true)
+          });
+        });
+
+        // Guide Docs
+        APP_GUIDE_DOCS.forEach(doc => {
+          docs.push({
+            id: doc.id,
+            scope: 'docs',
+            badge: 'Guide',
+            title: doc.title,
+            subtitle: doc.category,
+            tags: doc.tags,
+            body: doc.content,
+            onClick: () => runCommand(doc.run, 'text')
+          });
+        });
+
+        return docs;
+      }
+
+      function searchAllMemberApp(query, scope, limit) {
+        const cleanQ = String(query || '').trim();
+        const tokens = tokenize(cleanQ);
+        if (tokens.length === 0) return { hits: [], cards: [], summary: 'Enter a keyword to search the Member PWA.' };
+        const docs = buildUniversalIndex().filter(d => !scope || scope === 'all' || d.scope === scope);
+        const scored = docs.map(d => ({ doc: d, res: scoreDoc(d, tokens) })).filter(x => x.res.score > 0);
+        const strict = scored.filter(x => x.res.allMatched);
+        const chosen = (strict.length > 0 ? strict : scored).sort((a, b) => b.res.score - a.res.score);
+        const breakdown = {};
+        chosen.forEach(x => { breakdown[x.doc.badge] = (breakdown[x.doc.badge] || 0) + 1; });
+        const top = chosen.slice(0, limit || 10);
+        const breakdownText = Object.entries(breakdown).slice(0, 4).map(p => p[1] + ' ' + p[0]).join(', ');
+        return {
+          totalHits: chosen.length,
+          hits: top,
+          summary: chosen.length > 0
+            ? 'Found ' + chosen.length + ' match' + (chosen.length === 1 ? '' : 'es') + ' in Member PWA for "' + cleanQ + '" (' + breakdownText + ').'
+            : 'No matches found inside the Member PWA for "' + cleanQ + '".',
+          cards: top.map(x => ({
+            title: x.doc.title,
+            subtitle: x.doc.subtitle,
+            badge: x.doc.badge,
+            onClick: x.doc.onClick
+          }))
+        };
+      }
+
+      /* ---------------- TIER 1: COMMAND CHAIN & PARSER ---------------- */
+      function splitCommandChain(raw) {
+        const t = String(raw || '').trim();
+        if (!t) return [];
+        if (/^(?:search|find|lookup|label|expect|learn\s+workflow|rate)\b/i.test(t) && !t.includes(';')) return [t];
+        const parts = [];
+        let buf = '';
+        let inQuote = false;
+        let qChar = '';
+        for (let i = 0; i < t.length; i++) {
+          const ch = t[i];
+          if ((ch === '"' || ch === "'") && t[i - 1] !== '\\') {
+            if (inQuote && ch === qChar) inQuote = false;
+            else if (!inQuote) { inQuote = true; qChar = ch; }
+            buf += ch;
+            continue;
+          }
+          if (!inQuote) {
+            if (ch === ';') {
+              if (buf.trim()) parts.push(buf.trim());
+              buf = '';
+              continue;
+            }
+            const rest = t.slice(i);
+            const thenMatch = /^\s+(?:and\s+)?then\s+/i.exec(rest);
+            if (thenMatch) {
+              if (buf.trim()) parts.push(buf.trim());
+              buf = '';
+              i += thenMatch[0].length - 1;
+              continue;
+            }
+          }
+          buf += ch;
+        }
+        if (buf.trim()) parts.push(buf.trim());
+        return parts;
+      }
+
+      function stripQuotes(s) {
+        return String(s || '').trim().replace(/^["']|["']$/g, '').trim();
+      }
+
+      function matchTab(text) {
+        const lower = String(text || '').trim().toLowerCase();
+        for (const route of TAB_ROUTES) {
+          if (route.aliases.some(a => lower === a || lower.includes(a))) return route;
+        }
+        return null;
+      }
+
+      function matchCategory(text, map) {
+        const lower = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        if (map[lower]) return map[lower];
+        const keys = Object.keys(map).sort((a, b) => b.length - a.length);
+        for (const k of keys) {
+          if (lower === k || lower.includes(k)) return map[k];
+        }
+        return null;
+      }
+
+      function parseSingleAction(segment, contextTab) {
+        const raw = segment.trim();
+        const lower = raw.toLowerCase();
+
+        // Overlay / DOM primitives
+        if (/^(show\s+numbers|numbers|number\s+controls|label\s+controls)$/.test(lower)) return { type: 'show_numbers' };
+        if (/^(hide\s+numbers|clear\s+numbers|clear\s+overlay|clear\s+labels|hide\s+overlay)$/.test(lower)) return { type: 'hide_numbers' };
+        if (/^scroll\s+down$/.test(lower)) return { type: 'scroll', direction: 'down' };
+        if (/^scroll\s+up$/.test(lower)) return { type: 'scroll', direction: 'up' };
+        if (/^scroll\s+(?:to\s+)?top$/.test(lower)) return { type: 'scroll', direction: 'top' };
+        if (/^scroll\s+(?:to\s+)?bottom$/.test(lower)) return { type: 'scroll', direction: 'bottom' };
+
+        let m;
+        if ((m = /^label\s+(.+)$/i.exec(raw))) return { type: 'label', text: stripQuotes(m[1]) };
+        if ((m = /^expect\s+(.+)$/i.exec(raw))) return { type: 'expect_page', text: stripQuotes(m[1]) };
+        if ((m = /^point\s+(?:to|at)\s+(.+)$/i.exec(raw))) {
+          const tgt = stripQuotes(m[1]);
+          return { type: 'point_control', target: /^#?\d+$/.test(tgt) ? parseInt(tgt.replace('#', ''), 10) : tgt };
+        }
+        if ((m = /^type\s+["']([^"']+)["']\s+into\s+(.+)$/i.exec(raw))) {
+          const tgt = stripQuotes(m[2]);
+          return { type: 'type_into', text: m[1], target: /^#?\d+$/.test(tgt) ? parseInt(tgt.replace('#', ''), 10) : tgt };
+        }
+        if ((m = /^select\s+["']?([^"']+?)["']?\s+in\s+(.+)$/i.exec(raw))) {
+          const tgt = stripQuotes(m[2]);
+          return { type: 'select_option', option: m[1].trim(), target: /^#?\d+$/.test(tgt) ? parseInt(tgt.replace('#', ''), 10) : tgt };
+        }
+        if ((m = /^click\s+(.+)$/i.exec(raw))) {
+          const tgt = stripQuotes(m[1]);
+          return { type: 'click_control', target: /^#?\d+$/.test(tgt) ? parseInt(tgt.replace('#', ''), 10) : tgt };
+        }
+
+        // Modals & Account
+        if (/^(open\s+profile|my\s+profile|account|settings\s+modal)$/.test(lower)) return { type: 'open_profile' };
+        if (/^(close\s+modal|close\s+dialog|dismiss\s+modal)$/.test(lower)) return { type: 'close_modal' };
+        if (/^(toggle|open|show)\s+delivery\s+updates?$/.test(lower)) return { type: 'toggle_delivery_updates' };
+        if (/^(sign\s+out|log\s+out|logout)$/.test(lower)) return { type: 'sign_out' };
+        if ((m = /^(?:update|set|change)\s+(?:my\s+)?(?:address|zip(?:\s+code)?)\s+(?:to\s+)?(.+)$/i.exec(raw))) {
+          return { type: 'update_address', address: stripQuotes(m[1]) };
+        }
+
+        // Calendar view & actions
+        if (/^(calendar\s+grid|grid\s+view|switch\s+to\s+grid|month\s+view)$/.test(lower)) return { type: 'switch_calendar_view', mode: 'grid' };
+        if (/^(calendar\s+list|list\s+view|switch\s+to\s+list)$/.test(lower)) return { type: 'switch_calendar_view', mode: 'list' };
+        if (/^(my\s+rsvps?|list\s+my\s+rsvps?|show\s+my\s+rsvps?)$/.test(lower)) return { type: 'list_my_rsvps' };
+        if (/^(upcoming\s+events?|list\s+events?|what'?s\s+on\s+the\s+calendar)$/.test(lower)) return { type: 'list_upcoming_events' };
+        if ((m = /^search\s+calendar\s+(?:for\s+)?(.+)$/i.exec(raw))) return { type: 'search_calendar', query: stripQuotes(m[1]) };
+        if ((m = /^filter\s+calendar\s+(?:by\s+)?(.+)$/i.exec(raw))) return { type: 'filter_calendar', value: stripQuotes(m[1]) };
+        if ((m = /^cancel\s+rsvp\s+(?:for\s+)?(.+)$/i.exec(raw))) return { type: 'cancel_event_rsvp', query: stripQuotes(m[1]) };
+        if ((m = /^rsvp\s+(?:to|for)?\s*(.+)$/i.exec(raw))) return { type: 'rsvp_event', query: stripQuotes(m[1]) };
+
+        // Basket actions
+        if (/^(view\s+basket|show\s+basket|what'?s\s+in\s+my\s+basket)$/.test(lower)) return { type: 'view_basket' };
+        if (/^(dispatch\s+(?:delivery|courier)|submit\s+delivery|checkout\s+basket|send\s+basket)$/.test(lower)) return { type: 'dispatch_courier' };
+        if (/^(clear\s+basket|empty\s+basket|remove\s+all\s+basket\s+items)$/.test(lower)) return { type: 'clear_basket' };
+        if ((m = /^(?:remove|delete)\s+(.+?)\s+from\s+(?:my\s+)?basket$/i.exec(raw))) return { type: 'remove_basket_item', query: stripQuotes(m[1]) };
+        if ((m = /^(?:toggle|enable|disable)\s+(porch(?:\s+steps)?|wait(?:\s+60s?)?|mobility\s+wait)$/i.exec(raw))) {
+          return { type: 'toggle_handoff_flag', flag: m[1].toLowerCase().includes('porch') ? 'steps' : 'wait' };
+        }
+        if ((m = /^(?:increase|add\s+one|bump)\s+(.+?)(?:\s+qty|\s+quantity)?$/i.exec(raw)) && !lower.includes('basket')) {
+          return { type: 'adjust_basket_qty', query: stripQuotes(m[1]), delta: 1 };
+        }
+        if ((m = /^add\s+(.+?)\s+to\s+(?:my\s+)?basket$/i.exec(raw))) return { type: 'add_to_basket', query: stripQuotes(m[1]) };
+
+        // Votes
+        if (/^(list\s+ballots|show\s+ballots|list\s+votes|show\s+proposals)$/.test(lower)) return { type: 'list_ballots' };
+        if (/^(vote\s+(?:support|yes)|cast\s+vote|support\s+proposal)/.test(lower)) return { type: 'cast_member_vote' };
+
+        // Paperwork
+        if ((m = /^open\s+paperwork(?:\s+for\s+(.+))?$/i.exec(raw))) return { type: 'open_paperwork', query: m[1] ? stripQuotes(m[1]) : 'CalFresh' };
+        if ((m = /^fill\s+paperwork\s+(.+)$/i.exec(raw))) return { type: 'fill_paperwork', raw: m[1].trim() };
+        if (/^(generate|save)\s+(?:encrypted\s+)?pdf$/i.test(lower)) return { type: 'generate_paperwork', mode: 'pdf' };
+        if (/^(add\s+packet\s+to\s+basket|send\s+paperwork\s+packet)$/i.test(lower)) return { type: 'generate_paperwork', mode: 'courier' };
+
+        // Collectives actions
+        if ((m = /^sort\s+collectives?(?:\s+by)?\s+(featured|rating|highest|distance|nearest|events)$/i.exec(raw))) {
+          const val = m[1].toLowerCase();
+          return { type: 'sort_collectives', sortBy: val === 'highest' ? 'rating' : (val === 'nearest' ? 'distance' : val) };
+        }
+        if ((m = /^search\s+collectives?\s+(?:for\s+)?(.+)$/i.exec(raw))) return { type: 'search_collectives', query: stripQuotes(m[1]) };
+        if ((m = /^filter\s+collectives?(?:\s+by)?\s+(.+)$/i.exec(raw))) {
+          const cat = matchCategory(m[1], COLLECTIVE_CATS);
+          if (cat) return { type: 'filter_collectives_category', category: cat, label: m[1].trim() };
+        }
+        if ((m = /^rate\s+(.+?)\s+(\d)(?:\s*\/\s*5)?(?:\s+stars?)?(?::\s*(.+))?$/i.exec(raw))) {
+          return { type: 'rate_collective', query: stripQuotes(m[1]), score: Math.max(1, Math.min(5, parseInt(m[2], 10))), comment: (m[3] || '').trim() };
+        }
+        if ((m = /^open\s+collective\s+(.+?)(?:\s+(goods|events|reviews|about))?$/i.exec(raw))) {
+          return { type: 'open_collective', query: stripQuotes(m[1]), modalTab: (m[2] || 'goods').toLowerCase() };
+        }
+
+        // Free Store search & filter
+        if ((m = /^search\s+(?:free\s+store|store|catalog)\s+(?:for\s+)?(.+)$/i.exec(raw))) return { type: 'search_free_store', query: stripQuotes(m[1]) };
+        if ((m = /^filter\s+(?:free\s+store|store|catalog)?\s*(?:by\s+)?(.+)$/i.exec(raw))) {
+          const explicitStore = /^filter\s+(?:free\s+store|store|catalog)\b/i.test(raw);
+          if (!explicitStore) {
+            const extraCat = matchCategory(m[1], COLLECTIVE_ONLY_CATS);
+            if (extraCat) return { type: 'filter_collectives_category', category: extraCat, label: m[1].trim() };
+            const activeTab = contextTab || state.activeMemberTab;
+            if (activeTab === 3) {
+              const cCat = matchCategory(m[1], COLLECTIVE_CATS);
+              if (cCat) return { type: 'filter_collectives_category', category: cCat, label: m[1].trim() };
+            }
+            if (activeTab === 6) {
+              return { type: 'filter_calendar', value: stripQuotes(m[1]) };
+            }
+          }
+          const sCat = matchCategory(m[1], FREE_STORE_CATS);
+          if (sCat) return { type: 'filter_store_category', category: sCat, label: m[1].trim() };
+          const cCat2 = matchCategory(m[1], COLLECTIVE_CATS);
+          if (cCat2) return { type: 'filter_collectives_category', category: cCat2, label: m[1].trim() };
+        }
+
+        // Readiness / summary
+        if (/^(readiness|check\s+readiness|diagnostics|status\s+check)$/.test(lower)) return { type: 'readiness_check' };
+        if (/^(summary|status|stats|overview|what'?s\s+free(?:\s+today)?)$/.test(lower)) return { type: 'app_summary' };
+
+        // Explicit search
+        if ((m = /^(?:find|search(?:\s+for)?|lookup)\s+(.+)$/i.exec(raw))) return { type: 'search_app', query: stripQuotes(m[1]) };
+
+        // Navigation
+        if ((m = /^(?:open|go\s+to|navigate\s+to|jump\s+to|show|view)\s+(.+)$/i.exec(raw))) {
+          const route = matchTab(m[1]);
+          if (route) return { type: 'navigate_tab', tab: route.tab, label: route.label };
+        }
+        const directRoute = matchTab(raw);
+        if (directRoute && raw.split(/\s+/).length <= 2) return { type: 'navigate_tab', tab: directRoute.tab, label: directRoute.label };
+
+        return null;
+      }
+
+      function describeAction(a) {
+        switch (a.type) {
+          case 'show_numbers': return 'Show numbered controls';
+          case 'hide_numbers': return 'Clear visual overlay';
+          case 'scroll': return 'Scroll ' + a.direction;
+          case 'label': return 'Show banner "' + a.text + '"';
+          case 'expect_page': return 'Verify "' + a.text + '" is visible';
+          case 'point_control': return 'Point to ' + a.target;
+          case 'click_control': return 'Click ' + (typeof a.target === 'number' ? '#' + a.target : '"' + a.target + '"');
+          case 'type_into': return 'Type "' + a.text + '" into ' + a.target;
+          case 'select_option': return 'Select "' + a.option + '" in ' + a.target;
+          case 'navigate_tab': return 'Open ' + a.label;
+          case 'filter_store_category': return 'Filter Free Store by ' + a.category.replace(/_/g, ' ');
+          case 'search_free_store': return 'Search Free Store for "' + a.query + '"';
+          case 'add_to_basket': return 'Add "' + a.query + '" to Care Basket';
+          case 'view_basket': return 'View Care Basket';
+          case 'adjust_basket_qty': return 'Adjust quantity for "' + a.query + '"';
+          case 'toggle_handoff_flag': return 'Toggle handoff option (' + a.flag + ')';
+          case 'dispatch_courier': return 'Dispatch Volunteer Care Courier';
+          case 'remove_basket_item': return 'Remove "' + a.query + '" from Care Basket';
+          case 'clear_basket': return 'Clear all items from Care Basket';
+          case 'filter_collectives_category': return 'Filter Collectives by ' + a.category.replace(/_/g, ' ');
+          case 'search_collectives': return 'Search Collectives for "' + a.query + '"';
+          case 'sort_collectives': return 'Sort Collectives by ' + a.sortBy;
+          case 'open_collective': return 'Open Collective "' + a.query + '"';
+          case 'rate_collective': return 'Rate "' + a.query + '" ' + a.score + '/5';
+          case 'search_calendar': return 'Search Calendar for "' + a.query + '"';
+          case 'filter_calendar': return 'Filter Calendar by "' + a.value + '"';
+          case 'switch_calendar_view': return 'Switch Calendar to ' + a.mode + ' view';
+          case 'list_upcoming_events': return 'List upcoming Calendar events';
+          case 'list_my_rsvps': return 'List my Event RSVPs';
+          case 'rsvp_event': return 'RSVP for "' + a.query + '"';
+          case 'cancel_event_rsvp': return 'Cancel RSVP for "' + a.query + '"';
+          case 'list_ballots': return 'List Governance ballots';
+          case 'cast_member_vote': return 'Cast Governance Support vote';
+          case 'open_paperwork': return 'Open Paperwork for "' + a.query + '"';
+          case 'fill_paperwork': return 'Update Paperwork fields';
+          case 'generate_paperwork': return 'Generate encrypted paperwork (' + a.mode + ')';
+          case 'open_profile': return 'Open Profile & Local Instance';
+          case 'close_modal': return 'Close active modal';
+          case 'toggle_delivery_updates': return 'Toggle Delivery Updates banner';
+          case 'update_address': return 'Update instance address to "' + a.address + '"';
+          case 'sign_out': return 'Sign Out of Common Need';
+          case 'app_summary': return 'Summarize live Member PWA';
+          case 'readiness_check': return 'Run App Readiness Check';
+          case 'search_app': return 'Search Member PWA for "' + a.query + '"';
+          default: return a.type;
+        }
+      }
+
+      function classifyActionRisk(a) {
+        if (['remove_basket_item', 'clear_basket', 'cancel_event_rsvp', 'sign_out'].includes(a.type)) return 'destructive';
+        if (['dispatch_courier', 'rate_collective', 'rsvp_event', 'cast_member_vote', 'update_address', 'generate_paperwork'].includes(a.type)) return 'write';
+        if (a.type === 'click_control' && typeof a.target === 'number') return 'write';
+        if (['add_to_basket', 'adjust_basket_qty', 'toggle_handoff_flag', 'fill_paperwork', 'type_into', 'select_option', 'click_control'].includes(a.type)) return 'write_low';
+        return 'read';
+      }
+
+      function requestApproval(action, risk, signal) {
+        return new Promise(resolve => {
+          if (signal && signal.aborted) return resolve(false);
+          const destructive = risk === 'destructive';
+          state.pendingApproval = {
+            id: uid('apr'),
+            actionLabel: describeAction(action),
+            risk,
+            requireClickOnly: destructive,
+            preview: destructive
+              ? 'This removes or resets data inside your Member PWA session. Click Allow directly to confirm (voice cannot approve destructive actions).'
+              : 'Approve this action inside The Common Need Member PWA?',
+            resolve: allowed => {
+              state.pendingApproval = null;
+              syncUiChrome();
+              resolve(allowed);
+            }
+          };
+          syncUiChrome();
+        });
+      }
+
+      function resolveApproval(allowed) {
+        if (state.pendingApproval) state.pendingApproval.resolve(!!allowed);
+      }
+
+      /* ---------------- DOMAIN ACTION HELPERS ---------------- */
+      function navigateToTab(tab, fromChip) {
+        state.activeMemberTab = tab;
+        if (typeof window.switchMemberTab === 'function') window.switchMemberTab(tab);
+        if (tab !== 5 && (fromChip || state.running)) {
+          state.floatingOpen = true;
+          state.floatingDismissedResult = false;
+        }
+      }
+
+      function findFreeStoreCard(query) {
+        const q = String(query || '').toLowerCase();
+        return Array.from(document.querySelectorAll('#member-tab-1 .item-lime-card')).find(c => {
+          const title = (c.querySelector('.item-title') && c.querySelector('.item-title').textContent || '').toLowerCase();
+          return title.includes(q) || c.textContent.toLowerCase().includes(q);
+        });
+      }
+
+      function findOrgByQuery(query) {
+        const q = String(query || '').toLowerCase();
+        const list = typeof organizationsCatalog !== 'undefined' && Array.isArray(organizationsCatalog) ? organizationsCatalog : [];
+        return list.find(o => o.slug === q || (o.title || '').toLowerCase().includes(q) || (o.short_name || '').toLowerCase().includes(q));
+      }
+
+      function findEventCard(query) {
+        const q = String(query || '').toLowerCase();
+        return Array.from(document.querySelectorAll('#member-calendar-events-list .calendar-event-card')).find(c => {
+          const title = (c.querySelector('.pantry-title') && c.querySelector('.pantry-title').textContent || '').toLowerCase();
+          return title.includes(q) || c.textContent.toLowerCase().includes(q);
+        });
+      }
+
+      async function executeAction(action, signal) {
+        switch (action.type) {
+          case 'navigate_tab':
+            navigateToTab(action.tab, true);
+            await delay(140, signal);
+            return { summary: 'Opened ' + action.label + '.' };
+
+          case 'show_numbers': {
+            const count = showNumbers();
+            return { summary: 'Numbered ' + count + ' visible Member PWA controls. Say "click 1" or "type ... into 2".' };
+          }
+
+          case 'hide_numbers':
+            clearOverlay();
+            return { summary: 'Cleared Opensky visual overlay.' };
+
+          case 'label':
+            state.labelBanner = action.text;
+            renderHighlightAndPointer();
+            syncUiChrome();
+            return { summary: 'Displayed banner: "' + action.text + '".' };
+
+          case 'scroll':
+            performAppScroll(action.direction);
+            await delay(200, signal);
+            if (state.numberedControls.length > 0) showNumbers();
+            return { summary: 'Scrolled ' + action.direction + '.' };
+
+          case 'expect_page':
+            if (!checkPageContainsText(action.text)) throw new Error('Screen did not contain "' + action.text + '".');
+            return { summary: 'Verified "' + action.text + '" is visible inside Member PWA.' };
+
+          case 'point_control': {
+            const found = findControlByTarget(action.target, state.controlMap);
+            if (!found) throw new Error('No Member PWA control matching "' + action.target + '".');
+            await animatePointerTo(found.element, found.label, signal, false);
+            return { summary: 'Pointing to "' + found.label + '".' };
+          }
+
+          case 'click_control': {
+            const found = findControlByTarget(action.target, state.controlMap);
+            if (!found) throw new Error('No Member PWA control matching "' + action.target + '".');
+            await animatePointerTo(found.element, 'Click: ' + found.label, signal, true);
+            const res = performDomClick(found.element);
+            if (!res.ok) throw new Error(res.error);
+            await delay(160, signal);
+            return { summary: 'Clicked "' + found.label + '".' };
+          }
+
+          case 'type_into': {
+            const found = findControlByTarget(action.target, state.controlMap);
+            if (!found) throw new Error('No editable Member PWA control matching "' + action.target + '".');
+            await animatePointerTo(found.element, 'Type into ' + found.label, signal, true);
+            const res = performDomType(found.element, action.text);
+            if (!res.ok) throw new Error(res.error);
+            return { summary: 'Typed "' + action.text + '" into "' + found.label + '".' };
+          }
+
+          case 'select_option': {
+            const found = findControlByTarget(action.target, state.controlMap);
+            if (!found) throw new Error('No dropdown matching "' + action.target + '".');
+            await animatePointerTo(found.element, 'Select ' + action.option, signal, true);
+            const res = performDomSelect(found.element, action.option);
+            if (!res.ok) throw new Error(res.error);
+            return { summary: 'Selected "' + res.chosen + '" in "' + found.label + '".' };
+          }
+
+          case 'filter_store_category': {
+            navigateToTab(1, true);
+            const pill = document.querySelector('#member-cat-bar .cat-pill[data-category="' + action.category + '"]');
+            if (typeof window.filterCategory === 'function') window.filterCategory(action.category, pill);
+            if (pill) await animatePointerTo(pill, 'Filter: ' + action.category.replace(/_/g, ' '), signal, true);
+            return { summary: 'Filtered Free Store by "' + action.category.replace(/_/g, ' ') + '".' };
+          }
+
+          case 'search_free_store': {
+            navigateToTab(1, true);
+            const input = document.getElementById('member-catalog-search');
+            if (input) {
+              await animatePointerTo(input, 'Search: ' + action.query, signal, false);
+              input.value = action.query;
+            }
+            if (typeof window.searchMemberCatalog === 'function') window.searchMemberCatalog(action.query);
+            return { summary: 'Searched Free Store for "' + action.query + '".' };
+          }
+
+          case 'add_to_basket': {
+            const card = findFreeStoreCard(action.query);
+            if (card) {
+              const title = (card.querySelector('.item-title') && card.querySelector('.item-title').textContent || action.query).trim();
+              const btn = card.querySelector('button.olive-badge');
+              if (btn && btn.textContent.includes('+')) {
+                btn.click();
+              } else if (typeof window.addItemToBasket === 'function') {
+                window.addItemToBasket(null, title, 'Free Store Share', card.dataset.hubSlug || '', card.dataset.serviceItemId || '');
+              }
+              return { summary: 'Added "' + title + '" to your Care Basket.', cards: [{ title: 'Open Basket', badge: 'Tab', run: 'open basket' }] };
+            }
+            if (typeof window.addItemToBasket === 'function') {
+              window.addItemToBasket(null, action.query, 'East Oakland Commons');
+              return { summary: 'Added "' + action.query + '" to your Care Basket.', cards: [{ title: 'Open Basket', badge: 'Tab', run: 'open basket' }] };
+            }
+            throw new Error('Could not add item to Care Basket.');
+          }
+
+          case 'view_basket': {
+            navigateToTab(2, true);
+            const rows = Array.from(document.querySelectorAll('#dynamic-basket-items-list .basket-item-row'));
+            const cards = rows.map(r => ({
+              title: r.dataset.itemName || 'Basket Item',
+              subtitle: 'Qty ' + (r.dataset.qty || 1),
+              badge: 'Basket'
+            }));
+            return { summary: rows.length > 0 ? rows.length + ' item(s) in your Care Basket.' : 'Your Care Basket is empty.', cards };
+          }
+
+          case 'adjust_basket_qty': {
+            navigateToTab(1, true);
+            const card = findFreeStoreCard(action.query);
+            const stepper = card && card.querySelector('.stepper-pill span:last-child');
+            if (stepper) {
+              stepper.click();
+              return { summary: 'Increased quantity for "' + action.query + '".' };
+            }
+            throw new Error('No quantity stepper found for "' + action.query + '".');
+          }
+
+          case 'toggle_handoff_flag': {
+            navigateToTab(2, true);
+            const id = action.flag === 'steps' ? 'chk-steps' : 'chk-wait';
+            const chk = document.getElementById(id);
+            if (!chk) throw new Error('Handoff checkbox not found.');
+            chk.checked = !chk.checked;
+            if (typeof window.syncHandoffNotes === 'function') window.syncHandoffNotes();
+            return { summary: (chk.checked ? 'Enabled' : 'Disabled') + ' "' + (action.flag === 'steps' ? 'Bring up porch steps' : 'Wait 60s at door') + '".' };
+          }
+
+          case 'dispatch_courier':
+            navigateToTab(2, true);
+            if (typeof window.submitFreeDelivery === 'function') window.submitFreeDelivery();
+            return { summary: 'Dispatched Volunteer Care Courier for your Care Basket.' };
+
+          case 'remove_basket_item': {
+            navigateToTab(2, true);
+            const q = action.query.toLowerCase();
+            const row = Array.from(document.querySelectorAll('#dynamic-basket-items-list .basket-item-row')).find(r => (r.dataset.itemName || '').toLowerCase().includes(q));
+            const btn = row && row.querySelector('.basket-remove-btn');
+            if (!btn) throw new Error('No basket item matching "' + action.query + '".');
+            btn.click();
+            return { summary: 'Removed "' + (row.dataset.itemName || action.query) + '" from your Care Basket.' };
+          }
+
+          case 'clear_basket': {
+            navigateToTab(2, true);
+            const btns = Array.from(document.querySelectorAll('#dynamic-basket-items-list .basket-remove-btn'));
+            btns.forEach(b => b.click());
+            return { summary: 'Cleared ' + btns.length + ' item(s) from your Care Basket.' };
+          }
+
+          case 'filter_collectives_category': {
+            navigateToTab(3, true);
+            const pill = document.querySelector('#member-orgs-cat-bar .cat-pill[data-org-category="' + action.category + '"]');
+            if (typeof window.filterOrgCategory === 'function') window.filterOrgCategory(action.category, pill);
+            if (pill) await animatePointerTo(pill, 'Filter: ' + action.category.replace(/_/g, ' '), signal, true);
+            return { summary: 'Filtered Collectives by "' + action.category.replace(/_/g, ' ') + '".' };
+          }
+
+          case 'search_collectives': {
+            navigateToTab(3, true);
+            const input = document.getElementById('member-orgs-search');
+            if (input) {
+              await animatePointerTo(input, 'Search Collectives', signal, false);
+              input.value = action.query;
+            }
+            if (typeof window.searchMemberOrganizations === 'function') window.searchMemberOrganizations(action.query);
+            return { summary: 'Searched Collectives for "' + action.query + '".' };
+          }
+
+          case 'sort_collectives': {
+            navigateToTab(3, true);
+            const sel = document.getElementById('member-orgs-sort');
+            if (sel) sel.value = action.sortBy;
+            if (typeof window.sortMemberOrganizations === 'function') window.sortMemberOrganizations(action.sortBy);
+            return { summary: 'Sorted Collectives by ' + action.sortBy + '.' };
+          }
+
+          case 'open_collective': {
+            const org = findOrgByQuery(action.query);
+            if (!org) throw new Error('No Collective matching "' + action.query + '".');
+            navigateToTab(3, true);
+            if (typeof window.openOrganizationDetail === 'function') window.openOrganizationDetail(org.slug, action.modalTab || 'goods');
+            return { summary: 'Opened ' + org.title + ' (' + (action.modalTab || 'goods') + ').' };
+          }
+
+          case 'rate_collective': {
+            const org = findOrgByQuery(action.query);
+            if (!org) throw new Error('No Collective matching "' + action.query + '".');
+            navigateToTab(3, true);
+            if (typeof window.openOrganizationDetail === 'function') window.openOrganizationDetail(org.slug, 'reviews');
+            if (typeof window.selectOrgStarRating === 'function') window.selectOrgStarRating(action.score);
+            const commentEl = document.getElementById('org-rating-comment-input');
+            if (commentEl && action.comment) commentEl.value = action.comment;
+            if (typeof window.submitOrganizationRating === 'function') window.submitOrganizationRating();
+            return { summary: 'Submitted ' + action.score + '/5 rating for ' + org.short_name + '.' };
+          }
+
+          case 'switch_calendar_view':
+            navigateToTab(6, true);
+            if (typeof window.switchCalendarViewMode === 'function') window.switchCalendarViewMode(action.mode);
+            return { summary: 'Switched Calendar to ' + action.mode + ' view.' };
+
+          case 'search_calendar': {
+            navigateToTab(6, true);
+            const s = document.getElementById('calendar-search-input');
+            if (s) s.value = action.query;
+            if (typeof window.filterMemberCalendar === 'function') window.filterMemberCalendar();
+            return { summary: 'Searched Calendar for "' + action.query + '".' };
+          }
+
+          case 'filter_calendar': {
+            navigateToTab(6, true);
+            const val = action.value.toLowerCase();
+            const topicSel = document.getElementById('calendar-topic-select');
+            if (topicSel && Array.from(topicSel.options).some(o => o.value.includes(val) || o.text.toLowerCase().includes(val))) {
+              performDomSelect(topicSel, val);
+              return { summary: 'Filtered Calendar topic by "' + action.value + '".' };
+            }
+            const orgSel = document.getElementById('calendar-org-select');
+            if (orgSel && Array.from(orgSel.options).some(o => o.text.toLowerCase().includes(val))) {
+              performDomSelect(orgSel, val);
+              return { summary: 'Filtered Calendar partner by "' + action.value + '".' };
+            }
+            const s = document.getElementById('calendar-search-input');
+            if (s) s.value = action.value;
+            if (typeof window.filterMemberCalendar === 'function') window.filterMemberCalendar();
+            return { summary: 'Filtered Calendar for "' + action.value + '".' };
+          }
+
+          case 'list_upcoming_events': {
+            navigateToTab(6, true);
+            const cards = Array.from(document.querySelectorAll('#member-calendar-events-list .calendar-event-card')).slice(0, 6).map(c => ({
+              title: (c.querySelector('.pantry-title') && c.querySelector('.pantry-title').textContent || '').trim(),
+              subtitle: c.dataset.day || '',
+              badge: 'Event'
+            }));
+            return { summary: cards.length + ' upcoming event(s) on the Calendar.', cards };
+          }
+
+          case 'list_my_rsvps': {
+            navigateToTab(6, true);
+            const rsvps = typeof getStoredEventRsvps === 'function' ? Object.values(getStoredEventRsvps()) : [];
+            return {
+              summary: rsvps.length > 0 ? 'You have ' + rsvps.length + ' confirmed event RSVP(s).' : 'No event RSVPs confirmed yet.',
+              cards: rsvps.slice(0, 5).map(r => ({ title: r.eventTitle || 'RSVP', subtitle: r.passCode || '', badge: 'Pass' }))
+            };
+          }
+
+          case 'rsvp_event': {
+            navigateToTab(6, true);
+            const card = findEventCard(action.query);
+            if (!card) throw new Error('No Calendar event matching "' + action.query + '".');
+            const btn = card.querySelector('button.olive-badge');
+            if (btn) btn.click();
+            return { summary: 'Opened RSVP pass modal for "' + action.query + '". Confirm details to finalize.' };
+          }
+
+          case 'cancel_event_rsvp': {
+            navigateToTab(6, true);
+            const rsvps = typeof getStoredEventRsvps === 'function' ? getStoredEventRsvps() : {};
+            const entry = Object.entries(rsvps).find(p => (p[1].eventTitle || '').toLowerCase().includes(action.query.toLowerCase()));
+            if (!entry) throw new Error('No confirmed RSVP matching "' + action.query + '".');
+            if (typeof window.cancelEventRsvpById === 'function') window.cancelEventRsvpById(entry[0]);
+            return { summary: 'Cancelled RSVP for "' + entry[1].eventTitle + '".' };
+          }
+
+          case 'list_ballots': {
+            navigateToTab(4, true);
+            const cards = Array.from(document.querySelectorAll('#member-tab-4 .dark-card')).map(c => ({
+              title: (c.querySelector('.pantry-title') && c.querySelector('.pantry-title').textContent || 'Proposal').trim(),
+              badge: 'Ballot'
+            }));
+            return { summary: cards.length + ' active governance ballot(s).', cards };
+          }
+
+          case 'cast_member_vote': {
+            navigateToTab(4, true);
+            const btn = document.querySelector('#member-tab-4 button.olive-badge');
+            if (!btn) throw new Error('No vote button found on Votes tab.');
+            btn.click();
+            return { summary: 'Recorded Support vote on active instance ballot.' };
+          }
+
+          case 'open_paperwork': {
+            switchSubTab('agent');
+            navigateToTab(5, true);
+            const panel = document.getElementById('member-paperwork-task-panel');
+            if (panel) panel.classList.remove('hidden');
+            const sel = document.getElementById('ai-form-template');
+            if (sel && action.query) {
+              const kw = action.query.toLowerCase().split(' ')[0];
+              for (let i = 0; i < sel.options.length; i++) {
+                if (sel.options[i].value.toLowerCase().includes(kw)) {
+                  sel.selectedIndex = i;
+                  break;
+                }
+              }
+            }
+            if (typeof window.updatePaperworkPreview === 'function') window.updatePaperworkPreview();
+            if (panel) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            return { summary: 'Opened Encrypted Local Paperwork Auto-Filler for "' + (sel ? sel.value : action.query) + '".' };
+          }
+
+          case 'fill_paperwork': {
+            const hh = document.getElementById('ai-form-household');
+            if (hh && /household\s*(\d+)/i.test(action.raw)) hh.value = 'Household Size: ' + RegExp.$1;
+            const sit = document.getElementById('ai-form-situation');
+            if (sit) sit.value = action.raw;
+            if (typeof window.updatePaperworkPreview === 'function') window.updatePaperworkPreview();
+            return { summary: 'Updated paperwork preview fields locally.' };
+          }
+
+          case 'generate_paperwork':
+            if (typeof window.completeAiPaperwork === 'function') window.completeAiPaperwork(action.mode);
+            return { summary: action.mode === 'pdf' ? 'Saved encrypted PDF in your local node vault.' : 'Added printed paperwork packet to your Care Basket.' };
+
+          case 'open_profile':
+            if (typeof window.openProfileModal === 'function') window.openProfileModal();
+            return { summary: 'Opened Account & Local Instance modal.' };
+
+          case 'close_modal': {
+            const modal = getTopVisibleMemberModal();
+            if (!modal) return { summary: 'No modal is currently open.' };
+            if (modal.id === 'pwa-org-detail-modal' && typeof window.closeOrganizationDetail === 'function') window.closeOrganizationDetail();
+            else if (modal.id === 'pwa-event-rsvp-modal' && typeof window.closeEventRsvpModal === 'function') window.closeEventRsvpModal();
+            else if (modal.id === 'pwa-profile-modal' && typeof window.closeProfileModal === 'function') window.closeProfileModal();
+            else modal.classList.add('hidden');
+            return { summary: 'Closed active modal.' };
+          }
+
+          case 'toggle_delivery_updates':
+            navigateToTab(2, true);
+            if (typeof window.toggleDeliveryUpdatesBanner === 'function') window.toggleDeliveryUpdatesBanner();
+            return { summary: 'Toggled Delivery Updates banner.' };
+
+          case 'update_address':
+            if (typeof window.openProfileModal === 'function') window.openProfileModal();
+            const addrEl = document.getElementById('pwa-profile-address-input');
+            if (addrEl) {
+              addrEl.value = action.address;
+              if (typeof window.updateProfileInstancePreview === 'function') window.updateProfileInstancePreview(action.address);
+            }
+            if (typeof window.saveProfileAddressUpdate === 'function') window.saveProfileAddressUpdate();
+            return { summary: 'Updated local instance address to "' + action.address + '".' };
+
+          case 'sign_out':
+            if (typeof window.signOutDecidim === 'function') window.signOutDecidim();
+            return { summary: 'Signed out of Common Need.' };
+
+          case 'readiness_check': {
+            const n = scanAppControls(60).controls.length;
+            const items = document.querySelectorAll('#member-tab-1 .item-lime-card').length;
+            const orgs = typeof organizationsCatalog !== 'undefined' && Array.isArray(organizationsCatalog) ? organizationsCatalog.length : document.querySelectorAll('.member-org-card').length;
+            const evts = document.querySelectorAll('#member-calendar-events-list .calendar-event-card').length;
+            return {
+              summary: 'Ready (' + NODE_CODE + '): ' + n + ' controls visible · ' + items + ' Free Store items · ' + orgs + ' collectives · ' + evts + ' events · 0 external bytes.',
+              cards: [{ title: 'Open Settings Diagnostics', badge: 'Settings', onClick: () => switchSubTab('settings') }]
+            };
+          }
+
+          case 'app_summary': {
+            const items = document.querySelectorAll('#member-tab-1 .item-lime-card').length;
+            const orgs = document.querySelectorAll('.member-org-card').length;
+            const evts = document.querySelectorAll('#member-calendar-events-list .calendar-event-card').length;
+            const basket = document.querySelectorAll('#dynamic-basket-items-list .basket-item-row').length;
+            return {
+              summary: NODE_CODE + ' Member PWA: ' + items + ' free goods & services · ' + orgs + ' collectives · ' + evts + ' calendar events · ' + basket + ' basket item(s). All $0, zero means-testing.',
+              cards: [
+                { title: 'Free Store (' + items + ')', badge: 'Tab 1', run: 'open free store' },
+                { title: 'Collectives (' + orgs + ')', badge: 'Tab 3', run: 'open collectives' },
+                { title: 'Calendar (' + evts + ')', badge: 'Tab 6', run: 'open calendar' }
+              ]
+            };
+          }
+
+          case 'search_app': {
+            const res = searchAllMemberApp(action.query, 'all', 10);
+            return { summary: res.summary, cards: res.cards };
+          }
+
+          default:
+            return { summary: describeAction(action) };
+        }
+      }
+
+      /* ---------------- MAIN EXECUTION LOOP ---------------- */
+      async function runCommand(rawInput, source) {
+        if (!isMemberRoleActive()) return;
+        const utterance = String(rawInput || '').trim();
+        if (!utterance) return;
+        const lower = utterance.toLowerCase();
+
+        if (/^(stop|cancel|abort|stop\s+listening)$/.test(lower)) {
+          stop();
+          notify('Opensky stopped.');
+          return;
+        }
+
+        if (state.pendingApproval) {
+          if (/^(allow|approve|yes|confirm)$/.test(lower)) {
+            if (state.pendingApproval.requireClickOnly) {
+              notify('Destructive actions require clicking Allow directly.');
+              return;
+            }
+            state.pendingApproval.resolve(true);
+            return;
+          }
+          if (/^(deny|no|reject)$/.test(lower)) {
+            state.pendingApproval.resolve(false);
+            return;
+          }
+        }
+
+        const learnMatch = /^learn\s+workflow\s+(.+)$/i.exec(utterance);
+        if (learnMatch) {
+          startLearningWorkflow(learnMatch[1]);
+          return;
+        }
+        if (/^review\s+workflow$/i.test(lower)) {
+          finishLearningWorkflow();
+          return;
+        }
+        const runWfMatch = /^run\s+workflow\s+([a-z0-9_-]+)(?:\s+(.+))?$/i.exec(utterance);
+        if (runWfMatch) {
+          const wf = state.workflows.find(w => w.name.toLowerCase() === runWfMatch[1].toLowerCase());
+          if (wf) {
+            const val = (runWfMatch[2] || wf.placeholder || '').trim();
+            await runCommand(wf.steps.map(s => s.replace(/\{input\}/gi, val)).join(' ; '), 'workflow');
+            return;
+          }
+        }
+
+        if (state.recordingWorkflow && source !== 'workflow') {
+          const templateStep = utterance.replace(/"([^"]+)"/g, '"{input}"');
+          state.recordingWorkflow.steps.push(templateStep);
+          renderRecordingAndReview();
+        }
+
+        if (state.subTab !== 'agent' && state.activeMemberTab === 5) switchSubTab('agent');
+        if (state.abortController) state.abortController.abort();
+        const ctrl = new AbortController();
+        state.abortController = ctrl;
+        state.running = true;
+        state.floatingDismissedResult = false;
+
+        const t0 = performance.now();
+        const traceEntry = {
+          id: uid('tr'),
+          utterance,
+          source: source || 'text',
+          engine: 'local',
+          status: 'running',
+          summary: '',
+          steps: [],
+          cards: []
+        };
+        state.trace = [traceEntry].concat(state.trace.slice(0, 24));
+        syncUiChrome();
+
+        try {
+          const parts = splitCommandChain(utterance);
+          let actions = [];
+          let allParsed = parts.length > 0;
+          let plannedTab = state.activeMemberTab;
+          for (const part of parts) {
+            const act = parseSingleAction(part, plannedTab);
+            if (!act) { allParsed = false; break; }
+            actions.push(act);
+            if (act.type === 'navigate_tab') plannedTab = act.tab;
+            else if (['filter_collectives_category', 'search_collectives', 'sort_collectives', 'open_collective'].includes(act.type)) plannedTab = 3;
+            else if (['filter_store_category', 'search_free_store'].includes(act.type)) plannedTab = 1;
+            else if (['filter_calendar', 'search_calendar'].includes(act.type)) plannedTab = 6;
+            else if (act.type === 'view_basket') plannedTab = 2;
+            else if (act.type === 'list_ballots') plannedTab = 4;
+            else if (act.type === 'open_paperwork') plannedTab = 5;
+          }
+
+          if (!allParsed || actions.length === 0) {
+            const docs = searchLocalDocs(utterance, 3);
+            if (state.settings.aiMode === 'custom_server' && state.settings.customBaseUrl.trim()) {
+              traceEntry.engine = 'custom_model';
+              traceEntry.summary = 'Planning via local loopback Ollama server…';
+              syncUiChrome();
+              actions = await planWithCustomLocalServer(utterance, docs, ctrl.signal);
+              if (actions.length === 0) {
+                throw new Error('Local server returned no allowed Member PWA actions.');
+              }
+            } else if (isQuestionLike(utterance) && docs.length > 0) {
+              traceEntry.engine = 'local_docs';
+              traceEntry.status = 'done';
+              traceEntry.durationMs = Math.round(performance.now() - t0);
+              traceEntry.summary = docs[0].content;
+              traceEntry.steps = [{ label: 'Matched ' + docs.length + ' offline guide doc(s)', status: 'done', detail: docs[0].title }];
+              traceEntry.cards = docs.map(d => ({ title: d.actionLabel || d.title, subtitle: d.category, badge: 'Guide', run: d.run }));
+              return;
+            } else {
+              const sRes = searchAllMemberApp(utterance, 'all', 8);
+              if (sRes.hits.length > 0) {
+                traceEntry.engine = 'local_search';
+                traceEntry.status = 'done';
+                traceEntry.durationMs = Math.round(performance.now() - t0);
+                traceEntry.summary = sRes.summary;
+                traceEntry.steps = [{ label: 'Universal local search across Member PWA', status: 'done', detail: sRes.totalHits + ' match(es)' }];
+                traceEntry.cards = sRes.cards;
+                return;
+              }
+              traceEntry.status = 'done';
+              traceEntry.durationMs = Math.round(performance.now() - t0);
+              traceEntry.summary = 'No exact command or search match for "' + utterance + '". Try "show numbers", "open free store; filter food", or "find tenants union".';
+              traceEntry.cards = [
+                { title: 'show numbers', subtitle: 'Label visible controls', run: 'show numbers' },
+                { title: 'open free store; filter food', subtitle: 'Browse free groceries', run: 'open free store; filter food' },
+                { title: 'find tenants union', subtitle: 'Search collectives & services', run: 'find tenants union' }
+              ];
+              return;
+            }
+          }
+
+          for (const action of actions) {
+            if (ctrl.signal.aborted) {
+              traceEntry.status = 'stopped';
+              traceEntry.summary = 'Stopped by user.';
+              return;
+            }
+            const risk = classifyActionRisk(action);
+            const label = describeAction(action);
+            const mode = state.settings.approvalMode;
+
+            if (mode === 'dry_run' && risk !== 'read') {
+              if (['click_control', 'type_into', 'select_option'].includes(action.type)) {
+                const f = findControlByTarget(action.target, state.controlMap);
+                if (f) await animatePointerTo(f.element, 'Dry-run: ' + label, ctrl.signal, false);
+              }
+              traceEntry.steps.push({ label, status: 'dry_run', detail: 'Previewed only (Dry-Run Guide mode)' });
+              traceEntry.summary = 'Dry-run preview: ' + label;
+              syncUiChrome();
+              continue;
+            }
+
+            const needsApproval = risk === 'destructive'
+              || (mode === 'every_action' && risk !== 'read')
+              || (mode === 'risky_only' && risk === 'write');
+
+            if (needsApproval) {
+              traceEntry.status = 'awaiting_approval';
+              syncUiChrome();
+              const ok = await requestApproval(action, risk, ctrl.signal);
+              if (!ok || ctrl.signal.aborted) {
+                traceEntry.steps.push({ label, status: 'denied', detail: ctrl.signal.aborted ? 'Stopped.' : 'Denied by user.' });
+                traceEntry.status = ctrl.signal.aborted ? 'stopped' : 'done';
+                traceEntry.summary = ctrl.signal.aborted ? 'Stopped.' : 'Cancelled: ' + label;
+                traceEntry.durationMs = Math.round(performance.now() - t0);
+                return;
+              }
+              traceEntry.status = 'running';
+              syncUiChrome();
+            }
+
+            const out = await executeAction(action, ctrl.signal);
+            traceEntry.steps.push({ label, status: 'done', detail: out.summary });
+            traceEntry.summary = out.summary;
+            if (Array.isArray(out.cards) && out.cards.length > 0) {
+              traceEntry.cards = traceEntry.cards.concat(out.cards);
+            }
+            syncUiChrome();
+          }
+
+          traceEntry.status = 'done';
+          traceEntry.durationMs = Math.round(performance.now() - t0);
+        } catch (err) {
+          if (ctrl.signal.aborted) {
+            traceEntry.status = 'stopped';
+            traceEntry.summary = 'Stopped by user.';
+          } else {
+            traceEntry.status = 'error';
+            traceEntry.durationMs = Math.round(performance.now() - t0);
+            traceEntry.summary = (err && err.message) || 'Command failed.';
+            traceEntry.steps.push({ label: 'Error', status: 'error', detail: traceEntry.summary });
+          }
+        } finally {
+          if (state.abortController === ctrl) state.abortController = null;
+          state.running = false;
+          syncUiChrome();
+        }
+      }
+
+      /* ---------------- WORKFLOWS, VOICE, LIFECYCLE ---------------- */
+      function startLearningWorkflow(rawName) {
+        const clean = String(rawName || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'custom-workflow';
+        state.recordingWorkflow = { name: clean, steps: [] };
+        state.draftWorkflow = null;
+        switchSubTab('agent');
+        syncUiChrome();
+        notify('Recording workflow "' + clean + '". Run commands, then click Review Workflow.');
+      }
+
+      function startRecordingFromInput() {
+        const el = document.getElementById('opensky-new-workflow-name');
+        const name = (el && el.value || '').trim();
+        if (!name) {
+          notify('Enter a short workflow name first.');
+          return;
+        }
+        if (el) el.value = '';
+        startLearningWorkflow(name);
+      }
+
+      function finishLearningWorkflow() {
+        if (!state.recordingWorkflow) return;
+        const rec = state.recordingWorkflow;
+        state.recordingWorkflow = null;
+        if (rec.steps.length === 0) {
+          syncUiChrome();
+          notify('No commands recorded yet.');
+          return;
+        }
+        state.draftWorkflow = {
+          id: uid('wf'),
+          name: rec.name,
+          description: 'Recorded Member PWA workflow (' + rec.steps.length + ' step' + (rec.steps.length === 1 ? '' : 's') + ').',
+          placeholder: rec.steps.some(s => s.includes('{input}')) ? 'value' : undefined,
+          steps: rec.steps,
+          builtIn: false
+        };
+        switchSubTab('agent');
+        syncUiChrome();
+      }
+
+      function saveDraftWorkflow() {
+        if (!state.draftWorkflow) return;
+        const idx = state.workflows.findIndex(w => w.name.toLowerCase() === state.draftWorkflow.name.toLowerCase());
+        if (idx >= 0) state.workflows[idx] = state.draftWorkflow;
+        else state.workflows.push(state.draftWorkflow);
+        persistWorkflows();
+        const savedName = state.draftWorkflow.name;
+        state.draftWorkflow = null;
+        renderWorkflowsPanel();
+        syncUiChrome();
+        notify('Saved workflow "' + savedName + '"!');
+      }
+
+      function discardDraftWorkflow() {
+        state.draftWorkflow = null;
+        syncUiChrome();
+        notify('Discarded workflow draft.');
+      }
+
+      function runWorkflowById(id) {
+        const wf = state.workflows.find(w => w.id === id);
+        if (!wf) return;
+        const inputEl = document.getElementById('opensky-wf-input-' + id);
+        const val = ((inputEl && inputEl.value) || wf.placeholder || '').trim();
+        switchSubTab('agent');
+        runCommand(wf.steps.map(s => s.replace(/\{input\}/gi, val)).join(' ; '), 'workflow');
+      }
+
+      function deleteWorkflowById(id) {
+        state.workflows = state.workflows.filter(w => w.id !== id || w.builtIn);
+        persistWorkflows();
+        renderWorkflowsPanel();
+        notify('Workflow removed.');
+      }
+
+      function stopListening() {
+        if (state.recognition) {
+          try { state.recognition.stop(); } catch (e) {}
+          state.recognition = null;
+        }
+        state.listening = false;
+        state.interimTranscript = '';
+        syncUiChrome();
+      }
+
+      function toggleListening() {
+        if (state.listening) {
+          stopListening();
+          return;
+        }
+        const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Rec) {
+          notify('Voice dictation is not supported in this browser. Type commands instead!');
+          return;
+        }
+        const rec = new Rec();
+        rec.continuous = false;
+        rec.interimResults = true;
+        rec.lang = state.settings.voiceLanguage || 'en-US';
+        let finalText = '';
+        rec.onresult = ev => {
+          let interim = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const t = ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) finalText += t;
+            else interim += t;
+          }
+          state.interimTranscript = finalText || interim;
+          syncUiChrome();
+        };
+        rec.onerror = () => stopListening();
+        rec.onend = () => {
+          const spoken = finalText.trim();
+          stopListening();
+          if (spoken) runCommand(spoken, 'voice');
+        };
+        try {
+          state.recognition = rec;
+          state.listening = true;
+          state.interimTranscript = '';
+          syncUiChrome();
+          rec.start();
+        } catch (e) {
+          stopListening();
+          notify('Could not access microphone.');
+        }
+      }
+
+      function stop() {
+        stopListening();
+        if (state.abortController) {
+          state.abortController.abort();
+          state.abortController = null;
+        }
+        if (state.pendingApproval) {
+          state.pendingApproval.resolve(false);
+          state.pendingApproval = null;
+        }
+        state.running = false;
+        state.highlightRect = null;
+        state.pointer = { x: 160, y: 160, visible: false, clicking: false, caption: '' };
+        renderHighlightAndPointer();
+        syncUiChrome();
+      }
+
+      function switchSubTab(tab) {
+        state.subTab = ['agent', 'workflows', 'settings'].includes(tab) ? tab : 'agent';
+        if (state.subTab === 'workflows') renderWorkflowsPanel();
+        if (state.subTab === 'settings') {
+          const urlEl = document.getElementById('opensky-custom-url');
+          const modEl = document.getElementById('opensky-custom-model');
+          const keyEl = document.getElementById('opensky-custom-key');
+          const langEl = document.getElementById('opensky-voice-lang');
+          if (urlEl) urlEl.value = state.settings.customBaseUrl;
+          if (modEl) modEl.value = state.settings.customModel;
+          if (keyEl) keyEl.value = state.settings.customApiKey;
+          if (langEl) langEl.value = state.settings.voiceLanguage;
+          renderReadinessCheck();
+        }
+        syncUiChrome();
+      }
+
+      function setApprovalMode(mode) {
+        if (!['risky_only', 'every_action', 'dry_run'].includes(mode)) return;
+        state.settings.approvalMode = mode;
+        persistSettings();
+        syncUiChrome();
+      }
+
+      function setAiMode(mode) {
+        if (!['local_only', 'custom_server'].includes(mode)) return;
+        state.settings.aiMode = mode;
+        persistSettings();
+        renderReadinessCheck();
+        syncUiChrome();
+      }
+
+      function saveCustomSettings() {
+        const urlEl = document.getElementById('opensky-custom-url');
+        const modEl = document.getElementById('opensky-custom-model');
+        const keyEl = document.getElementById('opensky-custom-key');
+        if (urlEl) state.settings.customBaseUrl = urlEl.value.trim();
+        if (modEl) state.settings.customModel = modEl.value.trim();
+        if (keyEl) state.settings.customApiKey = keyEl.value;
+        persistSettings();
+        renderReadinessCheck();
+      }
+
+      function setVoiceLanguage(lang) {
+        state.settings.voiceLanguage = lang || 'en-US';
+        persistSettings();
+      }
+
+      function submitFloatingInput() {
+        const el = document.getElementById('opensky-float-input');
+        const txt = (el && el.value || '').trim();
+        if (!txt) return;
+        el.value = '';
+        runCommand(txt, 'text');
+      }
+
+      function toggleFloatingBar() {
+        if (!isMemberRoleActive()) return;
+        if (state.activeMemberTab === 5) {
+          switchSubTab('agent');
+          const inp = document.getElementById('local-ai-user-input');
+          if (inp) inp.focus();
+          return;
+        }
+        state.floatingOpen = !state.floatingOpen;
+        if (state.floatingOpen) state.floatingDismissedResult = false;
+        syncUiChrome();
+        if (state.floatingOpen) {
+          const inp = document.getElementById('opensky-float-input');
+          if (inp) inp.focus();
+        }
+      }
+
+      function closeFloatingBar() {
+        clearOverlay();
+        state.floatingOpen = false;
+        syncUiChrome();
+      }
+
+      function hideFloatingResult() {
+        state.floatingDismissedResult = true;
+        syncUiChrome();
+      }
+
+      function clearTrace() {
+        state.trace = [];
+        syncUiChrome();
+      }
+
+      function resetSession() {
+        stop();
+        clearOverlay();
+        state.trace = [];
+        state.subTab = 'agent';
+        const chatLog = document.getElementById('local-ai-chat-log');
+        if (chatLog) {
+          chatLog.innerHTML = '';
+          chatLog.classList.add('hidden');
+        }
+        const inputEl = document.getElementById('local-ai-user-input');
+        if (inputEl) inputEl.value = '';
+        syncUiChrome();
+      }
+
+      function executeCardAction(idx) {
+        const fn = state.cardActionHandlers[idx];
+        if (typeof fn === 'function') fn();
+      }
+
+      function onTabChange(tabIndex) {
+        state.activeMemberTab = tabIndex;
+        state.numberedControls = [];
+        state.controlMap = new Map();
+        state.highlightRect = null;
+        renderNumbersLayer();
+        renderHighlightAndPointer();
+        if (tabIndex === 5) {
+          syncUiChrome();
+        } else if (state.running) {
+          state.floatingOpen = true;
+          syncUiChrome();
+        } else {
+          syncUiChrome();
+        }
+      }
+
+      function onRoleChange(role) {
+        if (role !== 'member') {
+          stop();
+          clearOverlay();
+          state.floatingOpen = false;
+        }
+        syncUiChrome();
+      }
+
+      window.addEventListener('keydown', ev => {
+        if (!isMemberRoleActive()) return;
+        if (ev.ctrlKey && ev.code === 'Space') {
+          ev.preventDefault();
+          toggleFloatingBar();
+          return;
+        }
+        if (ev.key === 'Escape') {
+          if (state.running || state.listening || state.pendingApproval || state.numberedControls.length > 0 || state.labelBanner || state.highlightRect) {
+            stop();
+            clearOverlay();
+          } else if (state.floatingOpen) {
+            state.floatingOpen = false;
+            syncUiChrome();
+          }
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.numberedControls.length > 0 && isMemberRoleActive()) {
+          showNumbers();
+        }
+      });
+
+      window.CommonNeedOpensky = {
+        runCommand,
+        stop,
+        toggleListening,
+        toggleNumbersOverlay,
+        showNumbers,
+        clearOverlay,
+        clearLabelBanner,
+        switchSubTab,
+        setApprovalMode,
+        setAiMode,
+        saveCustomSettings,
+        testCustomServer,
+        setVoiceLanguage,
+        renderReadinessCheck,
+        startRecordingFromInput,
+        finishLearningWorkflow,
+        saveDraftWorkflow,
+        discardDraftWorkflow,
+        runWorkflowById,
+        deleteWorkflowById,
+        resolveApproval,
+        toggleFloatingBar,
+        closeFloatingBar,
+        hideFloatingResult,
+        submitFloatingInput,
+        clearTrace,
+        resetSession,
+        executeCardAction,
+        onTabChange,
+        onRoleChange,
+        isAllowedLocalUrl,
+        scanAppControls
+      };
+
+      // Legacy compatibility bridges used by existing buttons & Stimulus controllers
+      window.sendLocalAiPrompt = function(promptText) {
+        runCommand(promptText, 'text');
+      };
+      window.sendLocalAiMessage = function() {
+        const inputEl = document.getElementById('local-ai-user-input');
+        const txt = (inputEl && inputEl.value || '').trim();
+        if (!txt) return;
+        inputEl.value = '';
+        runCommand(txt, 'text');
+      };
+      window.triggerMemberVoicePrompt = function() {
+        toggleListening();
+      };
+      window.resetMemberGeminiChat = function() {
+        if (typeof window.switchMemberTab === 'function') window.switchMemberTab(5);
+        if (typeof window.toggleMemberGeminiMode === 'function') window.toggleMemberGeminiMode('chat');
+        resetSession();
+      };
+
+      renderWorkflowsPanel();
+      renderReadinessCheck();
+      syncUiChrome();
+    })();
