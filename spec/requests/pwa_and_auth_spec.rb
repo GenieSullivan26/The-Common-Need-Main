@@ -23,6 +23,21 @@ RSpec.describe "PWA Portal, Native PWA Endpoints, Auth, & Mission Control Jobs",
     expect(response.headers["Service-Worker-Allowed"]).to eq("/")
     expect(response.body).to include("tile.openstreetmap.org")
     expect(response.body).to include("/offline_bundle")
+    expect(response.body).to include('url.protocol !== "http:" && url.protocol !== "https:"')
+    expect(response.body).to include("url.origin !== self.location.origin")
+
+    %w[common-need-192.png common-need-512.png].each do |icon|
+      icon_path = Rails.root.join("public/icons", icon)
+      expect(File.exist?(icon_path)).to be(true)
+      expect(File.binread(icon_path, 8)).to eq("\x89PNG\r\n\x1a\n".b)
+    end
+  end
+
+  it "includes mobile-web-app-capable meta tag and icon links in the portal head" do
+    get "/"
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('<meta name="mobile-web-app-capable" content="yes">')
+    expect(response.body).to include("/icons/common-need-192.png")
   end
 
   it "renders the unified 5-role PWA portal from live PostgreSQL records with all 19 categories and 4 hubs" do

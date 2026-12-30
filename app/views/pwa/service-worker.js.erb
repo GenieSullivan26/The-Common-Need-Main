@@ -2,7 +2,7 @@
 // The Common Need • Offline-First Workbox/IndexedDB Service Worker (Rails 8)
 // Caches PWA Shell, OSRM Route Polylines/Maneuvers, and Leaflet Map Tiles
 // ============================================================================
-const CACHE_VERSION = "common-need-pwa-v6";
+const CACHE_VERSION = "common-need-pwa-v7";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const TILE_CACHE = `${CACHE_VERSION}-leaflet-tiles`;
 const OSRM_CACHE = `${CACHE_VERSION}-osrm-routes`;
@@ -62,7 +62,18 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
 
-  const url = new URL(request.url);
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch (_err) {
+    return;
+  }
+
+  // Never intercept browser-extension or non-HTTP(S) schemes
+  if (url.protocol !== "http:" && url.protocol !== "https:") return;
+
+  const canCacheResponse = (response) =>
+    response && response.ok && (response.type === "basic" || response.type === "cors");
 
   // Cache-First strategy for Leaflet OpenStreetMap tiles
   if (url.hostname.includes("tile.openstreetmap.org")) {
@@ -72,7 +83,7 @@ self.addEventListener("fetch", (event) => {
         if (cached) return cached;
         try {
           const response = await fetch(request);
-          if (response.ok) cache.put(request, response.clone());
+          if (canCacheResponse(response)) cache.put(request, response.clone()).catch(() => {});
           return response;
         } catch (_err) {
           return new Response("", { status: 204 });
@@ -88,7 +99,7 @@ self.addEventListener("fetch", (event) => {
       caches.open(OSRM_CACHE).then(async (cache) => {
         try {
           const response = await fetch(request);
-          if (response.ok) cache.put(request, response.clone());
+          if (canCacheResponse(response)) cache.put(request, response.clone()).catch(() => {});
           return response;
         } catch (_err) {
           const cached = await cache.match(request);
@@ -111,12 +122,13 @@ self.addEventListener("fetch", (event) => {
     url.pathname.endsWith(".html");
 
   if (isHtmlDoc) {
+    if (url.origin !== self.location.origin) return;
     event.respondWith(
       fetch(request, { cache: "no-cache" })
         .then(async (response) => {
-          if (response && response.status === 200) {
+          if (canCacheResponse(response) && response.status === 200) {
             const cache = await caches.open(SHELL_CACHE);
-            cache.put(request, response.clone());
+            cache.put(request, response.clone()).catch(() => {});
           }
           return response;
         })
@@ -125,14 +137,17 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Stale-While-Revalidate for non-HTML static assets
+  // Skip cross-origin requests for static asset caching
+  if (url.origin !== self.location.origin) return;
+
+  // Stale-While-Revalidate for same-origin non-HTML static assets
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)
         .then(async (response) => {
-          if (response && response.status === 200) {
+          if (canCacheResponse(response) && response.status === 200) {
             const cache = await caches.open(SHELL_CACHE);
-            cache.put(request, response.clone());
+            cache.put(request, response.clone()).catch(() => {});
           }
           return response;
         })
