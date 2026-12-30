@@ -1103,13 +1103,13 @@
         <button type="button" id="member-top-menu-btn" onclick="toggleMemberNavDropdown()" style="background:transparent; border:none; color:var(--text-white); display:inline-flex; align-items:center; gap:6px; cursor:pointer; padding:6px 4px; font-family:inherit;">
           <span style="font-size:17px; font-weight:600; letter-spacing:-0.2px; display:inline-flex; align-items:center; gap:6px;">
             <span>Common Need</span>
-            <span id="member-top-page-indicator" style="color:rgba(244,247,232,0.52); font-weight:400;">Resource Navigator</span>
+            <span id="member-top-page-indicator" style="color:rgba(244,247,232,0.52); font-weight:400;">Navigator</span>
             <span style="font-size:12px; color:rgba(244,247,232,0.52);">⌄</span>
           </span>
         </button>
 
         <div style="display:inline-flex; align-items:center; gap:10px;">
-          <button type="button" title="New Resource Navigator Session" onclick="resetMemberGeminiChat()" style="width:34px; height:34px; border-radius:50%; background:transparent; border:1.5px dashed rgba(244,247,232,0.35); color:var(--text-cream); display:inline-flex; align-items:center; justify-content:center; font-size:14px; cursor:pointer;">
+          <button type="button" title="New Navigator Session" onclick="resetMemberGeminiChat()" style="width:34px; height:34px; border-radius:50%; background:transparent; border:1.5px dashed rgba(244,247,232,0.35); color:var(--text-cream); display:inline-flex; align-items:center; justify-content:center; font-size:14px; cursor:pointer;">
             ✎
           </button>
           <button type="button" id="member-top-profile-btn" onclick="openProfileModal()" style="background:linear-gradient(135deg, #C5FF29 0%, #6B5B1E 100%); padding:2px; border:none; border-radius:999px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(197,255,41,0.2);">
@@ -1120,26 +1120,26 @@
         </div>
       </div>
 
-      <!-- TOP-LEFT DROPDOWN MENU (Links to Resource Navigator, Free Store, Organizations, Basket, Calendar, and Vote) -->
+      <!-- TOP-LEFT DROPDOWN MENU (Links to Navigator, Free Store, Basket, Collectives, Calendar, and Votes) -->
       <div id="member-nav-dropdown" class="hidden" style="position:absolute; top:56px; left:16px; width:240px; background:rgba(24,13,46,0.98); backdrop-filter:blur(16px); border:1px solid rgba(197,255,41,0.32); border-radius:20px; padding:8px; box-shadow:0 20px 48px rgba(0,0,0,0.8); z-index:860; display:flex; flex-direction:column; gap:4px;">
         <div style="font-size:10px; font-weight:700; letter-spacing:0.6px; color:rgba(244,247,232,0.45); padding:6px 12px 2px;">
           COMMON NEED MEMBER PORTAL
         </div>
         <button type="button" class="nav-tab active" id="m-nav-5" onclick="switchMemberTab(5)" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:10px 12px; font-size:13px; border-radius:12px; width:100%;">
           <span>🧭</span>
-          <span>Resource Navigator</span>
+          <span>Navigator</span>
         </button>
         <button type="button" class="nav-tab" id="m-nav-1" onclick="switchMemberTab(1)" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:10px 12px; font-size:13px; border-radius:12px; width:100%;">
           <span>🛍️</span>
           <span>Free Store</span>
         </button>
-        <button type="button" class="nav-tab" id="m-nav-3" onclick="switchMemberTab(3)" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:10px 12px; font-size:13px; border-radius:12px; width:100%;">
-          <span>🏘️</span>
-          <span>Organizations</span>
-        </button>
         <button type="button" class="nav-tab" id="m-nav-2" onclick="switchMemberTab(2)" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:10px 12px; font-size:13px; border-radius:12px; width:100%;">
           <span>📦</span>
           <span id="nav-basket-label">Basket (2)</span>
+        </button>
+        <button type="button" class="nav-tab" id="m-nav-3" onclick="switchMemberTab(3)" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:10px 12px; font-size:13px; border-radius:12px; width:100%;">
+          <span>🏘️</span>
+          <span>Collectives</span>
         </button>
         <button type="button" class="nav-tab" id="m-nav-6" onclick="switchMemberTab(6)" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:10px 12px; font-size:13px; border-radius:12px; width:100%;">
           <span>📅</span>
@@ -1147,7 +1147,7 @@
         </button>
         <button type="button" class="nav-tab" id="m-nav-4" onclick="switchMemberTab(4)" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:10px 12px; font-size:13px; border-radius:12px; width:100%;">
           <span>🗳️</span>
-          <span>Vote</span>
+          <span>Votes</span>
         </button>
         <div style="border-top:1px solid rgba(255,255,255,0.08); margin:4px 6px 2px;"></div>
         <button type="button" id="member-dropdown-signout-btn" class="nav-tab" onclick="signOutDecidim()" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:9px 12px; font-size:12.5px; border-radius:12px; width:100%; color:rgba(244,247,232,0.75);">
@@ -2702,15 +2702,15 @@
         if (navEl) navEl.classList.toggle('active', i === tabIndex);
       });
       const pageNames = {
-        5: 'Resource Navigator',
+        5: 'Navigator',
         1: 'Free Store',
-        3: 'Organizations',
         2: 'Basket',
+        3: 'Collectives',
         6: 'Calendar',
-        4: 'Vote'
+        4: 'Votes'
       };
       const indicatorEl = document.getElementById('member-top-page-indicator');
-      if (indicatorEl) indicatorEl.textContent = pageNames[tabIndex] || 'Resource Navigator';
+      if (indicatorEl) indicatorEl.textContent = pageNames[tabIndex] || 'Navigator';
 
       const showCatalogControls = (tabIndex === 1);
       const headerEl = document.getElementById('member-pwa-header');

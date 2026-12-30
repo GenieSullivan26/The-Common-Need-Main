@@ -54,6 +54,33 @@ RSpec.describe "The Common Need 5-Role PWA Suite", type: :request do
     expect(response.body).to include("East Oakland Interfaith Sanctuary &amp; Sacred Commons Network")
   end
 
+  it "orders and labels the Member dropdown items as Navigator, Free Store, Basket, Collectives, Calendar, Votes" do
+    get "/"
+    dropdown_html = response.body[%r{id="member-nav-dropdown".*?id="member-dropdown-signout-btn"}m]
+    expect(dropdown_html).to be_present
+    ordered_markers = [
+      'id="m-nav-5"',
+      "<span>Navigator</span>",
+      'id="m-nav-1"',
+      "<span>Free Store</span>",
+      'id="m-nav-2"',
+      'id="nav-basket-label">Basket (2)</span>',
+      'id="m-nav-3"',
+      "<span>Collectives</span>",
+      'id="m-nav-6"',
+      "<span>Calendar</span>",
+      'id="m-nav-4"',
+      "<span>Votes</span>"
+    ]
+    indices = ordered_markers.map { |marker| dropdown_html.index(marker) }
+    expect(indices).to all(be_present)
+    expect(indices).to eq(indices.sort)
+
+    %w[Navigator Free\ Store Basket Collectives Calendar Votes].each do |label|
+      expect(response.body).to include("'#{label}'")
+    end
+  end
+
   it "uses Common Need branding in visible copy with zero Decidim copy leakage" do
     get "/"
     expect(response.body).to include("Sign in with Common Need to open your local instance")
