@@ -76,4 +76,16 @@ RSpec.describe "Domain Queries & Services" do
       expect(charter[:charter_markdown]).to include("Zero Means-Testing")
     end
   end
+
+  describe ResourceNavigatorService do
+    it "exposes the canonical KIN_SYSTEM_PROMPT and returns it from #call" do
+      prompt = described_class::KIN_SYSTEM_PROMPT
+      expect(prompt).to include("the member-only community guide for the Common Need Navigator PWA")
+      expect(prompt).to include("reliable, warm neighbor on the block")
+      expect(prompt).to include("Want me to go ahead and do this?")
+
+      result = described_class.new.call(prompt: "food")
+      expect(result[:system_prompt]).to eq(prompt)
+    end
+  end
 end

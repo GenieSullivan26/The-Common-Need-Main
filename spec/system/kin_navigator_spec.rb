@@ -1,0 +1,120 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "Kin App-Scoped Navigator", type: :request do
+  before do
+    load Rails.root.join("db/seeds.rb")
+  end
+
+  it "renders cleaned Navigator Console with Kin/Workflows/History/Settings and relocated new session button" do
+    get "/"
+    expect(response).to have_http_status(:ok)
+
+    subtab_bar = response.body[%r{id="kin-subtab-bar".*?</div>\s*<!-- SUB-VIEW 1}m]
+    expect(subtab_bar).to be_present
+    ordered_tabs = [
+      'id="kin-subtab-agent"',
+      'id="kin-subtab-workflows"',
+      'id="kin-subtab-history"',
+      'id="kin-subtab-settings"',
+      'id="kin-new-session-btn"'
+    ]
+    tab_indices = ordered_tabs.map { |id| subtab_bar.index(id) }
+    expect(tab_indices).to all(be_present)
+    expect(tab_indices).to eq(tab_indices.sort)
+    expect(subtab_bar).to match(%r{id="kin-subtab-agent"[^>]*>\s*Kin\s*</button>}m)
+
+    expect(response.body).to include('id="kin-panel-history"')
+    expect(response.body).to include('id="kin-history-search"')
+    expect(response.body).to include('id="kin-history-list"')
+    expect(response.body).to include('id="kin-privacy-stats"')
+    expect(response.body).to include('id="kin-trace-list"')
+    expect(response.body).to include('id="member-paperwork-task-panel"')
+    expect(response.body).to include('id="member-gemini-context-box"')
+    expect(response.body).to include('id="local-ai-user-input"')
+    expect(response.body).to include('placeholder="Ask Kin anything, or tell me what you need..."')
+
+    expect(response.body).not_to include('id="kin-mode-pill"')
+    expect(response.body).not_to include("Never touches your device")
+    expect(response.body).not_to include('id="navigator-live-catalog-badge"')
+    expect(response.body).not_to include("Synced with")
+    expect(response.body).not_to include("kin-chip-grid")
+    expect(response.body).not_to include("Ctrl+Space anywhere")
+    expect(response.body).not_to include('id="kin-numbers-btn"')
+    expect(response.body).not_to include("Show Numbers")
+  end
+
+  it "removes Kin and New Session buttons from topbar and mounts unified fixed-bottom bar with file context tray" do
+    get "/member"
+    expect(response).to have_http_status(:ok)
+
+    topbar = response.body[%r{id="member-gemini-topbar".*?</div>\s*</div>}m]
+    expect(topbar).to be_present
+    expect(topbar).not_to include("New Navigator Session")
+    expect(topbar).not_to include('id="member-kin-toggle-btn"')
+    expect(response.body).not_to include('id="member-kin-toggle-btn"')
+
+    expect(response.body).to include('id="kin-app-overlay" data-kin-ui="true"')
+    expect(response.body).to include('id="kin-floating-wrap" class="kin-floating-wrap"')
+    expect(response.body).to include('id="kin-add-context-btn"')
+    expect(response.body).to include('id="kin-context-tray"')
+    expect(response.body).to include('id="kin-context-file-input"')
+    expect(response.body).to include('id="kin-attached-files-bar"')
+    expect(response.body).to include('id="kin-voice-btn"')
+    expect(response.body).not_to include('id="kin-numbers-layer"')
+    expect(response.body).not_to include('id="kin-float-numbers-btn"')
+    expect(response.body).to include("expand delivery updates")
+    expect(response.body).to include('id="kin-highlight-box"')
+    expect(response.body).to include('id="kin-virtual-pointer"')
+    expect(response.body).to include('id="kin-label-banner"')
+  end
+
+  it "enforces Member-only scoping, device-only history/context keys, plain-language control, and zero external endpoints" do
+    get "/"
+    expect(response.body).to include("window.CommonNeedKin")
+    expect(response.body).to include("systemPrompt: KIN_SYSTEM_PROMPT")
+    expect(response.body).to include("the member-only community guide for the Common Need Navigator PWA")
+    expect(response.body).to include("reliable, warm neighbor on the block")
+    expect(response.body).to include("Want me to go ahead and do this?")
+    expect(response.body).to include("cn_kin_local_history_v1")
+    expect(response.body).to include("cn_kin_local_context_v1")
+    expect(response.body).to include("getElementById('role-view-member')")
+    expect(response.body).to include('[data-kin-ui="true"]')
+    expect(response.body).to include("127.0.0.1")
+    expect(response.body).to include("localhost")
+    expect(response.body).to include("getLiveMemberSnapshot")
+    expect(response.body).to include("answerDirectQuestion")
+    expect(response.body).to include("stripConversationalPrefix")
+    expect(response.body).to include("STOPWORDS")
+    expect(response.body).to include("toggle_delivery_updates")
+    expect(response.body).to include("simulate_delivery_stop")
+    expect(response.body).to include("switch_org_modal_tab")
+    expect(response.body).to include("browse_collective_items")
+    expect(response.body).to include("close_paperwork")
+    expect(response.body).to include("toggle_nav_menu")
+    expect(response.body).to include("performDomToggleCheckbox")
+    expect(response.body).not_to include("toggleNumbersOverlay")
+    expect(response.body).not_to include("api.openai.com")
+    expect(response.body).not_to include("api.anthropic.com")
+    expect(response.body).not_to include("generativelanguage.googleapis.com")
+  end
+
+  it "preserves Member dropdown order, clean topbar, and Common Need branding" do
+    get "/"
+    dropdown_html = response.body[/id="member-nav-dropdown".*?id="member-dropdown-signout-btn"/m]
+    expect(dropdown_html).to be_present
+    ordered = [
+      'id="m-nav-5"', "<span>Navigator</span>",
+      'id="m-nav-1"', "<span>Free Store</span>",
+      'id="m-nav-2"', 'id="nav-basket-label">Basket (2)</span>',
+      'id="m-nav-3"', "<span>Collectives</span>",
+      'id="m-nav-6"', "<span>Calendar</span>",
+      'id="m-nav-4"', "<span>Votes</span>"
+    ]
+    indices = ordered.map { |m| dropdown_html.index(m) }
+    expect(indices).to all(be_present)
+    expect(indices).to eq(indices.sort)
+    expect(response.body).not_to include("width:13px; background:rgba(244,247,232,0.85)")
+  end
+end

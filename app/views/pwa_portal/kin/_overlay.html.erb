@@ -1,0 +1,177 @@
+<!-- KIN APP-SCOPED VISUAL OVERLAY (Member PWA Only • Excluded from control scanning via data-kin-ui="true") -->
+<div id="kin-app-overlay" data-kin-ui="true">
+  <!-- Target Highlight Ring (z-index 952) -->
+  <div id="kin-highlight-box" class="kin-highlight-box hidden" data-kin-ui="true" aria-hidden="true"></div>
+
+  <!-- Animated Virtual Pointer (z-index 960) -->
+  <div id="kin-virtual-pointer" class="kin-virtual-pointer hidden" data-kin-ui="true" aria-hidden="true">
+    <div class="kin-pointer-ripple"></div>
+    <svg width="24" height="24" viewBox="0 0 24 24" style="filter:drop-shadow(0 4px 10px rgba(0,0,0,0.68)); display:block;">
+      <path d="M4 2 L20 12 L12.5 13.5 L9.5 21 Z" fill="#C5FF29" stroke="#120924" stroke-width="1.8" stroke-linejoin="round" />
+    </svg>
+    <div id="kin-pointer-caption" class="kin-pointer-caption hidden"></div>
+  </div>
+
+  <!-- Label / Guide Mode Banner (z-index 965) -->
+  <div id="kin-label-banner" class="kin-label-banner hidden" data-kin-ui="true">
+    <span id="kin-label-text"></span>
+    <button type="button"
+            aria-label="Dismiss banner"
+            onclick="window.CommonNeedKin && window.CommonNeedKin.clearLabelBanner()"
+            style="background:transparent; border:none; color:var(--text-cream); font-size:13px; font-weight:800; cursor:pointer; padding:0;">
+      ✕
+    </button>
+  </div>
+
+  <!-- Unified Fixed-Bottom Kin Command Bar (All Member PWA Pages • z-index 970) -->
+  <div id="kin-floating-wrap" class="kin-floating-wrap" data-kin-ui="true">
+    <!-- Unified Approval Card (All Member Tabs including Navigator) -->
+    <div id="kin-floating-approval" class="kin-floating-approval hidden" data-kin-ui="true">
+      <div class="kin-approval-kicker">
+        <span id="kin-float-approval-risk">Approval Required</span>
+        <span id="kin-float-approval-click-badge" class="kin-click-req-badge hidden">Click required</span>
+      </div>
+      <div id="kin-float-approval-title" class="kin-approval-title"></div>
+      <div id="kin-float-approval-preview" class="kin-approval-preview"></div>
+      <div class="kin-btn-row">
+        <button type="button" class="kin-btn-secondary" onclick="window.CommonNeedKin && window.CommonNeedKin.resolveApproval(false)">Deny</button>
+        <button type="button" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.resolveApproval(true)">Allow</button>
+      </div>
+    </div>
+
+    <!-- Compact Last Result Drawer (shown on non-Navigator tabs) -->
+    <div id="kin-floating-result" class="kin-floating-result hidden" data-kin-ui="true">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <span id="kin-float-result-meta" class="kin-engine-badge">Local</span>
+        <button type="button"
+                aria-label="Dismiss result"
+                onclick="window.CommonNeedKin && window.CommonNeedKin.hideFloatingResult()"
+                style="background:transparent; border:none; color:rgba(244,247,232,0.65); font-size:12px; cursor:pointer; padding:0;">
+          ✕
+        </button>
+      </div>
+      <div id="kin-float-result-summary" class="kin-trace-summary"></div>
+      <ul id="kin-float-result-bullets" class="kin-answer-bullets hidden"></ul>
+      <div id="kin-float-result-chips" class="kin-result-chips"></div>
+    </div>
+
+    <!-- Local-Only Multi-File Context Tray (Toggled via "+" button) -->
+    <div id="kin-context-tray" class="kin-context-tray hidden" data-kin-ui="true">
+      <div class="kin-workflow-title">
+        <span>📎 Add Local File Context</span>
+        <span style="display:inline-flex; align-items:center; gap:6px;">
+          <span class="kin-privacy-pill">🔒 Device Only</span>
+          <button type="button"
+                  aria-label="Close file context menu"
+                  onclick="window.CommonNeedKin && window.CommonNeedKin.toggleContextTray(false)"
+                  style="background:transparent; border:none; color:rgba(244,247,232,0.72); font-size:14px; font-weight:700; cursor:pointer; padding:0 2px;">
+            ✕
+          </button>
+        </span>
+      </div>
+
+      <input type="file"
+             id="kin-context-file-input"
+             class="hidden"
+             multiple
+             onchange="window.CommonNeedKin && window.CommonNeedKin.handleContextFileInput(this.files); this.value='';">
+
+      <div id="kin-context-dropzone" class="kin-dropzone">
+        <button type="button"
+                id="kin-choose-files-btn"
+                class="kin-btn-primary"
+                onclick="window.CommonNeedKin && window.CommonNeedKin.triggerContextFilePicker()">
+          Choose Files from Device
+        </button>
+        <div class="kin-dropzone-hint">
+          Or drag &amp; drop here — PDF, DOCX, TXT, MD, CSV, JSON, HTML, images, audio &amp; more
+        </div>
+      </div>
+
+      <div class="kin-note-form">
+        <input type="text"
+               id="kin-context-note-title"
+               class="dark-input kin-input-compact"
+               placeholder="Optional note title (e.g. Landlord letter)">
+        <textarea id="kin-context-note-body"
+                  class="dark-input kin-input-compact"
+                  rows="2"
+                  placeholder="Paste local text or note context…"></textarea>
+        <button type="button"
+                class="kin-btn-secondary"
+                style="align-self:flex-start;"
+                onclick="window.CommonNeedKin && window.CommonNeedKin.addManualContextNote()">
+          + Add Local Note
+        </button>
+      </div>
+
+      <button type="button"
+              class="kin-tray-shortcut"
+              onclick="window.CommonNeedKin && window.CommonNeedKin.togglePaperworkPanel()">
+        📋 Auto-Fill Government &amp; Non-Profit Forms
+      </button>
+
+      <div class="kin-tray-privacy">
+        Private on this device only — never uploaded to the federated instance or Common Need database.
+      </div>
+    </div>
+
+    <!-- Attached Local Files Chip Bar -->
+    <div id="kin-attached-files-bar" class="kin-attached-bar hidden" data-kin-ui="true"></div>
+
+    <!-- Voice Interim Transcript -->
+    <div id="kin-floating-listening" class="kin-listening-banner hidden" style="margin:0;" data-kin-ui="true">
+      <span style="display:inline-flex; align-items:center; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+        <span class="kin-rec-dot"></span>
+        <span id="kin-float-listening-text">Listening…</span>
+      </span>
+      <button type="button" class="kin-link-btn" style="color:#ffffff; text-decoration:underline;" onclick="window.CommonNeedKin && window.CommonNeedKin.toggleListening()">Stop</button>
+    </div>
+
+    <!-- Unified Bottom Kin Command Bar Form -->
+    <form id="member-gemini-context-box"
+          class="kin-floating-bar"
+          data-kin-ui="true"
+          onsubmit="event.preventDefault(); if(window.CommonNeedKin) window.CommonNeedKin.submitFloatingInput();">
+      <button type="button"
+              id="kin-add-context-btn"
+              class="kin-plus-btn"
+              title="Add local file context"
+              aria-label="Add local file context"
+              aria-expanded="false"
+              onclick="window.CommonNeedKin && window.CommonNeedKin.toggleContextTray()">
+        <span>+</span>
+        <span id="kin-context-count-badge" class="kin-context-badge hidden">0</span>
+      </button>
+      <input type="text"
+             id="local-ai-user-input"
+             data-paperwork-copilot-target="userInput"
+             class="kin-float-input"
+             placeholder="Ask Kin anything, or tell me what you need..."
+             autocomplete="off">
+      <button type="button"
+              id="kin-voice-btn"
+              class="kin-icon-btn"
+              title="Voice command"
+              aria-label="Start voice command"
+              onclick="window.CommonNeedKin && window.CommonNeedKin.toggleListening()">
+        🎙️
+      </button>
+      <button type="submit"
+              id="kin-submit-btn"
+              class="kin-icon-btn is-run"
+              title="Ask Kin"
+              aria-label="Ask Kin">
+        ↑
+      </button>
+      <button type="button"
+              id="kin-stop-btn"
+              class="kin-icon-btn is-stop hidden"
+              title="Stop Kin (Esc)"
+              aria-label="Stop Kin (Esc)"
+              onclick="window.CommonNeedKin && window.CommonNeedKin.stop()">
+        ■
+      </button>
+    </form>
+  </div>
+</div>

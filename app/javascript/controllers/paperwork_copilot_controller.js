@@ -27,9 +27,9 @@ export default class extends Controller {
 
   sendQuickPrompt(event) {
     const promptText = event.currentTarget.dataset.prompt || event.currentTarget.textContent
-    if (window.CommonNeedOpensky && typeof window.CommonNeedOpensky.runCommand === "function") {
+    if (window.CommonNeedKin && typeof window.CommonNeedKin.runCommand === "function") {
       if (event.type === "click" && event.currentTarget.hasAttribute("onclick")) return
-      window.CommonNeedOpensky.runCommand(promptText, "text")
+      window.CommonNeedKin.runCommand(promptText, "text")
       return
     }
     if (this.hasUserInputTarget) {
@@ -43,8 +43,8 @@ export default class extends Controller {
     if (typeof window.switchMemberTab === "function") {
       window.switchMemberTab(5)
     }
-    if (window.CommonNeedOpensky && typeof window.CommonNeedOpensky.switchSubTab === "function") {
-      window.CommonNeedOpensky.switchSubTab("agent")
+    if (window.CommonNeedKin && typeof window.CommonNeedKin.switchSubTab === "function") {
+      window.CommonNeedKin.switchSubTab("agent")
     }
 
     if (this.hasTemplateSelectTarget) {
@@ -58,9 +58,9 @@ export default class extends Controller {
       this.updatePreview()
     }
 
-    if (window.CommonNeedOpensky && typeof window.CommonNeedOpensky.runCommand === "function") {
+    if (window.CommonNeedKin && typeof window.CommonNeedKin.runCommand === "function") {
       if (event.type === "click" && event.currentTarget.hasAttribute("onclick")) return
-      window.CommonNeedOpensky.runCommand(`open paperwork for ${formTitle}`, "text")
+      window.CommonNeedKin.runCommand(`open paperwork for ${formTitle}`, "text")
       return
     }
 
@@ -75,11 +75,11 @@ export default class extends Controller {
     if (event && event.type === "click" && event.currentTarget && event.currentTarget.hasAttribute("onclick")) {
       return
     }
-    if (window.CommonNeedOpensky && typeof window.CommonNeedOpensky.runCommand === "function" && this.hasUserInputTarget) {
+    if (window.CommonNeedKin && typeof window.CommonNeedKin.runCommand === "function" && this.hasUserInputTarget) {
       const text = (this.userInputTarget.value || "").trim()
       if (!text) return
       this.userInputTarget.value = ""
-      window.CommonNeedOpensky.runCommand(text, "text")
+      window.CommonNeedKin.runCommand(text, "text")
       return
     }
     if (typeof window.sendLocalAiMessage === "function") {

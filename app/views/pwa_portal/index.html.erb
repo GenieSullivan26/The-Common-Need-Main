@@ -1112,19 +1112,6 @@
         </button>
 
         <div style="display:inline-flex; align-items:center; gap:8px;">
-          <button type="button"
-                  id="member-opensky-toggle-btn"
-                  class="opensky-topbar-btn"
-                  data-opensky-ui="true"
-                  title="Ask Opensky (Ctrl+Space)"
-                  aria-label="Ask Opensky (Ctrl+Space)"
-                  onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.toggleFloatingBar()">
-            <span>✨ Opensky</span>
-            <span id="member-opensky-status-dot" class="opensky-status-dot hidden"></span>
-          </button>
-          <button type="button" title="New Navigator Session" onclick="resetMemberGeminiChat()" style="width:34px; height:34px; border-radius:50%; background:transparent; border:1.5px dashed rgba(244,247,232,0.35); color:var(--text-cream); display:inline-flex; align-items:center; justify-content:center; font-size:14px; cursor:pointer;">
-            ✎
-          </button>
           <button type="button" id="member-top-profile-btn" onclick="openProfileModal()" style="background:linear-gradient(135deg, #C5FF29 0%, #6B5B1E 100%); padding:2px; border:none; border-radius:999px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 4px 12px rgba(197,255,41,0.2);">
             <span id="member-top-avatar-initial" style="width:30px; height:30px; border-radius:50%; background:#160B2B; color:var(--lime-bright); font-size:13px; font-weight:800; display:inline-flex; align-items:center; justify-content:center;">
               R
@@ -1374,9 +1361,9 @@
         </div>
       </div>
 
-      <!-- MEMBER TAB 5 (DEFAULT HOME): Opensky App-Scoped Navigator Console -->
+      <!-- MEMBER TAB 5 (DEFAULT HOME): Kin App-Scoped Navigator Console -->
       <div class="pwa-body" id="member-tab-5" style="justify-content:space-between; padding:12px 18px 18px; background:radial-gradient(circle at 50% 42%, rgba(197,255,41,0.09) 0%, rgba(22,11,43,0.3) 58%, transparent 100%);">
-        <%= render "pwa_portal/opensky/navigator_console" %>
+        <%= render "pwa_portal/kin/navigator_console" %>
       </div>
 
       <!-- MEMBER TAB 6: Searchable Centralized Local Partner Calendar (Common Need Shifts) -->
@@ -1570,7 +1557,7 @@
         </turbo-frame>
       </div>
 
-      <%= render "pwa_portal/opensky/overlay" %>
+      <%= render "pwa_portal/kin/overlay" %>
     </div>
 
     <!-- =========================================================
@@ -2515,7 +2502,7 @@
       if (role === 'volunteer' && !leafletMap) {
         setTimeout(initLeafletMap, 200);
       }
-      if (window.CommonNeedOpensky) window.CommonNeedOpensky.onRoleChange(role);
+      if (window.CommonNeedKin) window.CommonNeedKin.onRoleChange(role);
     }
 
     function toggleMemberNavDropdown(forceOpen) {
@@ -2562,7 +2549,7 @@
       taskPanel.classList.toggle('hidden', !shouldShow);
     }
 
-    /* resetMemberGeminiChat & triggerMemberVoicePrompt are bridged to window.CommonNeedOpensky in opensky/_engine_script.html.erb */
+    /* resetMemberGeminiChat & triggerMemberVoicePrompt are bridged to window.CommonNeedKin in kin/_engine_script.html.erb */
 
     function switchMemberTab(tabIndex) {
       toggleMemberNavDropdown(false);
@@ -2593,7 +2580,7 @@
       if (showOrgsControls && typeof syncMemberOrganizationsInstanceBanner === 'function') {
         syncMemberOrganizationsInstanceBanner();
       }
-      if (window.CommonNeedOpensky) window.CommonNeedOpensky.onTabChange(tabIndex);
+      if (window.CommonNeedKin) window.CommonNeedKin.onTabChange(tabIndex);
     }
 
     let activeCalendarViewMode = 'list';
@@ -3323,7 +3310,7 @@
 
     function openAiPaperworkFor(formTitle) {
       switchMemberTab(5);
-      if (window.CommonNeedOpensky) window.CommonNeedOpensky.switchSubTab('agent');
+      if (window.CommonNeedKin) window.CommonNeedKin.switchSubTab('agent');
       toggleMemberGeminiMode('task');
       const selectEl = document.getElementById('ai-form-template');
       if (selectEl) {
@@ -3502,16 +3489,9 @@
       syncCalendarDateOptionsAndGrid();
       syncAllEventRsvpStates();
       if (typeof filterMemberCalendar === 'function') filterMemberCalendar();
-
-      const allCatalogCards = document.querySelectorAll('#member-tab-1 .item-lime-card').length || (19 + surplusItems.length);
-      const badgeEl = document.getElementById('navigator-live-catalog-badge');
-      if (badgeEl) {
-        const surplusSuffix = surplusItems.length > 0 ? ` (${surplusItems.length} new surplus)` : '';
-        badgeEl.textContent = `Synced with ${allCatalogCards} live free goods & services${surplusSuffix} • Social Service Guide`;
-      }
     }
 
-    /* sendLocalAiPrompt & sendLocalAiMessage are bridged to window.CommonNeedOpensky in opensky/_engine_script.html.erb */
+    /* sendLocalAiPrompt & sendLocalAiMessage are bridged to window.CommonNeedKin in kin/_engine_script.html.erb */
 
     function updatePaperworkPreview() {
       const formName = document.getElementById('ai-form-template').value;
@@ -4846,6 +4826,7 @@
         if (viewEl) viewEl.classList.add('hidden');
       });
       closeProfileModal();
+      if (window.CommonNeedKin) window.CommonNeedKin.onRoleChange('signed_out');
       const ssoGate = document.getElementById('decidim-sso-gate');
       if (ssoGate) ssoGate.classList.remove('hidden');
     }
@@ -6544,7 +6525,7 @@
         refreshOrganizationsCatalogFromLocal();
       }
     });
-<%= render "pwa_portal/opensky/engine_script" %>
+<%= render "pwa_portal/kin/engine_script" %>
     if ('<%= @active_role %>' === 'login') {
       openDecidimSignOn('member');
     } else {

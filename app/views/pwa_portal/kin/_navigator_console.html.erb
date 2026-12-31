@@ -1,0 +1,329 @@
+<div class="hidden">
+  LOCAL NODE RESOURCE NAVIGATOR • KIN APP-SCOPED AGENT • ZERO EXTERNAL API • OFFLINE-CAPABLE
+</div>
+
+<!-- COMPACT SUB-TAB SWITCHER (Kin / Workflows / History / Settings + New Session) -->
+<div class="kin-subtab-bar" id="kin-subtab-bar" data-kin-ui="true">
+  <div class="kin-subtab-group" role="tablist" aria-label="Kin Navigator Views">
+    <button type="button"
+            role="tab"
+            aria-selected="true"
+            id="kin-subtab-agent"
+            class="kin-subtab-btn active"
+            onclick="window.CommonNeedKin && window.CommonNeedKin.switchSubTab('agent')">
+      Kin
+    </button>
+    <button type="button"
+            role="tab"
+            aria-selected="false"
+            id="kin-subtab-workflows"
+            class="kin-subtab-btn"
+            onclick="window.CommonNeedKin && window.CommonNeedKin.switchSubTab('workflows')">
+      Workflows
+    </button>
+    <button type="button"
+            role="tab"
+            aria-selected="false"
+            id="kin-subtab-history"
+            class="kin-subtab-btn"
+            onclick="window.CommonNeedKin && window.CommonNeedKin.switchSubTab('history')">
+      History
+    </button>
+    <button type="button"
+            role="tab"
+            aria-selected="false"
+            id="kin-subtab-settings"
+            class="kin-subtab-btn"
+            onclick="window.CommonNeedKin && window.CommonNeedKin.switchSubTab('settings')">
+      Settings
+    </button>
+  </div>
+
+  <button type="button"
+          id="kin-new-session-btn"
+          class="kin-new-session-btn"
+          data-kin-ui="true"
+          title="New Navigator Session"
+          aria-label="New Navigator Session"
+          onclick="resetMemberGeminiChat()">
+    ✎
+  </button>
+</div>
+
+<!-- SUB-VIEW 1: AGENT CONSOLE & PRESERVED PAPERWORK AUTO-FILLER -->
+<div id="kin-panel-agent" class="kin-panel">
+  <div id="member-navigator-viewport" style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:6px 2px; overflow-y:auto; scrollbar-width:none; -ms-overflow-style:none;">
+    <div id="member-gemini-hero" style="display:flex; flex-direction:column; align-items:center; justify-content:center; transition:all 0.2s ease;">
+      <h1 id="member-gemini-greeting" style="font-size:26px; font-weight:500; color:var(--text-white); letter-spacing:-0.5px; line-height:1.25; margin:6px 0 5px;">
+        What can I help with,<br><span id="member-gemini-first-name" style="color:var(--lime-bright); font-weight:600;">Rosa</span>?
+      </h1>
+    </div>
+
+    <!-- INLINE WORKFLOW RECORDING BANNER -->
+    <div id="kin-recording-banner" class="kin-recording-banner hidden" data-kin-ui="true">
+      <div class="kin-recording-head">
+        <span><span class="kin-rec-dot"></span><span id="kin-recording-title">Recording workflow…</span></span>
+        <button type="button" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.finishLearningWorkflow()">Review Workflow</button>
+      </div>
+      <ol id="kin-recording-steps" class="kin-step-ol"></ol>
+      <div id="kin-recording-hint" style="font-size:11px; color:rgba(255,194,200,0.88);">
+        Run one or more commands below, then click Review Workflow or type <code>review workflow</code>.
+      </div>
+    </div>
+
+    <!-- INLINE WORKFLOW REVIEW DRAFT CARD -->
+    <div id="kin-review-card" class="kin-review-card hidden" data-kin-ui="true">
+      <div style="font-size:10px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:var(--lime-bright);">
+        Review Recorded Workflow
+      </div>
+      <div id="kin-review-name" style="font-size:15px; font-weight:800; color:var(--text-white);">workflow-name</div>
+      <div id="kin-review-desc" style="font-size:11.5px; color:rgba(244,247,232,0.72);"></div>
+      <ol id="kin-review-steps" class="kin-step-ol"></ol>
+      <div class="kin-btn-row">
+        <button type="button" class="kin-btn-secondary" onclick="window.CommonNeedKin && window.CommonNeedKin.discardDraftWorkflow()">Discard</button>
+        <button type="button" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.saveDraftWorkflow()">Save Workflow</button>
+      </div>
+    </div>
+
+    <!-- LIVE KIN ACTIVITY TRACE FEED -->
+    <div id="kin-trace-list" class="kin-trace-list hidden" data-kin-ui="true"></div>
+
+    <!-- PRESERVED LEGACY CHAT LOG HOOK (Used by Stimulus fallback if needed) -->
+    <div id="local-ai-chat-log" data-paperwork-copilot-target="chatLog" class="hidden" style="width:100%; flex:1; max-height:480px; overflow-y:auto; scrollbar-width:none; -ms-overflow-style:none; display:flex; flex-direction:column; gap:12px; padding:6px 2px; text-align:left;">
+    </div>
+
+    <!-- Guided Government & Non-Profit Paperwork Auto-Filler (Toggled via "+" tray or Kin command) -->
+    <div id="member-paperwork-task-panel" class="dark-card hidden" style="width:100%; text-align:left; margin-top:12px; padding:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span class="cat-tag-chip" style="margin:0;">ENCRYPTED LOCAL RESOURCE NAVIGATOR</span>
+        <span class="olive-badge" style="padding:3px 9px; font-size:10px;">ZERO MEANS-TEST</span>
+      </div>
+      <div style="font-size:13.5px; font-weight:700; margin-bottom:6px;">📋 Auto-Fill Non-Profit &amp; Government Forms</div>
+
+      <select id="ai-form-template"
+              data-paperwork-copilot-target="templateSelect"
+              data-action="change->paperwork-copilot#updatePreview"
+              class="dark-input"
+              style="margin-top:4px;"
+              onchange="updatePaperworkPreview()">
+        <% @paperwork_templates.each do |tpl| %>
+          <option value="<%= tpl %>"><%= tpl %></option>
+        <% end %>
+      </select>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;">
+        <input type="text"
+               id="ai-form-household"
+               data-paperwork-copilot-target="householdInput"
+               data-action="input->paperwork-copilot#updatePreview"
+               class="dark-input"
+               style="margin:0;"
+               value="Household Size: 3"
+               oninput="updatePaperworkPreview()">
+        <input type="text"
+               id="ai-form-lang"
+               data-paperwork-copilot-target="languageInput"
+               data-action="input->paperwork-copilot#updatePreview"
+               class="dark-input"
+               style="margin:0;"
+               value="Language: English / Español"
+               oninput="updatePaperworkPreview()">
+      </div>
+
+      <input type="text"
+             id="ai-form-situation"
+             data-paperwork-copilot-target="situationInput"
+             data-action="input->paperwork-copilot#updatePreview"
+             class="dark-input"
+             value="Need expedited processing + porch delivery of printed signature page"
+             oninput="updatePaperworkPreview()">
+
+      <div class="item-lime-card" style="flex-direction:column; align-items:flex-start; font-size:11px; gap:4px; margin-top:8px;">
+        <div id="ai-form-preview-text" data-paperwork-copilot-target="previewText" style="line-height:1.4;">
+          • Form: Social Services: CalFresh / SNAP, Medi-Cal &amp; LIHEAP Packet<br>
+          • Jurisdiction: Alameda County / Local Node <%= current_local_node_code %><br>
+          • Qualifying 3-Day Expedited Review Checked ✓
+        </div>
+      </div>
+
+      <div style="display:flex; gap:6px; margin-top:10px;">
+        <button type="button"
+                class="cta-olive-btn"
+                style="padding:10px; flex:1; font-size:11.5px;"
+                data-action="click->paperwork-copilot#completePaperwork"
+                data-delivery-mode="pdf"
+                onclick="completeAiPaperwork('pdf')">
+          📄 Save Encrypted PDF
+        </button>
+        <button type="button"
+                class="olive-badge"
+                style="padding:10px; flex:1; font-size:11.5px; cursor:pointer; text-align:center;"
+                data-action="click->paperwork-copilot#completePaperwork"
+                data-delivery-mode="courier"
+                onclick="completeAiPaperwork('courier')">
+          🚚 Add Packet to Basket
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SUB-VIEW 2: SAVED & RECORDABLE WORKFLOWS -->
+<div id="kin-panel-workflows" class="kin-panel hidden" data-kin-ui="true">
+  <div class="kin-workflow-card">
+    <div class="kin-workflow-title">
+      <span>Record New Workflow</span>
+      <span class="kin-engine-badge">localStorage</span>
+    </div>
+    <div class="kin-workflow-desc">
+      Name a workflow, then run Kin commands inside the Member PWA. Quoted text becomes a reusable <code>{input}</code> slot.
+    </div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <input type="text"
+             id="kin-new-workflow-name"
+             class="dark-input kin-input-compact"
+             style="flex:1;"
+             placeholder="e.g. monday-food-run">
+      <button type="button"
+              class="kin-btn-primary"
+              onclick="window.CommonNeedKin && window.CommonNeedKin.startRecordingFromInput()">
+        ● Start Recording
+      </button>
+    </div>
+  </div>
+
+  <div id="kin-workflows-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+</div>
+
+<!-- SUB-VIEW 3: PRIVATE ON-DEVICE CHAT & ACTION HISTORY -->
+<div id="kin-panel-history" class="kin-panel hidden" data-kin-ui="true">
+  <div class="kin-history-card">
+    <div class="kin-workflow-title">
+      <span>Chat &amp; Action History</span>
+      <span class="kin-privacy-pill">🔒 Device Only · 0 Shared</span>
+    </div>
+    <div class="kin-workflow-desc">
+      Stored privately on this device only. Never shared with your federated instance or the Common Need database.
+    </div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <input type="text"
+             id="kin-history-search"
+             class="dark-input kin-input-compact"
+             style="flex:1;"
+             placeholder="Search local history…"
+             oninput="window.CommonNeedKin && window.CommonNeedKin.setHistorySearch(this.value)">
+      <button type="button"
+              id="kin-clear-history-btn"
+              class="kin-btn-danger"
+              onclick="window.CommonNeedKin && window.CommonNeedKin.clearAllHistory()">
+        Clear All
+      </button>
+    </div>
+    <div class="kin-history-filters" role="group" aria-label="Filter history">
+      <button type="button" class="kin-filter-pill active" data-history-filter="all" onclick="window.CommonNeedKin && window.CommonNeedKin.setHistoryFilter('all')">All</button>
+      <button type="button" class="kin-filter-pill" data-history-filter="commands" onclick="window.CommonNeedKin && window.CommonNeedKin.setHistoryFilter('commands')">Actions</button>
+      <button type="button" class="kin-filter-pill" data-history-filter="qa" onclick="window.CommonNeedKin && window.CommonNeedKin.setHistoryFilter('qa')">Questions</button>
+      <button type="button" class="kin-filter-pill" data-history-filter="files" onclick="window.CommonNeedKin && window.CommonNeedKin.setHistoryFilter('files')">With Files</button>
+    </div>
+  </div>
+
+  <div id="kin-history-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+</div>
+
+<!-- SUB-VIEW 4: SETTINGS & LOCAL READINESS DIAGNOSTICS -->
+<div id="kin-panel-settings" class="kin-panel hidden" data-kin-ui="true">
+  <div class="kin-settings-card">
+    <div class="kin-workflow-title">
+      <span>Safety &amp; Approval Mode</span>
+      <span class="kin-engine-badge">Member Only</span>
+    </div>
+    <div class="kin-mode-option-list">
+      <button type="button" class="kin-mode-option" data-kin-approval="risky_only" onclick="window.CommonNeedKin && window.CommonNeedKin.setApprovalMode('risky_only')">
+        <strong>Risky Actions Only (Recommended)</strong>
+        <span>Runs navigation, search, and filters smoothly. Confirms courier dispatch, votes, ratings, RSVPs, and deletes (click-only).</span>
+      </button>
+      <button type="button" class="kin-mode-option" data-kin-approval="every_action" onclick="window.CommonNeedKin && window.CommonNeedKin.setApprovalMode('every_action')">
+        <strong>Every Action</strong>
+        <span>Prompts before every non-read action inside the Member PWA.</span>
+      </button>
+      <button type="button" class="kin-mode-option" data-kin-approval="dry_run" onclick="window.CommonNeedKin && window.CommonNeedKin.setApprovalMode('dry_run')">
+        <strong>Dry-Run Guide (Point &amp; Highlight Only)</strong>
+        <span>Points the virtual cursor and highlights controls without clicking or changing any app state.</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="kin-settings-card">
+    <div class="kin-workflow-title">
+      <span>Private On-Device Data</span>
+      <span class="kin-privacy-pill">0 Bytes Synced</span>
+    </div>
+    <div class="kin-workflow-desc">
+      All Kin chat/action history and attached file context stay exclusively in this browser's local storage on your device. Nothing is sent to federated instances or the main Common Need database.
+    </div>
+    <div id="kin-privacy-stats" class="kin-readiness-grid"></div>
+    <div class="kin-btn-row" style="justify-content:flex-start;">
+      <button type="button" class="kin-btn-danger" onclick="window.CommonNeedKin && window.CommonNeedKin.clearAllHistory()">Clear Local History</button>
+      <button type="button" class="kin-btn-danger" onclick="window.CommonNeedKin && window.CommonNeedKin.clearLocalContextFiles()">Clear Attached Files</button>
+    </div>
+  </div>
+
+  <div class="kin-settings-card">
+    <div class="kin-workflow-title">
+      <span>AI Engine (Zero External Cloud)</span>
+      <span class="kin-engine-badge">0 Ext Bytes</span>
+    </div>
+    <div class="kin-mode-option-list">
+      <button type="button" class="kin-mode-option" data-kin-ai-mode="local_only" onclick="window.CommonNeedKin && window.CommonNeedKin.setAiMode('local_only')">
+        <strong>Local Only (Instant &amp; Offline)</strong>
+        <span>Natural-language commands, direct live-data Q&amp;A, Social-Service navigation &amp; fuzzy search. Works offline &amp; on GitHub Pages.</span>
+      </button>
+      <button type="button" class="kin-mode-option" data-kin-ai-mode="custom_server" onclick="window.CommonNeedKin && window.CommonNeedKin.setAiMode('custom_server')">
+        <strong>Custom Local Server (Ollama / localhost only)</strong>
+        <span>Connects strictly to <code>localhost</code>, <code>127.0.0.1</code>, or <code>[::1]</code> OpenAI-compatible endpoints for freeform command planning.</span>
+      </button>
+    </div>
+
+    <div id="kin-custom-server-fields" class="hidden" style="display:flex; flex-direction:column; gap:8px; padding-top:4px; border-top:1px solid rgba(255,255,255,0.08);">
+      <div>
+        <label class="kin-field-label" for="kin-custom-url">LOCAL BASE URL (LOOPBACK ONLY)</label>
+        <input type="text" id="kin-custom-url" class="dark-input kin-input-compact" value="http://127.0.0.1:11434/v1" placeholder="http://127.0.0.1:11434/v1" oninput="window.CommonNeedKin && window.CommonNeedKin.saveCustomSettings()">
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+        <div>
+          <label class="kin-field-label" for="kin-custom-model">MODEL</label>
+          <input type="text" id="kin-custom-model" class="dark-input kin-input-compact" value="qwen2.5:7b" placeholder="qwen2.5:7b" oninput="window.CommonNeedKin && window.CommonNeedKin.saveCustomSettings()">
+        </div>
+        <div>
+          <label class="kin-field-label" for="kin-custom-key">API KEY (OPTIONAL)</label>
+          <input type="password" id="kin-custom-key" class="dark-input kin-input-compact" placeholder="Blank for Ollama" oninput="window.CommonNeedKin && window.CommonNeedKin.saveCustomSettings()">
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.testCustomServer()">Test Connection</button>
+        <span id="kin-custom-status" style="font-size:11px; color:rgba(244,247,232,0.75);"></span>
+      </div>
+      <div style="font-size:10.5px; color:rgba(244,247,232,0.62); line-height:1.4;">
+        Policy: non-local hosts are blocked automatically to match <code>LocalAiPaperworkService::ALLOWED_LOCAL_HOSTS</code>.
+      </div>
+    </div>
+  </div>
+
+  <div class="kin-settings-card">
+    <label class="kin-field-label" for="kin-voice-lang">VOICE DICTATION LANGUAGE (WEB SPEECH API)</label>
+    <select id="kin-voice-lang" class="dark-input kin-input-compact" onchange="window.CommonNeedKin && window.CommonNeedKin.setVoiceLanguage(this.value)">
+      <option value="en-US">English (en-US)</option>
+      <option value="es-US">Español (es-US)</option>
+      <option value="zh-CN">中文 (zh-CN)</option>
+      <option value="vi-VN">Tiếng Việt (vi-VN)</option>
+    </select>
+  </div>
+
+  <div class="kin-settings-card">
+    <div class="kin-workflow-title">
+      <span>App Readiness Check</span>
+      <button type="button" class="kin-link-btn" onclick="window.CommonNeedKin && window.CommonNeedKin.renderReadinessCheck()">Refresh Check</button>
+    </div>
+    <div id="kin-readiness-box" class="kin-readiness-grid"></div>
+  </div>
+</div>

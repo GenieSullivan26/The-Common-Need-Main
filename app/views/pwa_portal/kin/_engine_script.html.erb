@@ -1,15 +1,23 @@
     /* =========================================================================
-       OPENSKY APP-SCOPED AGENT (Strictly Member PWA Only • Zero External Telemetry)
+       KIN APP-SCOPED AGENT (Strictly Member PWA Only • Zero External Telemetry)
        4-Tier Local Engine:
          1. Deterministic Command & Multi-Step Chain Parser (';' / 'then')
          2. Built-in Social-Service & App Guide Q&A (local_docs)
          3. Universal Weighted Fuzzy Search across Store, Collectives, Events, Basket, Votes
          4. Optional Loopback-Only Ollama / OpenAI-Compatible Server (localhost / 127.0.0.1 / ::1)
        ========================================================================= */
-    (function initCommonNeedOpensky() {
+    (function initCommonNeedKin() {
       const NODE_CODE = <%= raw current_local_node_code.to_json %>;
-      const SETTINGS_KEY = 'cn_opensky_settings_v1';
-      const WORKFLOWS_KEY = 'cn_opensky_workflows_v1';
+      const KIN_SYSTEM_PROMPT = <%= raw ResourceNavigatorService::KIN_SYSTEM_PROMPT.to_json %>;
+      const SETTINGS_KEY = 'cn_kin_settings_v1';
+      const WORKFLOWS_KEY = 'cn_kin_workflows_v1';
+      const HISTORY_KEY = 'cn_kin_local_history_v1';
+      const CONTEXT_KEY = 'cn_kin_local_context_v1';
+      const MAX_HISTORY_SESSIONS = 25;
+      const MAX_HISTORY_ENTRIES_PER_SESSION = 40;
+      const MAX_TOTAL_HISTORY_ENTRIES = 120;
+      const MAX_CONTEXT_FILE_CHARS = 24000;
+      const MAX_LOCAL_CONTEXT_FILES = 12;
       const CONTROL_SELECTOR = 'button, a[href], input:not([type="hidden"]), textarea, select, [role="button"], [role="tab"]';
       const MEMBER_MODAL_IDS = ['pwa-event-rsvp-modal', 'pwa-org-detail-modal', 'pwa-profile-modal'];
       const ALLOWED_LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]', '::1'];
@@ -189,18 +197,18 @@
           run: 'open votes'
         },
         {
-          id: 'doc-opensky',
-          title: 'Opensky App-Only Voice & Text Guide',
-          category: 'Opensky Help',
-          tags: 'opensky skydive help commands plain language natural dry run workflow privacy voice shortcut',
-          content: 'Opensky operates strictly inside the Member PWA using plain language — zero numbered overlays, zero device access, and zero external cloud APIs. Try "open basket and expand delivery updates", "show Saturday events", "open Fruitvale Hub", "set household size to 5", "where is the dispatch button?", or press Ctrl+Space anywhere.',
-          actionLabel: 'See What Opensky Can Do',
+          id: 'doc-kin',
+          title: 'Kin App-Only Voice & Text Guide',
+          category: 'Kin Help',
+          tags: 'kin help commands plain language natural dry run workflow privacy voice history files',
+          content: 'Kin operates strictly inside the Member PWA using plain language — zero numbered overlays, zero external cloud APIs, and strictly on-device History and attached file context (+ button). Try "open basket and expand delivery updates", "show Saturday events", "open Fruitvale Hub", "set household size to 5", "open history", or "where is the dispatch button?".',
+          actionLabel: 'See What Kin Can Do',
           run: 'what can you do?'
         }
       ];
 
       const TAB_ROUTES = [
-        { tab: 5, label: 'Navigator', aliases: ['navigator', 'home', 'opensky', 'assistant', 'agent', 'start', 'main'] },
+        { tab: 5, label: 'Navigator', aliases: ['navigator', 'home', 'kin', 'assistant', 'agent', 'start', 'main'] },
         { tab: 1, label: 'Free Store', aliases: ['free store', 'store', 'browse', 'catalog', 'goods', 'items', 'pantry', 'market'] },
         { tab: 2, label: 'Basket', aliases: ['basket', 'care basket', 'cart', 'bag', 'delivery', 'checkout'] },
         { tab: 3, label: 'Collectives', aliases: ['collectives', 'organizations', 'orgs', 'org', 'groups', 'directory', 'partners'] },
@@ -211,11 +219,15 @@
       const state = {
         settings: loadSettings(),
         workflows: loadWorkflows(),
+        history: loadHistory(),
+        historyFilter: 'all',
+        historySearch: '',
+        localContextFiles: loadLocalContext(),
+        contextTrayOpen: false,
         subTab: 'agent',
         activeMemberTab: 5,
         trace: [],
         running: false,
-        floatingOpen: false,
         floatingDismissedResult: false,
         highlightRect: null,
         labelBanner: null,
@@ -265,6 +277,109 @@
         } catch (e) {}
       }
 
+      function emptyHistory() {
+        return { currentSessionId: null, sessions: [] };
+      }
+
+      function loadHistory() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || 'null');
+          if (parsed && typeof parsed === 'object' && Array.isArray(parsed.sessions)) {
+            const sessions = parsed.sessions
+              .filter(s => s && s.id && Array.isArray(s.entries))
+              .slice(0, MAX_HISTORY_SESSIONS);
+            return {
+              currentSessionId: typeof parsed.currentSessionId === 'string' ? parsed.currentSessionId : null,
+              sessions
+            };
+          }
+        } catch (e) {}
+        return emptyHistory();
+      }
+
+      function trimHistory(hist) {
+        if (!hist || !Array.isArray(hist.sessions)) return emptyHistory();
+        const sessions = hist.sessions.slice(0, MAX_HISTORY_SESSIONS);
+        let remaining = MAX_TOTAL_HISTORY_ENTRIES;
+        const kept = [];
+        for (const sess of sessions) {
+          if (remaining <= 0) break;
+          const allowed = Math.min(MAX_HISTORY_ENTRIES_PER_SESSION, remaining);
+          const entries = Array.isArray(sess.entries) ? sess.entries.slice(0, allowed) : [];
+          if (entries.length > 0 || sess.id === hist.currentSessionId) {
+            kept.push(Object.assign({}, sess, { entries }));
+            remaining -= entries.length;
+          }
+        }
+        return { currentSessionId: hist.currentSessionId, sessions: kept };
+      }
+
+      function persistHistory() {
+        state.history = trimHistory(state.history);
+        try {
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
+        } catch (e) {
+          try {
+            state.history.sessions = state.history.sessions.slice(0, Math.max(1, Math.floor(state.history.sessions.length / 2)));
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
+          } catch (e2) {}
+        }
+      }
+
+      function loadLocalContext() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(CONTEXT_KEY) || '[]');
+          if (Array.isArray(parsed)) {
+            return parsed.filter(f => f && f.id && f.name).slice(0, MAX_LOCAL_CONTEXT_FILES);
+          }
+        } catch (e) {}
+        return [];
+      }
+
+      function persistLocalContext() {
+        state.localContextFiles = state.localContextFiles.slice(0, MAX_LOCAL_CONTEXT_FILES);
+        try {
+          localStorage.setItem(CONTEXT_KEY, JSON.stringify(state.localContextFiles));
+        } catch (e) {
+          try {
+            state.localContextFiles = state.localContextFiles.map(f => Object.assign({}, f, { thumbnailDataUrl: '' }));
+            localStorage.setItem(CONTEXT_KEY, JSON.stringify(state.localContextFiles));
+          } catch (e2) {
+            notify('Local browser storage is full — remove some attached files.');
+          }
+        }
+      }
+
+      function estimateStorageBytes(key) {
+        try {
+          const raw = localStorage.getItem(key) || '';
+          return raw ? (new Blob([raw]).size) : 0;
+        } catch (e) {
+          return 0;
+        }
+      }
+
+      function formatBytes(bytes) {
+        const n = Number(bytes || 0);
+        if (n <= 0) return '0 B';
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+        return (n / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      function formatRelativeTime(ts) {
+        try {
+          return new Date(ts || Date.now()).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function getTabLabel(tabIndex) {
+        const hit = TAB_ROUTES.find(r => r.tab === Number(tabIndex));
+        return hit ? hit.label : 'Navigator';
+      }
+
       function esc(str) {
         return String(str == null ? '' : str)
           .replace(/&/g, '&amp;')
@@ -294,8 +409,8 @@
         if (typeof window.showToast === 'function') window.showToast(msg);
       }
 
-      function isOpenskyUi(el) {
-        return !!(el && el.closest && el.closest('[data-opensky-ui="true"]'));
+      function isKinUi(el) {
+        return !!(el && el.closest && el.closest('[data-kin-ui="true"]'));
       }
 
       function isMemberRoleActive() {
@@ -394,7 +509,7 @@
           const nodes = Array.from(root.querySelectorAll(CONTROL_SELECTOR));
           for (const el of nodes) {
             if (controls.length >= limit) break;
-            if (isOpenskyUi(el) || !isControlVisible(el)) continue;
+            if (isKinUi(el) || !isControlVisible(el)) continue;
             const rect = el.getBoundingClientRect();
             controls.push({
               label: getControlLabel(el),
@@ -419,7 +534,7 @@
         const candidates = [];
         roots.forEach(root => {
           Array.from(root.querySelectorAll(CONTROL_SELECTOR)).forEach(el => {
-            if (!isOpenskyUi(el) && isControlInteractable(el)) candidates.push(el);
+            if (!isKinUi(el) && isControlInteractable(el)) candidates.push(el);
           });
         });
 
@@ -461,7 +576,7 @@
       }
 
       function performDomClick(el) {
-        if (!el || !el.isConnected || isOpenskyUi(el)) {
+        if (!el || !el.isConnected || isKinUi(el)) {
           return { ok: false, error: 'Target control disappeared or is outside the Member PWA scope.' };
         }
         el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -471,7 +586,7 @@
       }
 
       function performDomType(el, value) {
-        if (!el || !el.isConnected || isOpenskyUi(el)) {
+        if (!el || !el.isConnected || isKinUi(el)) {
           return { ok: false, error: 'Input control disappeared or is outside the Member PWA scope.' };
         }
         el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -499,7 +614,7 @@
         if (!(el instanceof HTMLInputElement) || el.type !== 'checkbox') {
           return { ok: false, error: 'Control "' + getControlLabel(el) + '" is not a checkbox.' };
         }
-        if (!el.isConnected || isOpenskyUi(el)) {
+        if (!el.isConnected || isKinUi(el)) {
           return { ok: false, error: 'Checkbox is outside the Member PWA scope.' };
         }
         el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -516,7 +631,7 @@
         if (!(el instanceof HTMLSelectElement)) {
           return { ok: false, error: 'Control "' + getControlLabel(el) + '" is not a dropdown menu.' };
         }
-        if (!el.isConnected || isOpenskyUi(el)) {
+        if (!el.isConnected || isKinUi(el)) {
           return { ok: false, error: 'Dropdown element is unavailable.' };
         }
         const want = String(optionText || '').trim().toLowerCase();
@@ -556,7 +671,7 @@
 
       /* ---------------- VISUAL OVERLAY RENDERING ---------------- */
       function renderHighlightAndPointer() {
-        const box = document.getElementById('opensky-highlight-box');
+        const box = document.getElementById('kin-highlight-box');
         if (box) {
           if (!isMemberRoleActive() || !state.highlightRect) {
             box.classList.add('hidden');
@@ -569,8 +684,8 @@
             box.classList.remove('hidden');
           }
         }
-        const ptr = document.getElementById('opensky-virtual-pointer');
-        const cap = document.getElementById('opensky-pointer-caption');
+        const ptr = document.getElementById('kin-virtual-pointer');
+        const cap = document.getElementById('kin-pointer-caption');
         if (ptr) {
           if (!isMemberRoleActive() || !state.pointer.visible) {
             ptr.classList.add('hidden');
@@ -584,8 +699,8 @@
             }
           }
         }
-        const banner = document.getElementById('opensky-label-banner');
-        const bannerText = document.getElementById('opensky-label-text');
+        const banner = document.getElementById('kin-label-banner');
+        const bannerText = document.getElementById('kin-label-text');
         if (banner && bannerText) {
           if (!isMemberRoleActive() || !state.labelBanner) {
             banner.classList.add('hidden');
@@ -638,19 +753,11 @@
       /* ---------------- UI SYNC ---------------- */
       function syncUiChrome() {
         const memberActive = isMemberRoleActive();
-        const hasOverlay = !!state.highlightRect || !!state.labelBanner;
 
-        // Topbar dot
-        const dot = document.getElementById('member-opensky-status-dot');
-        if (dot) {
-          dot.classList.toggle('hidden', !memberActive || (!state.running && !state.listening));
-          dot.classList.toggle('is-listening', state.listening);
-        }
-
-        // Sub-tabs
-        ['agent', 'workflows', 'settings'].forEach(key => {
-          const btn = document.getElementById('opensky-subtab-' + key);
-          const panel = document.getElementById('opensky-panel-' + key);
+        // Sub-tabs (Agent / Workflows / History / Settings)
+        ['agent', 'workflows', 'history', 'settings'].forEach(key => {
+          const btn = document.getElementById('kin-subtab-' + key);
+          const panel = document.getElementById('kin-panel-' + key);
           const active = state.subTab === key;
           if (btn) {
             btn.classList.toggle('active', active);
@@ -659,67 +766,59 @@
           if (panel) panel.classList.toggle('hidden', !active);
         });
 
-        // Mode pill
-        const modePill = document.getElementById('opensky-mode-pill');
-        if (modePill) {
-          const am = state.settings.approvalMode;
-          modePill.textContent = am === 'dry_run' ? 'Dry-Run Guide' : (am === 'every_action' ? 'Every Action' : 'Risky Only');
-          modePill.classList.toggle('is-dry-run', am === 'dry_run');
-          modePill.classList.toggle('is-every-action', am === 'every_action');
-        }
+        // Unified bottom bar Run / Stop / Voice buttons
+        const sub = document.getElementById('kin-submit-btn');
+        const stp = document.getElementById('kin-stop-btn');
+        const mic = document.getElementById('kin-voice-btn');
+        if (sub) sub.classList.toggle('hidden', state.running);
+        if (stp) stp.classList.toggle('hidden', !state.running);
+        if (mic) mic.classList.toggle('is-listening', state.listening);
 
-        // Run / Stop / Voice buttons
-        [['opensky-submit-btn', 'opensky-stop-btn', 'opensky-voice-btn'],
-         ['opensky-float-submit-btn', 'opensky-float-stop-btn', 'opensky-float-voice-btn']].forEach(ids => {
-          const sub = document.getElementById(ids[0]);
-          const stp = document.getElementById(ids[1]);
-          const mic = document.getElementById(ids[2]);
-          if (sub) sub.classList.toggle('hidden', state.running);
-          if (stp) stp.classList.toggle('hidden', !state.running);
-          if (mic) mic.classList.toggle('is-listening', state.listening);
-        });
-
-        const clearLink = document.getElementById('opensky-clear-overlay-link');
-        if (clearLink) clearLink.classList.toggle('hidden', !hasOverlay);
-
-        // Listening banners
-        const inlineListen = document.getElementById('opensky-listening-banner');
-        const inlineListenText = document.getElementById('opensky-listening-text');
-        const floatListen = document.getElementById('opensky-floating-listening');
-        const floatListenText = document.getElementById('opensky-float-listening-text');
+        // Unified listening banner (all Member tabs including Navigator)
+        const floatListen = document.getElementById('kin-floating-listening');
+        const floatListenText = document.getElementById('kin-float-listening-text');
         const listenMsg = state.interimTranscript || ('Listening (' + state.settings.voiceLanguage + ')… speak a command');
-        if (inlineListen) inlineListen.classList.toggle('hidden', !state.listening);
-        if (inlineListenText) inlineListenText.textContent = listenMsg;
-        if (floatListen) floatListen.classList.toggle('hidden', !state.listening || state.activeMemberTab === 5);
+        if (floatListen) floatListen.classList.toggle('hidden', !memberActive || !state.listening);
         if (floatListenText) floatListenText.textContent = listenMsg;
 
-        // Floating bar visibility (never show when leaving Member role or on Navigator tab unless explicitly toggled)
-        const floatWrap = document.getElementById('opensky-floating-wrap');
+        // Unified fixed-bottom Kin bar: visible on ALL 6 Member PWA tabs, hidden outside Member role
+        const floatWrap = document.getElementById('kin-floating-wrap');
         if (floatWrap) {
-          const showFloat = memberActive && state.floatingOpen && state.activeMemberTab !== 5;
-          floatWrap.classList.toggle('hidden', !showFloat);
+          floatWrap.classList.toggle('hidden', !memberActive);
+        }
+
+        // Context tray toggle state
+        const trayEl = document.getElementById('kin-context-tray');
+        const plusBtn = document.getElementById('kin-add-context-btn');
+        if (trayEl) trayEl.classList.toggle('hidden', !memberActive || !state.contextTrayOpen);
+        if (plusBtn) {
+          plusBtn.setAttribute('aria-expanded', state.contextTrayOpen ? 'true' : 'false');
+          plusBtn.classList.toggle('is-active', state.contextTrayOpen);
         }
 
         // Settings buttons
-        document.querySelectorAll('[data-opensky-approval]').forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.openskyApproval === state.settings.approvalMode);
+        document.querySelectorAll('[data-kin-approval]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.kinApproval === state.settings.approvalMode);
         });
-        document.querySelectorAll('[data-opensky-ai-mode]').forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.openskyAiMode === state.settings.aiMode);
+        document.querySelectorAll('[data-kin-ai-mode]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.kinAiMode === state.settings.aiMode);
         });
-        const customFields = document.getElementById('opensky-custom-server-fields');
+        const customFields = document.getElementById('kin-custom-server-fields');
         if (customFields) customFields.classList.toggle('hidden', state.settings.aiMode !== 'custom_server');
 
         renderRecordingAndReview();
         renderApprovalCards();
         renderTraceFeed();
         renderFloatingResult();
+        renderAttachedContextBar();
+        if (state.subTab === 'history') renderHistoryPanel();
+        if (state.subTab === 'settings') renderPrivacyStats();
       }
 
       function renderRecordingAndReview() {
-        const recEl = document.getElementById('opensky-recording-banner');
-        const recTitle = document.getElementById('opensky-recording-title');
-        const recSteps = document.getElementById('opensky-recording-steps');
+        const recEl = document.getElementById('kin-recording-banner');
+        const recTitle = document.getElementById('kin-recording-title');
+        const recSteps = document.getElementById('kin-recording-steps');
         if (recEl && recTitle && recSteps) {
           if (!state.recordingWorkflow) {
             recEl.classList.add('hidden');
@@ -731,39 +830,29 @@
           }
         }
 
-        const revEl = document.getElementById('opensky-review-card');
+        const revEl = document.getElementById('kin-review-card');
         if (revEl) {
           if (!state.draftWorkflow) {
             revEl.classList.add('hidden');
           } else {
             revEl.classList.remove('hidden');
-            document.getElementById('opensky-review-name').textContent = state.draftWorkflow.name;
-            document.getElementById('opensky-review-desc').textContent = state.draftWorkflow.description;
-            document.getElementById('opensky-review-steps').innerHTML = state.draftWorkflow.steps.map(s => '<li>' + esc(s) + '</li>').join('');
+            document.getElementById('kin-review-name').textContent = state.draftWorkflow.name;
+            document.getElementById('kin-review-desc').textContent = state.draftWorkflow.description;
+            document.getElementById('kin-review-steps').innerHTML = state.draftWorkflow.steps.map(s => '<li>' + esc(s) + '</li>').join('');
           }
         }
       }
 
       function renderApprovalCards() {
         const a = state.pendingApproval;
-        const inlineEl = document.getElementById('opensky-inline-approval');
-        const floatEl = document.getElementById('opensky-floating-approval');
-        if (inlineEl) {
-          inlineEl.classList.toggle('hidden', !a || state.activeMemberTab !== 5);
-          if (a) {
-            document.getElementById('opensky-inline-approval-risk').textContent = 'Approval Required · ' + a.risk;
-            document.getElementById('opensky-inline-approval-click-badge').classList.toggle('hidden', !a.requireClickOnly);
-            document.getElementById('opensky-inline-approval-title').textContent = a.actionLabel;
-            document.getElementById('opensky-inline-approval-preview').textContent = a.preview;
-          }
-        }
+        const floatEl = document.getElementById('kin-floating-approval');
         if (floatEl) {
-          floatEl.classList.toggle('hidden', !a || state.activeMemberTab === 5);
+          floatEl.classList.toggle('hidden', !a || !isMemberRoleActive());
           if (a) {
-            document.getElementById('opensky-float-approval-risk').textContent = 'Approval Required · ' + a.risk;
-            document.getElementById('opensky-float-approval-click-badge').classList.toggle('hidden', !a.requireClickOnly);
-            document.getElementById('opensky-float-approval-title').textContent = a.actionLabel;
-            document.getElementById('opensky-float-approval-preview').textContent = a.preview;
+            document.getElementById('kin-float-approval-risk').textContent = 'Approval Required · ' + a.risk;
+            document.getElementById('kin-float-approval-click-badge').classList.toggle('hidden', !a.requireClickOnly);
+            document.getElementById('kin-float-approval-title').textContent = a.actionLabel;
+            document.getElementById('kin-float-approval-preview').textContent = a.preview;
           }
         }
       }
@@ -773,6 +862,7 @@
         if (engine === 'local_docs') return 'Local Docs';
         if (engine === 'local_search') return 'Local Search';
         if (engine === 'custom_model') return 'Local Ollama';
+        if (engine === 'local_context') return 'Local Context';
         return 'Local';
       }
 
@@ -783,11 +873,12 @@
       }
 
       function renderTraceFeed() {
-        const traceEl = document.getElementById('opensky-trace-list');
+        const traceEl = document.getElementById('kin-trace-list');
         const heroEl = document.getElementById('member-gemini-hero');
         const vpEl = document.getElementById('member-navigator-viewport');
         if (!traceEl) return;
 
+        state.cardActionHandlers = [];
         if (state.trace.length === 0) {
           traceEl.classList.add('hidden');
           traceEl.innerHTML = '';
@@ -800,37 +891,40 @@
         if (vpEl) vpEl.style.justifyContent = 'flex-start';
         traceEl.classList.remove('hidden');
 
-        state.cardActionHandlers = [];
-        const header = '<div class="opensky-trace-head"><span>Activity (' + state.trace.length + ')</span><button type="button" class="opensky-link-btn" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.clearTrace()">Clear</button></div>';
+        const header = '<div class="kin-trace-head"><span>Activity (' + state.trace.length + ')</span><button type="button" class="kin-link-btn" onclick="window.CommonNeedKin && window.CommonNeedKin.clearTrace()">Clear</button></div>';
         const cardsHtml = state.trace.map(entry => {
           const statusCls = entry.status === 'error' ? ' is-error' : (entry.status === 'stopped' ? ' is-dry-run' : '');
           const msPart = typeof entry.durationMs === 'number' ? ' · ' + entry.durationMs + 'ms' : '';
           const bulletsHtml = (entry.bullets && entry.bullets.length > 0)
-            ? '<ul class="opensky-answer-bullets">' + entry.bullets.map(b => {
-                if (typeof b === 'string') return '<li class="opensky-answer-bullet">' + esc(b) + '</li>';
-                return '<li class="opensky-answer-bullet"><strong>' + esc(b.label) + ':</strong> ' + esc(b.text) + '</li>';
+            ? '<ul class="kin-answer-bullets">' + entry.bullets.map(b => {
+                if (typeof b === 'string') return '<li class="kin-answer-bullet">' + esc(b) + '</li>';
+                return '<li class="kin-answer-bullet"><strong>' + esc(b.label) + ':</strong> ' + esc(b.text) + '</li>';
               }).join('') + '</ul>'
             : '';
           const stepsHtml = (entry.steps || []).map(st => {
             const dotCls = st.status === 'done' ? 'is-done' : (st.status === 'dry_run' ? 'is-dry-run' : ((st.status === 'denied' || st.status === 'error') ? 'is-error' : ''));
-            return '<div class="opensky-step-row"><span class="opensky-step-dot ' + dotCls + '"></span><span><strong>' + esc(st.label) + '</strong>' + (st.detail ? ' — ' + esc(st.detail) : '') + '</span></div>';
+            return '<div class="kin-step-row"><span class="kin-step-dot ' + dotCls + '"></span><span><strong>' + esc(st.label) + '</strong>' + (st.detail ? ' — ' + esc(st.detail) : '') + '</span></div>';
           }).join('');
           const chipsHtml = (entry.cards || []).map(card => {
             const idx = registerCardAction(card.onClick || (() => { if (card.run) runCommand(card.run, 'text'); }));
-            return '<button type="button" class="opensky-result-chip" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.executeCardAction(' + idx + ')"><span>' + esc(card.title) + (card.badge ? ' · ' + esc(card.badge) : '') + '</span>' + (card.subtitle ? '<small>' + esc(card.subtitle) + '</small>' : '') + '</button>';
+            return '<button type="button" class="kin-result-chip" onclick="window.CommonNeedKin && window.CommonNeedKin.executeCardAction(' + idx + ')"><span>' + esc(card.title) + (card.badge ? ' · ' + esc(card.badge) : '') + '</span>' + (card.subtitle ? '<small>' + esc(card.subtitle) + '</small>' : '') + '</button>';
           }).join('');
+          const ctxFilesHtml = (entry.contextFiles && entry.contextFiles.length > 0)
+            ? '<div class="kin-history-meta">' + entry.contextFiles.slice(0, 4).map(name => '<span class="kin-engine-badge">📎 ' + esc(name) + '</span>').join('') + '</div>'
+            : '';
           return (
-            '<article class="opensky-trace-card">'
-            + '<div class="opensky-trace-top">'
-            + '<span class="opensky-trace-utterance">' + esc(entry.utterance) + '</span>'
-            + '<span class="opensky-badge-row">'
-            + '<span class="opensky-engine-badge is-source">' + esc(entry.source) + '</span>'
-            + '<span class="opensky-engine-badge' + statusCls + '">' + esc(engineLabel(entry.engine)) + msPart + '</span>'
+            '<article class="kin-trace-card">'
+            + '<div class="kin-trace-top">'
+            + '<span class="kin-trace-utterance">' + esc(entry.utterance) + '</span>'
+            + '<span class="kin-badge-row">'
+            + '<span class="kin-engine-badge is-source">' + esc(entry.source) + '</span>'
+            + '<span class="kin-engine-badge' + statusCls + '">' + esc(engineLabel(entry.engine)) + msPart + '</span>'
             + '</span></div>'
-            + (entry.summary ? '<div class="opensky-trace-summary">' + esc(entry.summary) + '</div>' : '')
+            + (entry.summary ? '<div class="kin-trace-summary">' + esc(entry.summary) + '</div>' : '')
+            + ctxFilesHtml
             + bulletsHtml
-            + (stepsHtml ? '<div class="opensky-step-list">' + stepsHtml + '</div>' : '')
-            + (chipsHtml ? '<div class="opensky-result-chips">' + chipsHtml + '</div>' : '')
+            + (stepsHtml ? '<div class="kin-step-list">' + stepsHtml + '</div>' : '')
+            + (chipsHtml ? '<div class="kin-result-chips">' + chipsHtml + '</div>' : '')
             + '</article>'
           );
         }).join('');
@@ -838,52 +932,785 @@
       }
 
       function renderFloatingResult() {
-        const resEl = document.getElementById('opensky-floating-result');
+        const resEl = document.getElementById('kin-floating-result');
         if (!resEl) return;
         const latest = state.trace[0];
-        if (!latest || state.pendingApproval || state.floatingDismissedResult || state.activeMemberTab === 5) {
+        if (!latest || state.pendingApproval || state.floatingDismissedResult || state.activeMemberTab === 5 || state.contextTrayOpen) {
           resEl.classList.add('hidden');
           return;
         }
         resEl.classList.remove('hidden');
-        document.getElementById('opensky-float-result-meta').textContent = engineLabel(latest.engine) + (typeof latest.durationMs === 'number' ? ' · ' + latest.durationMs + 'ms' : '');
-        document.getElementById('opensky-float-result-summary').textContent = latest.summary || 'Running…';
-        const chipsWrap = document.getElementById('opensky-float-result-chips');
+        document.getElementById('kin-float-result-meta').textContent = engineLabel(latest.engine) + (typeof latest.durationMs === 'number' ? ' · ' + latest.durationMs + 'ms' : '');
+        document.getElementById('kin-float-result-summary').textContent = latest.summary || 'Running…';
+        const bulletsWrap = document.getElementById('kin-float-result-bullets');
+        if (bulletsWrap) {
+          if (latest.bullets && latest.bullets.length > 0) {
+            bulletsWrap.classList.remove('hidden');
+            bulletsWrap.innerHTML = latest.bullets.slice(0, 4).map(b => {
+              if (typeof b === 'string') return '<li class="kin-answer-bullet">' + esc(b) + '</li>';
+              return '<li class="kin-answer-bullet"><strong>' + esc(b.label) + ':</strong> ' + esc(b.text) + '</li>';
+            }).join('');
+          } else {
+            bulletsWrap.classList.add('hidden');
+            bulletsWrap.innerHTML = '';
+          }
+        }
+        const chipsWrap = document.getElementById('kin-float-result-chips');
         chipsWrap.innerHTML = (latest.cards || []).slice(0, 3).map(card => {
           const idx = registerCardAction(card.onClick || (() => { if (card.run) runCommand(card.run, 'text'); }));
-          return '<button type="button" class="opensky-result-chip" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.executeCardAction(' + idx + ')"><span>' + esc(card.title) + '</span></button>';
+          return '<button type="button" class="kin-result-chip" onclick="window.CommonNeedKin && window.CommonNeedKin.executeCardAction(' + idx + ')"><span>' + esc(card.title) + '</span></button>';
         }).join('');
       }
 
+      /* ---------------- LOCAL-ONLY HISTORY ENGINE ---------------- */
+      function ensureCurrentSession() {
+        const now = Date.now();
+        let sess = state.history.sessions.find(s => s.id === state.history.currentSessionId);
+        if (!sess) {
+          sess = { id: uid('sess'), startedAt: now, updatedAt: now, entries: [] };
+          state.history.currentSessionId = sess.id;
+          state.history.sessions.unshift(sess);
+        }
+        return sess;
+      }
+
+      function recordHistoryEntry(traceEntry) {
+        if (!traceEntry || !traceEntry.utterance) return;
+        const sess = ensureCurrentSession();
+        const isQa = ['local_qa', 'local_docs', 'local_search', 'local_context'].includes(traceEntry.engine);
+        const rec = {
+          id: traceEntry.id,
+          ts: Date.now(),
+          utterance: String(traceEntry.utterance).slice(0, 500),
+          source: traceEntry.source || 'text',
+          engine: traceEntry.engine || 'local',
+          kind: isQa ? 'qa' : 'command',
+          status: traceEntry.status || 'done',
+          summary: String(traceEntry.summary || '').slice(0, 1200),
+          bullets: (traceEntry.bullets || []).slice(0, 6).map(b => {
+            if (typeof b === 'string') return b.slice(0, 300);
+            return { label: String(b.label || '').slice(0, 120), text: String(b.text || '').slice(0, 300) };
+          }),
+          steps: (traceEntry.steps || []).slice(0, 8).map(st => ({
+            label: String(st.label || '').slice(0, 160),
+            status: st.status || 'done',
+            detail: String(st.detail || '').slice(0, 240)
+          })),
+          tabName: getTabLabel(state.activeMemberTab),
+          contextFiles: (traceEntry.contextFiles || []).slice(0, MAX_LOCAL_CONTEXT_FILES)
+        };
+        const idx = sess.entries.findIndex(e => e.id === rec.id);
+        if (idx >= 0) sess.entries[idx] = rec;
+        else sess.entries.unshift(rec);
+        sess.updatedAt = rec.ts;
+        // Move active session to top
+        state.history.sessions = [sess].concat(state.history.sessions.filter(s => s.id !== sess.id));
+        persistHistory();
+        if (state.subTab === 'history') renderHistoryPanel();
+        if (state.subTab === 'settings') renderPrivacyStats();
+      }
+
+      function archiveCurrentSessionIfNeeded() {
+        const cur = state.history.sessions.find(s => s.id === state.history.currentSessionId);
+        if (cur && cur.entries.length > 0) {
+          state.history.currentSessionId = null;
+          persistHistory();
+        }
+      }
+
+      function setHistoryFilter(filter) {
+        state.historyFilter = ['all', 'commands', 'qa', 'files'].includes(filter) ? filter : 'all';
+        renderHistoryPanel();
+      }
+
+      function setHistorySearch(query) {
+        state.historySearch = String(query || '').trim();
+        renderHistoryPanel();
+      }
+
+      function renderHistoryPanel() {
+        const listEl = document.getElementById('kin-history-list');
+        if (!listEl) return;
+
+        document.querySelectorAll('[data-history-filter]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.historyFilter === state.historyFilter);
+        });
+
+        const searchEl = document.getElementById('kin-history-search');
+        if (searchEl && searchEl.value !== state.historySearch && document.activeElement !== searchEl) {
+          searchEl.value = state.historySearch;
+        }
+
+        const q = state.historySearch.toLowerCase();
+        const filt = state.historyFilter;
+        const sessionsHtml = [];
+
+        state.history.sessions.forEach(sess => {
+          const matching = (sess.entries || []).filter(e => {
+            if (filt === 'commands' && e.kind !== 'command') return false;
+            if (filt === 'qa' && e.kind !== 'qa') return false;
+            if (filt === 'files' && (!e.contextFiles || e.contextFiles.length === 0)) return false;
+            if (!q) return true;
+            const bulletBlob = (e.bullets || []).map(b => typeof b === 'string' ? b : ((b.label || '') + ' ' + (b.text || ''))).join(' ');
+            const haystack = [e.utterance, e.summary, e.tabName, (e.contextFiles || []).join(' '), bulletBlob].join(' ').toLowerCase();
+            return haystack.includes(q);
+          });
+          if (matching.length === 0) return;
+
+          const isCurrent = sess.id === state.history.currentSessionId;
+          const headTitle = (isCurrent ? 'Current Session' : 'Session · ' + formatRelativeTime(sess.updatedAt || sess.startedAt)) + ' (' + matching.length + ')';
+          const itemsHtml = matching.map(entry => {
+            const kindLabel = entry.kind === 'qa' ? 'Question' : 'Action';
+            const filesBadges = (entry.contextFiles || []).slice(0, 3).map(n => '<span class="kin-engine-badge">📎 ' + esc(n) + '</span>').join('');
+            return (
+              '<div class="kin-history-item">'
+              + '<div class="kin-trace-top">'
+              + '<span class="kin-trace-utterance">' + esc(entry.utterance) + '</span>'
+              + '<button type="button" class="kin-link-btn" aria-label="Delete history item" onclick="window.CommonNeedKin && window.CommonNeedKin.deleteHistoryEntry(\'' + esc(sess.id) + '\',\'' + esc(entry.id) + '\')">✕</button>'
+              + '</div>'
+              + '<div class="kin-history-meta">'
+              + '<span class="kin-engine-badge">' + esc(kindLabel) + '</span>'
+              + '<span class="kin-engine-badge is-source">' + esc(entry.tabName || 'Navigator') + '</span>'
+              + '<span class="kin-engine-badge">' + esc(formatRelativeTime(entry.ts)) + '</span>'
+              + filesBadges
+              + '</div>'
+              + (entry.summary ? '<div class="kin-trace-summary">' + esc(entry.summary) + '</div>' : '')
+              + '<div class="kin-btn-row" style="justify-content:flex-start;">'
+              + '<button type="button" class="kin-btn-secondary" style="padding:4px 9px; font-size:10.5px;" onclick="window.CommonNeedKin && window.CommonNeedKin.rerunHistoryEntry(\'' + esc(sess.id) + '\',\'' + esc(entry.id) + '\')">↻ Run</button>'
+              + '</div>'
+              + '</div>'
+            );
+          }).join('');
+
+          sessionsHtml.push(
+            '<section class="kin-history-session">'
+            + '<div class="kin-history-session-head">'
+            + '<span>' + esc(headTitle) + '</span>'
+            + '<button type="button" class="kin-link-btn" onclick="window.CommonNeedKin && window.CommonNeedKin.restoreHistorySession(\'' + esc(sess.id) + '\')">Restore</button>'
+            + '</div>'
+            + itemsHtml
+            + '</section>'
+          );
+        });
+
+        if (sessionsHtml.length === 0) {
+          listEl.innerHTML = '<div class="kin-history-empty">'
+            + (state.history.sessions.length === 0
+              ? 'No local Kin history yet. Commands, questions, and actions you run are stored privately on this device only.'
+              : 'No history items match this filter.')
+            + '</div>';
+        } else {
+          listEl.innerHTML = sessionsHtml.join('');
+        }
+        renderPrivacyStats();
+      }
+
+      function rerunHistoryEntry(sessionId, entryId) {
+        const sess = state.history.sessions.find(s => s.id === sessionId);
+        const entry = sess && (sess.entries || []).find(e => e.id === entryId);
+        if (!entry) return;
+        switchSubTab('agent');
+        runCommand(entry.utterance, 'history');
+      }
+
+      function restoreHistorySession(sessionId) {
+        const sess = state.history.sessions.find(s => s.id === sessionId);
+        if (!sess) return;
+        state.trace = (sess.entries || []).map(e => ({
+          id: e.id,
+          utterance: e.utterance,
+          source: e.source || 'history',
+          engine: e.engine || 'local',
+          status: e.status || 'done',
+          summary: e.summary || '',
+          bullets: e.bullets || [],
+          steps: e.steps || [],
+          contextFiles: e.contextFiles || [],
+          cards: []
+        }));
+        switchSubTab('agent');
+        syncUiChrome();
+        notify('Restored session from local device history.');
+      }
+
+      function deleteHistoryEntry(sessionId, entryId) {
+        const sess = state.history.sessions.find(s => s.id === sessionId);
+        if (!sess) return;
+        sess.entries = (sess.entries || []).filter(e => e.id !== entryId);
+        if (sess.entries.length === 0) {
+          state.history.sessions = state.history.sessions.filter(s => s.id !== sessionId);
+          if (state.history.currentSessionId === sessionId) state.history.currentSessionId = null;
+        }
+        persistHistory();
+        renderHistoryPanel();
+        renderPrivacyStats();
+      }
+
+      function clearAllHistory() {
+        state.history = emptyHistory();
+        state.trace = [];
+        try { localStorage.removeItem(HISTORY_KEY); } catch (e) {}
+        renderHistoryPanel();
+        renderPrivacyStats();
+        syncUiChrome();
+        notify('Cleared all local Kin history from this device.');
+      }
+
+      /* ---------------- MULTI-FORMAT LOCAL FILE CONTEXT ENGINE ---------------- */
+      function detectFileKind(file) {
+        const name = String((file && file.name) || '').toLowerCase();
+        const mime = String((file && file.type) || '').toLowerCase();
+        const ext = name.includes('.') ? name.split('.').pop() : '';
+        if (ext === 'pdf' || mime === 'application/pdf') return 'pdf';
+        if (ext === 'docx' || mime.includes('wordprocessingml')) return 'docx';
+        if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif'].includes(ext) || mime.startsWith('image/')) {
+          return ext === 'svg' || mime === 'image/svg+xml' ? 'xml' : 'image';
+        }
+        if (['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'webm'].includes(ext) && mime.startsWith('audio/')) return 'audio';
+        if (mime.startsWith('audio/')) return 'audio';
+        if (['mp4', 'mov', 'avi', 'mkv', 'webm'].includes(ext) && mime.startsWith('video/')) return 'video';
+        if (mime.startsWith('video/')) return 'video';
+        if (['csv', 'tsv'].includes(ext) || mime.includes('csv')) return 'csv';
+        if (ext === 'json' || mime.includes('json')) return 'json';
+        if (['html', 'htm'].includes(ext) || mime.includes('html')) return 'html';
+        if (['xml', 'svg'].includes(ext) || mime.includes('xml')) return 'xml';
+        if (['md', 'markdown'].includes(ext)) return 'markdown';
+        if (ext === 'rtf' || mime.includes('rtf')) return 'rtf';
+        if (['txt', 'log', 'ini', 'cfg', 'yaml', 'yml', 'toml', 'js', 'ts', 'rb', 'py', 'css', 'scss', 'sql', 'sh', 'env', 'ics', 'vcf'].includes(ext) || mime.startsWith('text/')) return 'text';
+        return 'binary';
+      }
+
+      function fileKindIcon(kind) {
+        const map = {
+          pdf: '📄', docx: '📝', text: '📝', markdown: '📝', rtf: '📝',
+          csv: '📊', json: '🧾', xml: '🧾', html: '🌐',
+          image: '🖼️', audio: '🎙️', video: '🎬', note: '📌'
+        };
+        return map[kind] || '📎';
+      }
+
+      function stripHtmlTags(raw) {
+        return String(raw || '')
+          .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>|<\/tr>/gi, '\n')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;/gi, ' ')
+          .replace(/&amp;/gi, '&')
+          .replace(/&lt;/gi, '<')
+          .replace(/&gt;/gi, '>')
+          .replace(/&quot;/gi, '"')
+          .replace(/&#39;/gi, "'")
+          .replace(/[ \t]+/g, ' ')
+          .replace(/\n\s*\n+/g, '\n')
+          .trim();
+      }
+
+      function stripRtfControlWords(raw) {
+        return String(raw || '')
+          .replace(/\{\\[^{}]*\}/g, ' ')
+          .replace(/\\par[d]?/gi, '\n')
+          .replace(/\\'[0-9a-f]{2}/gi, ' ')
+          .replace(/\\[a-z]+-?\d* ?/gi, '')
+          .replace(/[{}]/g, '')
+          .replace(/[ \t]+/g, ' ')
+          .trim();
+      }
+
+      function decodePdfLiteralString(str) {
+        return str
+          .replace(/\\n/g, '\n')
+          .replace(/\\r/g, '\r')
+          .replace(/\\t/g, '\t')
+          .replace(/\\\(/g, '(')
+          .replace(/\\\)/g, ')')
+          .replace(/\\\\/g, '\\')
+          .replace(/\\([0-7]{1,3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)));
+      }
+
+      function extractPdfTextFromRaw(rawStr) {
+        const chunks = [];
+        const tjRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj/g;
+        let m;
+        while ((m = tjRe.exec(rawStr)) !== null) {
+          chunks.push(decodePdfLiteralString(m[1]));
+        }
+        const arrRe = /\[([\s\S]*?)\]\s*TJ/g;
+        while ((m = arrRe.exec(rawStr)) !== null) {
+          const inner = m[1];
+          const litRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
+          let lm;
+          const line = [];
+          while ((lm = litRe.exec(inner)) !== null) {
+            line.push(decodePdfLiteralString(lm[1]));
+          }
+          if (line.length) chunks.push(line.join(''));
+        }
+        if (chunks.length === 0) {
+          const looseRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
+          while ((m = looseRe.exec(rawStr)) !== null) {
+            const dec = decodePdfLiteralString(m[1]).trim();
+            if (dec.length >= 4 && /[A-Za-z0-9]{2,}/.test(dec) && /^[\x20-\x7E\r\n\t]+$/.test(dec)) {
+              chunks.push(dec);
+            }
+          }
+        }
+        return chunks.join('\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      }
+
+      async function decompressBytes(bytes, format) {
+        if (typeof DecompressionStream === 'undefined') return null;
+        try {
+          const ds = new DecompressionStream(format);
+          const writer = ds.writable.getWriter();
+          writer.write(bytes);
+          writer.close();
+          const buf = await new Response(ds.readable).arrayBuffer();
+          return new Uint8Array(buf);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function extractPdfText(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const cap = Math.min(bytes.length, 2600000);
+        let raw = '';
+        for (let i = 0; i < cap; i += 8192) {
+          raw += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 8192, cap)));
+        }
+        const pages = (raw.match(/\/Type\s*\/Page\b(?!s)/g) || []).length || 1;
+        let extracted = extractPdfTextFromRaw(raw);
+
+        if (!extracted && raw.includes('FlateDecode') && typeof DecompressionStream !== 'undefined') {
+          const streamParts = [];
+          const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+          let sm;
+          let count = 0;
+          while ((sm = streamRe.exec(raw)) !== null && count < 6) {
+            count++;
+            const sStr = sm[1];
+            const sBytes = new Uint8Array(sStr.length);
+            for (let j = 0; j < sStr.length; j++) sBytes[j] = sStr.charCodeAt(j) & 0xff;
+            const outBytes = await decompressBytes(sBytes, 'deflate');
+            if (outBytes) {
+              const decStr = new TextDecoder('latin1').decode(outBytes);
+              const t = extractPdfTextFromRaw(decStr);
+              if (t) streamParts.push(t);
+            }
+          }
+          extracted = streamParts.join('\n').trim();
+        }
+
+        const metaSummary = 'PDF · ' + pages + ' page' + (pages === 1 ? '' : 's') + ' · ' + formatBytes(bytes.length);
+        if (!extracted) {
+          extracted = '[PDF attached locally (' + pages + ' page' + (pages === 1 ? '' : 's') + '). Text could not be extracted — it may be a scanned image PDF. You can paste key lines as a Local Note in the + tray.]';
+        }
+        return { text: extracted, metaSummary };
+      }
+
+      async function extractDocxText(arrayBuffer) {
+        const view = new DataView(arrayBuffer);
+        const bytes = new Uint8Array(arrayBuffer);
+        const decoder = new TextDecoder('utf-8');
+        let offset = 0;
+        let xmlText = '';
+
+        while (offset + 30 < bytes.length) {
+          const sig = view.getUint32(offset, true);
+          if (sig !== 0x04034b50) break;
+          const method = view.getUint16(offset + 8, true);
+          const compSize = view.getUint32(offset + 18, true);
+          const nameLen = view.getUint16(offset + 26, true);
+          const extraLen = view.getUint16(offset + 28, true);
+          const nameStart = offset + 30;
+          const nameEnd = nameStart + nameLen;
+          const fileName = decoder.decode(bytes.subarray(nameStart, nameEnd));
+          const dataStart = nameEnd + extraLen;
+          const dataEnd = dataStart + compSize;
+
+          if (fileName === 'word/document.xml' && compSize > 0 && dataEnd <= bytes.length) {
+            const slice = bytes.subarray(dataStart, dataEnd);
+            if (method === 0) {
+              xmlText = decoder.decode(slice);
+            } else if (method === 8) {
+              const out = await decompressBytes(slice, 'deflate-raw');
+              if (out) xmlText = decoder.decode(out);
+            }
+            break;
+          }
+          if (compSize === 0 && (view.getUint16(offset + 6, true) & 8)) break;
+          offset = dataEnd;
+        }
+
+        const metaSummary = 'DOCX · ' + formatBytes(bytes.length);
+        if (!xmlText) {
+          return {
+            text: '[DOCX attached locally (' + formatBytes(bytes.length) + '). Could not read word/document.xml in this browser — paste key lines as a Local Note if needed.]',
+            metaSummary
+          };
+        }
+        const cleaned = stripHtmlTags(xmlText.replace(/<\/w:p>/gi, '\n').replace(/<w:tab\/>/gi, '\t'));
+        return { text: cleaned, metaSummary };
+      }
+
+      function createImageThumbnail(file) {
+        return new Promise(resolve => {
+          let settled = false;
+          const finish = val => {
+            if (settled) return;
+            settled = true;
+            resolve(val);
+          };
+          const timer = setTimeout(() => finish({ dataUrl: '', width: 0, height: 0 }), 3000);
+          try {
+            const reader = new FileReader();
+            reader.onerror = () => { clearTimeout(timer); finish({ dataUrl: '', width: 0, height: 0 }); };
+            reader.onload = () => {
+              const img = new Image();
+              img.onerror = () => { clearTimeout(timer); finish({ dataUrl: '', width: 0, height: 0 }); };
+              img.onload = () => {
+                clearTimeout(timer);
+                const w = img.naturalWidth || 0;
+                const h = img.naturalHeight || 0;
+                try {
+                  const maxDim = 140;
+                  const scale = Math.min(1, maxDim / Math.max(w || 1, h || 1));
+                  const cw = Math.max(1, Math.round(w * scale));
+                  const ch = Math.max(1, Math.round(h * scale));
+                  const canvas = document.createElement('canvas');
+                  canvas.width = cw;
+                  canvas.height = ch;
+                  const ctx = canvas.getContext('2d');
+                  ctx.drawImage(img, 0, 0, cw, ch);
+                  finish({ dataUrl: canvas.toDataURL('image/jpeg', 0.65), width: w, height: h });
+                } catch (e) {
+                  finish({ dataUrl: '', width: w, height: h });
+                }
+              };
+              img.src = String(reader.result || '');
+            };
+            reader.readAsDataURL(file);
+          } catch (e) {
+            clearTimeout(timer);
+            finish({ dataUrl: '', width: 0, height: 0 });
+          }
+        });
+      }
+
+      async function extractFileContext(file) {
+        const kind = detectFileKind(file);
+        const name = file.name || 'Untitled file';
+        const size = file.size || 0;
+        const mime = file.type || 'application/octet-stream';
+        let extractedText = '';
+        let thumbnailDataUrl = '';
+        let metaSummary = kind.toUpperCase() + ' · ' + formatBytes(size);
+
+        try {
+          if (kind === 'pdf') {
+            const res = await extractPdfText(await file.arrayBuffer());
+            extractedText = res.text;
+            metaSummary = res.metaSummary;
+          } else if (kind === 'docx') {
+            const res = await extractDocxText(await file.arrayBuffer());
+            extractedText = res.text;
+            metaSummary = res.metaSummary;
+          } else if (kind === 'image') {
+            const thumb = await createImageThumbnail(file);
+            thumbnailDataUrl = thumb.dataUrl;
+            const dims = thumb.width && thumb.height ? thumb.width + '×' + thumb.height + 'px' : 'image';
+            metaSummary = 'Image · ' + dims + ' · ' + formatBytes(size);
+            extractedText = 'Local image "' + name + '" (' + dims + ', ' + mime + ', ' + formatBytes(size) + '). Saved privately on this device as a compact thumbnail. OCR is not enabled offline — paste text from receipts/notices as a Local Note if you want text Q&A.';
+          } else if (kind === 'audio' || kind === 'video' || kind === 'binary') {
+            const mod = file.lastModified ? new Date(file.lastModified).toLocaleDateString() : 'unknown date';
+            metaSummary = kind.toUpperCase() + ' · ' + formatBytes(size);
+            extractedText = 'Local ' + kind + ' file "' + name + '" (' + mime + ', ' + formatBytes(size) + ', modified ' + mod + '). Metadata stored privately on this device only (zero uploads).';
+          } else {
+            const rawText = await file.text();
+            if (kind === 'html' || kind === 'xml') extractedText = stripHtmlTags(rawText);
+            else if (kind === 'rtf') extractedText = stripRtfControlWords(rawText);
+            else extractedText = rawText.trim();
+            const lines = extractedText ? extractedText.split(/\r?\n/).length : 0;
+            metaSummary = kind.toUpperCase() + ' · ' + lines + ' line' + (lines === 1 ? '' : 's') + ' · ' + formatBytes(size);
+          }
+        } catch (err) {
+          extractedText = 'Could not read "' + name + '" locally (' + ((err && err.message) || 'read error') + ').';
+        }
+
+        const capped = String(extractedText || '').slice(0, MAX_CONTEXT_FILE_CHARS);
+        return {
+          id: uid('ctx'),
+          name,
+          kind,
+          mime,
+          size,
+          lastModified: file.lastModified || Date.now(),
+          addedAt: Date.now(),
+          extractedText: capped,
+          preview: capped.replace(/\s+/g, ' ').trim().slice(0, 220),
+          thumbnailDataUrl,
+          metaSummary
+        };
+      }
+
+      async function handleContextFileInput(fileList) {
+        if (!fileList || fileList.length === 0) return;
+        const files = Array.from(fileList);
+        const added = [];
+        for (const f of files) {
+          if (state.localContextFiles.length + added.length >= MAX_LOCAL_CONTEXT_FILES) {
+            notify('Max ' + MAX_LOCAL_CONTEXT_FILES + ' local files attached. Remove one to add more.');
+            break;
+          }
+          const ctx = await extractFileContext(f);
+          added.push(ctx);
+        }
+        if (added.length === 0) return;
+        state.localContextFiles = state.localContextFiles.concat(added);
+        persistLocalContext();
+        state.contextTrayOpen = false;
+        renderAttachedContextBar();
+        renderPrivacyStats();
+        syncUiChrome();
+        notify('Added ' + added.length + ' local file' + (added.length === 1 ? '' : 's') + ' privately on this device.');
+      }
+
+      function addManualContextNote() {
+        const titleEl = document.getElementById('kin-context-note-title');
+        const bodyEl = document.getElementById('kin-context-note-body');
+        const body = (bodyEl && bodyEl.value || '').trim();
+        if (!body) {
+          notify('Paste or type note text first.');
+          return;
+        }
+        if (state.localContextFiles.length >= MAX_LOCAL_CONTEXT_FILES) {
+          notify('Max ' + MAX_LOCAL_CONTEXT_FILES + ' local files/notes attached.');
+          return;
+        }
+        const title = (titleEl && titleEl.value || '').trim() || ('Local Note ' + (state.localContextFiles.length + 1));
+        const capped = body.slice(0, MAX_CONTEXT_FILE_CHARS);
+        const size = new Blob([capped]).size;
+        state.localContextFiles.push({
+          id: uid('note'),
+          name: title,
+          kind: 'note',
+          mime: 'text/plain',
+          size,
+          lastModified: Date.now(),
+          addedAt: Date.now(),
+          extractedText: capped,
+          preview: capped.replace(/\s+/g, ' ').slice(0, 220),
+          thumbnailDataUrl: '',
+          metaSummary: 'Local Note · ' + formatBytes(size)
+        });
+        if (titleEl) titleEl.value = '';
+        if (bodyEl) bodyEl.value = '';
+        persistLocalContext();
+        state.contextTrayOpen = false;
+        renderAttachedContextBar();
+        renderPrivacyStats();
+        syncUiChrome();
+        notify('Added "' + title + '" privately on this device.');
+      }
+
+      function removeLocalContextFile(id) {
+        state.localContextFiles = state.localContextFiles.filter(f => f.id !== id);
+        persistLocalContext();
+        renderAttachedContextBar();
+        renderPrivacyStats();
+        syncUiChrome();
+      }
+
+      function clearLocalContextFiles() {
+        state.localContextFiles = [];
+        try { localStorage.removeItem(CONTEXT_KEY); } catch (e) {}
+        renderAttachedContextBar();
+        renderPrivacyStats();
+        syncUiChrome();
+        notify('Cleared all locally attached context files.');
+      }
+
+      function toggleContextTray(force) {
+        if (!isMemberRoleActive()) return;
+        state.contextTrayOpen = typeof force === 'boolean' ? force : !state.contextTrayOpen;
+        syncUiChrome();
+      }
+
+      function triggerContextFilePicker() {
+        const inp = document.getElementById('kin-context-file-input');
+        if (inp) inp.click();
+      }
+
+      function togglePaperworkPanel() {
+        state.contextTrayOpen = false;
+        navigateToTab(5, true);
+        switchSubTab('agent');
+        const panel = document.getElementById('member-paperwork-task-panel');
+        if (panel) {
+          panel.classList.remove('hidden');
+          panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        syncUiChrome();
+        notify('Opened local paperwork auto-filler.');
+      }
+
+      function inspectLocalContextFile(id) {
+        const f = state.localContextFiles.find(x => x.id === id);
+        if (!f) return;
+        const insights = extractFileInsights(f);
+        const excerpt = (f.extractedText || '').replace(/\s+/g, ' ').trim().slice(0, 420);
+        const bullets = [{ label: 'Metadata', text: f.metaSummary || (f.kind.toUpperCase() + ' · ' + formatBytes(f.size)) }];
+        if (insights.dates.length) bullets.push({ label: 'Dates / Times', text: insights.dates.slice(0, 4).join(', ') });
+        if (insights.amounts.length) bullets.push({ label: 'Amounts', text: insights.amounts.slice(0, 4).join(', ') });
+        if (excerpt) bullets.push({ label: 'Excerpt', text: excerpt + ((f.extractedText || '').length > 420 ? '…' : '') });
+        const cards = [{ title: 'Summarize attached files', badge: 'Local', run: 'summarize my attached files' }];
+        if (insights.topic) {
+          cards.unshift({ title: 'Auto-Fill ' + insights.topic + ' Form', badge: 'Paperwork', run: 'open paperwork for ' + insights.topic });
+        }
+        cards.push({ title: 'Remove ' + shortLabel(f.name, 2), badge: 'Detach', onClick: () => removeLocalContextFile(f.id) });
+
+        const entry = {
+          id: uid('tr'),
+          utterance: 'Inspect local file: ' + f.name,
+          source: 'file',
+          engine: 'local_context',
+          status: 'done',
+          durationMs: 0,
+          summary: 'Private on-device file "' + f.name + '" (0 bytes uploaded):',
+          bullets,
+          steps: [{ label: 'Read locally from browser storage', status: 'done' }],
+          cards,
+          contextFiles: [f.name]
+        };
+        state.trace = [entry].concat(state.trace.slice(0, 24));
+        state.floatingDismissedResult = false;
+        syncUiChrome();
+      }
+
+      function renderAttachedContextBar() {
+        const bar = document.getElementById('kin-attached-files-bar');
+        const badge = document.getElementById('kin-context-count-badge');
+        const count = state.localContextFiles.length;
+        if (badge) {
+          badge.textContent = String(count);
+          badge.classList.toggle('hidden', count === 0);
+        }
+        if (!bar) return;
+        if (count === 0 || !isMemberRoleActive()) {
+          bar.classList.add('hidden');
+          bar.innerHTML = '';
+          return;
+        }
+        bar.classList.remove('hidden');
+        const chips = state.localContextFiles.map(f => {
+          const thumbHtml = f.thumbnailDataUrl
+            ? '<img src="' + esc(f.thumbnailDataUrl) + '" alt="" class="kin-file-thumb">'
+            : '<span aria-hidden="true">' + fileKindIcon(f.kind) + '</span>';
+          return (
+            '<div class="kin-file-chip" data-context-file-id="' + esc(f.id) + '">'
+            + '<button type="button" class="kin-file-chip-label" style="background:transparent; border:none; color:inherit; padding:0; display:inline-flex; align-items:center; gap:5px; cursor:pointer; font:inherit;" onclick="window.CommonNeedKin && window.CommonNeedKin.inspectLocalContextFile(\'' + esc(f.id) + '\')">'
+            + thumbHtml + '<span>' + esc(f.name) + '</span>'
+            + '</button>'
+            + '<button type="button" aria-label="Remove ' + esc(f.name) + '" onclick="window.CommonNeedKin && window.CommonNeedKin.removeLocalContextFile(\'' + esc(f.id) + '\')">✕</button>'
+            + '</div>'
+          );
+        }).join('');
+        const clearBtn = count > 1
+          ? '<button type="button" class="kin-link-btn" style="flex-shrink:0;" onclick="window.CommonNeedKin && window.CommonNeedKin.clearLocalContextFiles()">Clear all</button>'
+          : '';
+        bar.innerHTML = chips + clearBtn;
+      }
+
+      function bindContextDropzone() {
+        const dz = document.getElementById('kin-context-dropzone');
+        if (!dz || dz.dataset.bound === 'true') return;
+        dz.dataset.bound = 'true';
+        ['dragenter', 'dragover'].forEach(evName => {
+          dz.addEventListener(evName, ev => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            dz.classList.add('is-dragover');
+          });
+        });
+        ['dragleave', 'drop'].forEach(evName => {
+          dz.addEventListener(evName, ev => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            dz.classList.remove('is-dragover');
+          });
+        });
+        dz.addEventListener('drop', ev => {
+          const files = ev.dataTransfer && ev.dataTransfer.files;
+          if (files && files.length > 0) handleContextFileInput(files);
+        });
+      }
+
+      function extractFileInsights(file) {
+        const text = String((file && file.extractedText) || '');
+        const dates = (text.match(/\b(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:,?\s+\d{4})?(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm))?|\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})\b/gi) || []).slice(0, 6);
+        const amounts = (text.match(/\$[\d,]+(?:\.\d{2})?/g) || []).slice(0, 6);
+        const hhMatch = /\b(?:household|family)\s+(?:of|size:?)\s*(\d+)\b/i.exec(text);
+        const langMatch = /\b(spanish|español|cantonese|mandarin|chinese|vietnamese|arabic|tagalog|mam)\b/i.exec(text);
+        const topic = /evict|ud-?105|3-?day\s+notice|unlawful\s+detainer|landlord|pay\s+or\s+quit/i.test(text) ? 'Eviction Defense'
+          : (/calfresh|snap|ebt|medi-?cal|ihss/i.test(text) ? 'CalFresh'
+            : (/liheap|pg&e|utility\s+shutoff|rent\s+relief/i.test(text) ? 'Housing'
+              : (/va\b|veteran|dd-?214|21-?0966/i.test(text) ? 'Veteran'
+                : (/city\s+id|paratransit|municipal/i.test(text) ? 'Public Sector' : ''))));
+        return {
+          dates: Array.from(new Set(dates)),
+          amounts: Array.from(new Set(amounts)),
+          householdSize: hhMatch ? parseInt(hhMatch[1], 10) : null,
+          language: langMatch ? (langMatch[1].charAt(0).toUpperCase() + langMatch[1].slice(1).toLowerCase()) : null,
+          topic
+        };
+      }
+
       function renderWorkflowsPanel() {
-        const listEl = document.getElementById('opensky-workflows-list');
+        const listEl = document.getElementById('kin-workflows-list');
         if (!listEl) return;
         listEl.innerHTML = state.workflows.map(wf => {
           const hasInput = wf.steps.some(s => s.includes('{input}'));
           const inputHtml = hasInput
-            ? '<input type="text" id="opensky-wf-input-' + esc(wf.id) + '" class="dark-input opensky-input-compact" placeholder="' + esc(wf.placeholder || 'value') + '">'
+            ? '<input type="text" id="kin-wf-input-' + esc(wf.id) + '" class="dark-input kin-input-compact" placeholder="' + esc(wf.placeholder || 'value') + '">'
             : '';
-          const delBtn = wf.builtIn ? '' : '<button type="button" class="opensky-btn-danger" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.deleteWorkflowById(\'' + esc(wf.id) + '\')">Delete</button>';
+          const delBtn = wf.builtIn ? '' : '<button type="button" class="kin-btn-danger" onclick="window.CommonNeedKin && window.CommonNeedKin.deleteWorkflowById(\'' + esc(wf.id) + '\')">Delete</button>';
           return (
-            '<div class="opensky-workflow-card">'
-            + '<div class="opensky-workflow-title"><span>' + esc(wf.name) + '</span><span class="opensky-engine-badge">' + (wf.builtIn ? 'Built-in' : 'Saved') + '</span></div>'
-            + '<div class="opensky-workflow-desc">' + esc(wf.description || '') + '</div>'
-            + '<ol class="opensky-step-ol">' + wf.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>'
+            '<div class="kin-workflow-card">'
+            + '<div class="kin-workflow-title"><span>' + esc(wf.name) + '</span><span class="kin-engine-badge">' + (wf.builtIn ? 'Built-in' : 'Saved') + '</span></div>'
+            + '<div class="kin-workflow-desc">' + esc(wf.description || '') + '</div>'
+            + '<ol class="kin-step-ol">' + wf.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>'
             + inputHtml
-            + '<div class="opensky-btn-row">' + delBtn + '<button type="button" class="opensky-btn-primary" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runWorkflowById(\'' + esc(wf.id) + '\')">▶ Run</button></div>'
+            + '<div class="kin-btn-row">' + delBtn + '<button type="button" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.runWorkflowById(\'' + esc(wf.id) + '\')">▶ Run</button></div>'
             + '</div>'
           );
         }).join('');
       }
 
+      function renderPrivacyStats() {
+        const box = document.getElementById('kin-privacy-stats');
+        if (!box) return;
+        const sessionsCount = state.history.sessions.length;
+        const entriesCount = state.history.sessions.reduce((sum, s) => sum + ((s.entries && s.entries.length) || 0), 0);
+        const histBytes = estimateStorageBytes(HISTORY_KEY);
+        const ctxBytes = estimateStorageBytes(CONTEXT_KEY);
+        box.innerHTML = [
+          ['Local History', sessionsCount + ' sess · ' + entriesCount + ' item(s) (' + formatBytes(histBytes) + ')'],
+          ['Local Context Files', state.localContextFiles.length + ' file(s) (' + formatBytes(ctxBytes) + ')'],
+          ['Federated / DB Sync', '0 bytes'],
+          ['External Telemetry', '0 bytes']
+        ].map(pair => '<div class="kin-readiness-item">' + esc(pair[0]) + '<strong>' + esc(pair[1]) + '</strong></div>').join('');
+      }
+
       function renderReadinessCheck() {
-        const box = document.getElementById('opensky-readiness-box');
+        const box = document.getElementById('kin-readiness-box');
         if (!box) return;
         const controls = scanAppControls(60).controls.length;
         const speechOk = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
         const itemsCount = document.querySelectorAll('#member-tab-1 .item-lime-card').length;
         const orgsCount = typeof organizationsCatalog !== 'undefined' && Array.isArray(organizationsCatalog) ? organizationsCatalog.length : document.querySelectorAll('.member-org-card').length;
         const eventsCount = document.querySelectorAll('#member-calendar-events-list .calendar-event-card').length;
+        const entriesCount = state.history.sessions.reduce((sum, s) => sum + ((s.entries && s.entries.length) || 0), 0);
         const engineLabelText = state.settings.aiMode === 'custom_server'
           ? (isAllowedLocalUrl(state.settings.customBaseUrl) ? 'Local Ollama' : 'Blocked Host')
           : '100% Local';
@@ -894,10 +1721,12 @@
           ['Free Store Items', itemsCount + ' indexed'],
           ['Collectives', orgsCount + ' indexed'],
           ['Calendar Events', eventsCount + ' indexed'],
-          ['Guide Docs', APP_GUIDE_DOCS.length + ' offline'],
+          ['Local History', entriesCount + ' device-only'],
+          ['Local Files', state.localContextFiles.length + ' device-only'],
           ['AI Engine', engineLabelText],
-          ['External Telemetry', '0 bytes']
-        ].map(pair => '<div class="opensky-readiness-item">' + esc(pair[0]) + '<strong>' + esc(pair[1]) + '</strong></div>').join('');
+          ['Federated / DB Sync', '0 bytes']
+        ].map(pair => '<div class="kin-readiness-item">' + esc(pair[0]) + '<strong>' + esc(pair[1]) + '</strong></div>').join('');
+        renderPrivacyStats();
       }
 
       /* ---------------- LOCALHOST-ONLY CUSTOM SERVER ---------------- */
@@ -913,7 +1742,7 @@
 
       async function testCustomServer() {
         saveCustomSettings();
-        const statusEl = document.getElementById('opensky-custom-status');
+        const statusEl = document.getElementById('kin-custom-status');
         const url = state.settings.customBaseUrl.trim().replace(/\/+$/, '');
         if (!isAllowedLocalUrl(url)) {
           if (statusEl) {
@@ -948,7 +1777,7 @@
         }
       }
 
-      async function planWithCustomLocalServer(utterance, docs, signal) {
+      async function planWithCustomLocalServer(utterance, docs, signal, snapshot) {
         const baseUrl = state.settings.customBaseUrl.trim().replace(/\/+$/, '');
         if (!isAllowedLocalUrl(baseUrl)) {
           throw new Error('Local-only AI policy violation: only localhost / 127.0.0.1 / ::1 endpoints are permitted.');
@@ -956,7 +1785,21 @@
         const controls = scanAppControls(35).controls.map(c => c.label + ' (' + c.role + ')').join(', ');
         const headers = { 'Content-Type': 'application/json' };
         if (state.settings.customApiKey) headers.Authorization = 'Bearer ' + state.settings.customApiKey;
-        const sysPrompt = 'You are Opensky, an app-scoped assistant for The Common Need Member PWA. Respond ONLY with a JSON array of action objects chosen from: navigate_tab (tab: 1|2|3|4|5|6), filter_store_category (category), search_free_store (query), filter_collectives_category (category), search_collectives (query), sort_collectives (sortBy: featured|rating|distance|events), open_collective (query, modalTab), switch_org_modal_tab (modalTab: goods|events|reviews|about), toggle_delivery_updates (desired), simulate_delivery_stop (stopNum), adjust_basket_qty (query, delta|exactQty), toggle_handoff_flag (flag: steps|wait, desired), dispatch_courier, filter_calendar (value), switch_calendar_view (mode: list|grid), search_calendar (query), rsvp_event (query, partySize, childcare, ada, interp), open_paperwork (query, householdSize, language), close_paperwork, open_profile, close_modal, clear_overlay, click_control (target), type_into (target, text), select_option (target, option), toggle_control (target, desired), scroll (direction: up|down|top|bottom), label (text), app_summary, search_app (query). Never suggest OS or device actions or numbered controls. Active controls: ' + controls + '. Relevant doc titles: ' + docs.map(d => d.title).join(', ');
+        const localContextSnippet = state.localContextFiles.length > 0
+          ? ' Local device-only file context: ' + state.localContextFiles.slice(0, 4).map(f => '[' + f.name + '] ' + String(f.extractedText || f.preview || '').replace(/\s+/g, ' ').slice(0, 600)).join(' | ')
+          : '';
+        let liveContextSnippet = '';
+        if (snapshot) {
+          const topOrgs = (snapshot.collectives || []).slice(0, 5).map(c => c.title + ' (' + [c.address, c.hours].filter(Boolean).join(', ') + ')').join('; ');
+          liveContextSnippet = ' Live app state: ' + (snapshot.profile ? snapshot.profile.instanceName + ' (' + snapshot.profile.instanceCode + ')' : NODE_CODE)
+            + ' · ' + (snapshot.storeItems ? snapshot.storeItems.length : 0) + ' free store items'
+            + ' · ' + (snapshot.collectives ? snapshot.collectives.length : 0) + ' collectives'
+            + ' · ' + (snapshot.events ? snapshot.events.length : 0) + ' events'
+            + ' · ' + (snapshot.basket ? snapshot.basket.totalQty : 0) + ' basket item(s).'
+            + (topOrgs ? ' Key collectives: ' + topOrgs + '.' : '');
+        }
+        const sysPrompt = KIN_SYSTEM_PROMPT + '\n\n'
+          + 'Respond ONLY with a JSON array of Member PWA action objects chosen from: reply (message), navigate_tab (tab: 1|2|3|4|5|6), filter_store_category (category), search_free_store (query), filter_collectives_category (category), search_collectives (query), sort_collectives (sortBy: featured|rating|distance|events), open_collective (query, modalTab), switch_org_modal_tab (modalTab: goods|events|reviews|about), toggle_delivery_updates (desired), simulate_delivery_stop (stopNum), adjust_basket_qty (query, delta|exactQty), toggle_handoff_flag (flag: steps|wait, desired), dispatch_courier, filter_calendar (value), switch_calendar_view (mode: list|grid), search_calendar (query), rsvp_event (query, partySize, childcare, ada, interp), open_paperwork (query, householdSize, language), close_paperwork, paperwork_from_context, context_action (op: open_tray|clear_all|remove, query), open_profile, close_modal, clear_overlay, click_control (target), type_into (target, text), select_option (target, option), toggle_control (target, desired), scroll (direction: up|down|top|bottom), label (text), app_summary, search_app (query). Use reply (message) for direct answers written in the warm, grounded first-person voice above. Never suggest OS or device actions or numbered controls. Active controls: ' + controls + '. Relevant guide titles: ' + docs.map(d => d.title).join(', ') + '.' + liveContextSnippet + localContextSnippet;
         const res = await fetch(baseUrl + '/chat/completions', {
           method: 'POST',
           headers,
@@ -974,15 +1817,22 @@
         const data = await res.json();
         const content = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '[]';
         const match = content.match(/\[[\s\S]*\]/);
-        const parsed = match ? JSON.parse(match[0]) : [];
+        let parsed = [];
+        if (match) {
+          parsed = JSON.parse(match[0]);
+        } else if (content.trim()) {
+          return [{ type: 'reply', message: content.trim() }];
+        }
         const allowedTypes = new Set([
+          'reply',
           'navigate_tab', 'filter_store_category', 'search_free_store',
           'filter_collectives_category', 'search_collectives', 'sort_collectives',
           'open_collective', 'switch_org_modal_tab', 'browse_collective_items',
           'toggle_delivery_updates', 'simulate_delivery_stop', 'adjust_basket_qty',
           'toggle_handoff_flag', 'dispatch_courier', 'filter_calendar',
           'switch_calendar_view', 'search_calendar', 'rsvp_event',
-          'open_paperwork', 'close_paperwork', 'open_profile', 'close_modal',
+          'open_paperwork', 'close_paperwork', 'paperwork_from_context', 'context_action',
+          'open_profile', 'close_modal',
           'clear_overlay', 'click_control', 'type_into', 'select_option',
           'toggle_control', 'scroll', 'label', 'app_summary', 'search_app'
         ]);
@@ -1190,7 +2040,7 @@
           expanded: !!(deliveryBody && !deliveryBody.classList.contains('hidden'))
         };
 
-        return { storeItems, collectives, events, rsvps: Object.values(rsvpMap), basket: { rows: basketRows, totalQty, porchSteps, wait60s }, delivery, ballots, profile };
+        return { storeItems, collectives, events, rsvps: Object.values(rsvpMap), basket: { rows: basketRows, totalQty, porchSteps, wait60s }, delivery, ballots, profile, localContext: state.localContextFiles.slice() };
       }
 
       function shortLabel(text, maxWords) {
@@ -1223,7 +2073,7 @@
         if (/^(?:hi|hello|hey|yo|good\s+(?:morning|afternoon|evening)|who\s+are\s+you|what\s+can\s+you\s+do|help(?:\s+me)?|what\s+do\s+you\s+do)[?!.\s]*$/i.test(raw)) {
           return {
             engine: 'local_qa',
-            summary: 'I am Opensky, your local Member PWA assistant on ' + snapshot.profile.instanceName + ' (' + snapshot.profile.instanceCode + '). I only operate inside this app and send 0 bytes to external clouds. Here is what you can ask or tell me:',
+            summary: "Hey — I'm here to help you find free goods, food, services, clinics, and paperwork on " + snapshot.profile.instanceName + ' (' + snapshot.profile.instanceCode + '). Everything stays private right here on your device. What do you need today?',
             bullets: [
               { label: 'Free Store & Basket', text: '"Do you have any ADA walkers or N95 masks?", "Add sourdough bread and garden seeds to my basket", "What is in my basket?"' },
               { label: 'Collectives & Events', text: '"Which collective is highest rated?", "What are the hours for Fruitvale Hub?", "Are there events with childcare?"' },
@@ -1256,18 +2106,122 @@
           };
         }
 
+        // 1c. Local On-Device File Context Q&A (listing, summarizing, and keyword lookup)
+        const ctxFiles = Array.isArray(snapshot.localContext) ? snapshot.localContext : [];
+        if (/\b(?:what\s+files?\s+(?:are\s+)?attached|list\s+(?:my\s+)?(?:attached\s+)?files?|show\s+(?:my\s+)?attached\s+(?:files?|context)|my\s+attached\s+files?)\b/i.test(lower)) {
+          if (ctxFiles.length === 0) {
+            return {
+              engine: 'local_context',
+              summary: "You haven't attached any files yet. Tap the + button below to add PDFs, docs, notes, CSVs, or photos — they stay private right here on your device.",
+              cards: [{ title: 'Open File Context Tray (+)', badge: 'Local', run: 'attach file' }]
+            };
+          }
+          return {
+            engine: 'local_context',
+            summary: ctxFiles.length + ' file' + (ctxFiles.length === 1 ? ' is' : 's are') + ' attached privately on this device (0 bytes uploaded):',
+            bullets: ctxFiles.map(f => ({ label: f.name, text: (f.metaSummary || f.kind.toUpperCase()) + (f.preview ? ' — ' + f.preview.slice(0, 120) : '') })),
+            cards: [
+              { title: 'Summarize attached files', badge: 'Local', run: 'summarize my attached files' },
+              { title: 'Clear attached files', badge: 'Detach', run: 'clear attached files' }
+            ]
+          };
+        }
+
+        if (/\b(?:summarize|read|explain|overview\s+of)\s+(?:my\s+|the\s+)?(?:attached\s+|local\s+)?(?:files?|docs?|documents?|notices?|attachments?|pdfs?|notes?|csv)\b/i.test(lower) || /\bwhat\s+do(?:es)?\s+(?:my\s+|the\s+)?(?:attached\s+|local\s+)?(?:files?|documents?|notices?|attachments?|pdfs?)\s+say\b/i.test(lower)) {
+          if (ctxFiles.length === 0) {
+            return {
+              engine: 'local_context',
+              summary: 'No local files are attached right now. Tap + to attach files privately on this device first.',
+              cards: [{ title: 'Add Local File (+)', badge: 'Local', run: 'attach file' }]
+            };
+          }
+          const bullets = [];
+          let detectedTopic = '';
+          ctxFiles.forEach(f => {
+            const ins = extractFileInsights(f);
+            if (!detectedTopic && ins.topic) detectedTopic = ins.topic;
+            const details = [];
+            if (f.metaSummary) details.push(f.metaSummary);
+            if (ins.dates.length) details.push('Dates: ' + ins.dates.slice(0, 3).join(', '));
+            if (ins.amounts.length) details.push('Amounts: ' + ins.amounts.slice(0, 3).join(', '));
+            if (ins.householdSize) details.push('Household: ' + ins.householdSize);
+            if (ins.language) details.push('Language: ' + ins.language);
+            const firstLine = String(f.extractedText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 2).join(' · ').slice(0, 180);
+            bullets.push({ label: f.name, text: (details.length ? details.join(' · ') + ' — ' : '') + (firstLine || f.preview || 'Metadata saved locally.') });
+          });
+          const cards = [{ title: 'Fill Paperwork from Attached File', badge: 'Auto-Fill', run: 'fill paperwork from my attached file' }];
+          if (detectedTopic) {
+            cards.push({ title: 'Open ' + detectedTopic + ' Guide', badge: 'Docs', run: 'open paperwork for ' + detectedTopic });
+          }
+          return {
+            engine: 'local_context',
+            summary: 'Private on-device summary of ' + ctxFiles.length + ' attached file' + (ctxFiles.length === 1 ? '' : 's') + ' (0 bytes uploaded):',
+            bullets,
+            cards
+          };
+        }
+
+        if (ctxFiles.length > 0) {
+          const mentionsFileNoun = /\b(?:attached|attachment|file|files|document|documents|pdf|docx|csv|receipt|letter|notice|note)\b/i.test(lower);
+          const asksSpecificFact = /\b(?:appointment|interview|deadline|due\s+date|when\s+is|how\s+much|owe|amount|total|balance|say|says|contain|mention|listed)\b/i.test(lower);
+          const qToks = contentTokens(lower).filter(t => !['file', 'files', 'attached', 'attachment', 'document', 'pdf', 'docx', 'csv', 'say', 'says', 'read', 'summarize', 'tell', 'about'].includes(t));
+
+          const fileHits = ctxFiles.map(f => {
+            const nameLow = f.name.toLowerCase();
+            const textLow = (f.extractedText || '').toLowerCase();
+            const nameMentioned = lower.includes(nameLow) || (nameLow.includes('.') && lower.includes(nameLow.split('.')[0]));
+            let score = nameMentioned ? 20 : 0;
+            let matchedToks = 0;
+            qToks.forEach(t => {
+              if (nameLow.includes(t)) { score += 6; matchedToks++; }
+              else if (textLow.includes(t)) { score += 5; matchedToks++; }
+            });
+            return { file: f, score, matchedToks, nameMentioned };
+          }).filter(x => x.nameMentioned || ((mentionsFileNoun || asksSpecificFact) && x.matchedToks > 0 && x.score >= 5))
+            .sort((a, b) => b.score - a.score);
+
+          if (fileHits.length > 0) {
+            const topHits = fileHits.slice(0, 3);
+            const bullets = topHits.map(h => {
+              const lines = String(h.file.extractedText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+              const bestLines = lines.filter(l => qToks.some(t => l.toLowerCase().includes(t))).slice(0, 3);
+              const ins = extractFileInsights(h.file);
+              const snippet = (bestLines.length ? bestLines.join(' · ') : (h.file.preview || '')).slice(0, 240);
+              const extra = [];
+              if (ins.dates.length) extra.push('Dates: ' + ins.dates.slice(0, 2).join(', '));
+              if (ins.amounts.length) extra.push('Amounts: ' + ins.amounts.slice(0, 2).join(', '));
+              return { label: h.file.name, text: snippet + (extra.length ? ' [' + extra.join(' · ') + ']' : '') };
+            });
+            const primaryTopic = extractFileInsights(topHits[0].file).topic;
+            const cards = [{ title: 'Summarize all attached files', badge: 'Local', run: 'summarize my attached files' }];
+            if (primaryTopic) {
+              cards.unshift({ title: 'Auto-Fill ' + primaryTopic + ' Paperwork', badge: 'Auto-Fill', run: 'fill paperwork from my attached file' });
+            }
+            return {
+              engine: 'local_context',
+              summary: 'Found matching details in ' + topHits.length + ' locally attached file' + (topHits.length === 1 ? '' : 's') + ' (device-only, 0 bytes uploaded):',
+              bullets,
+              cards
+            };
+          }
+        }
+
         // 2. Social-Service Rights & Benefits (prioritize eviction / CalFresh / Medi-Cal / LIHEAP / VA / City ID)
         if (/\b(?:evict|eviction|unlawful\s+detainer|ud-?105|landlord|lockout|3-?day\s+notice|quit)\b/i.test(lower)) {
           const legalItems = snapshot.storeItems.filter(i => i.category === 'legal_aid' || i.category === 'housing').slice(0, 3);
+          const fruitvale = (snapshot.collectives || []).find(c => /fruitvale/i.test((c.slug || '') + ' ' + (c.title || '')));
+          const hubDetails = fruitvale
+            ? [fruitvale.title, fruitvale.address, fruitvale.hours].filter(Boolean).join(' · ')
+            : 'Fruitvale Legal, Housing, Veterans & Civic Resource Hub';
           const bullets = [
             { label: '10-Business-Day Deadline', text: 'If you received an Unlawful Detainer court summons, file an Answer (Form UD-105) within 10 court business days to prevent an automatic default lockout.' },
             { label: 'Illegal Self-Eviction', text: 'Landlords cannot change your locks, remove belongings, or shut off utilities without a court order and Sheriff writ.' },
-            { label: 'Free Local Help', text: 'Open Legal Aid / Eviction Defense paperwork below or visit Fruitvale Legal, Housing, Veterans & Civic Resource Hub.' }
+            { label: 'Free Local Help', text: 'Start the Legal Aid / Eviction Defense packet below or visit ' + hubDetails + '.' }
           ];
           legalItems.forEach(i => bullets.push({ label: 'Free Store Resource', text: i.title + ' (' + i.hubTitle + ')' }));
           return {
             engine: 'local_docs',
-            summary: 'Act quickly — California tenants have critical legal protections against eviction and lockouts:',
+            summary: 'Take a breath — you have strong tenant protections here. Start with these next steps:',
             bullets,
             cards: [
               { title: 'Auto-Fill Eviction Defense Packet', badge: 'Paperwork', run: 'open paperwork for eviction defense' },
@@ -1362,10 +2316,10 @@
         if (/\b(?:track|privacy|pii|external|cloud|touch\s+my\s+(?:phone|device|computer)|safe)\b/i.test(lower)) {
           return {
             engine: 'local_qa',
-            summary: 'Opensky runs 100% inside this Member PWA tab — zero external tracking and zero device control.',
+            summary: 'I only work inside this member app — nothing leaves your device and I never touch your phone.',
             bullets: [
-              { label: 'App-Only Sandbox', text: 'Opensky can only view and interact with controls inside the Member PWA. It cannot access your phone settings, files, or other browser tabs.' },
-              { label: 'Zero External Bytes', text: 'In Local Only mode, all commands, search, workflows, and Q&A happen locally in your browser with zero external API calls.' }
+              { label: 'App-Only Scope', text: 'I can only see and interact with screens inside this member app — never your phone settings, other tabs, or files you have not attached.' },
+              { label: 'Stays On Your Device', text: 'Your chat history and attached files stay privately on this device. We never send them to federated hubs or the central database.' }
             ],
             cards: [{ title: 'Run Readiness Check', badge: 'Settings', run: 'readiness' }]
           };
@@ -1748,6 +2702,20 @@
           });
         });
 
+        // Locally attached context files (device-only)
+        state.localContextFiles.forEach(f => {
+          docs.push({
+            id: 'ctx:' + f.id,
+            scope: 'context',
+            badge: 'Local File',
+            title: f.name,
+            subtitle: f.metaSummary || f.kind.toUpperCase(),
+            tags: 'local file attachment context ' + f.kind + ' ' + f.name,
+            body: f.extractedText || f.preview || '',
+            onClick: () => inspectLocalContextFile(f.id)
+          });
+        });
+
         return docs;
       }
 
@@ -1788,8 +2756,8 @@
         while (s !== prev) {
           prev = s;
           s = s
-            .replace(/^(?:hey|hi|hello)\s+(?:opensky|common\s+need)[,!\s]+/i, '')
-            .replace(/^opensky[,:\s]+/i, '')
+            .replace(/^(?:hey|hi|hello)\s+(?:kin|common\s+need)[,!\s]+/i, '')
+            .replace(/^kin[,:\s]+/i, '')
             .replace(/^(?:please|pls)[,\s]+/i, '')
             .replace(/^(?:can|could|would|will)\s+you\s+(?:please\s+)?/i, '')
             .replace(/^(?:i\s+want\s+to|i'?d\s+like\s+to|i\s+would\s+like\s+to|i\s+need\s+to|i\s+want\s+you\s+to|let'?s|lets|go\s+ahead\s+and|just)\s+/i, '')
@@ -1958,25 +2926,35 @@
         if ((m = /^label\s+(.+)$/i.exec(raw))) return { type: 'label', text: stripQuotes(m[1]) };
         if ((m = /^expect\s+(.+)$/i.exec(raw))) return { type: 'expect_page', text: stripQuotes(m[1]) };
 
-        // Opensky self-controls
-        if (/^(?:open|show|go\s+to)\s+(?:opensky\s+)?workflows?$/.test(lower)) return { type: 'opensky_control', subTab: 'workflows' };
-        if (/^(?:open|show|go\s+to)\s+(?:opensky\s+)?settings?$/.test(lower)) return { type: 'opensky_control', subTab: 'settings' };
-        if (/^(?:open|show|go\s+to)\s+(?:opensky\s+)?agent(?:\s+console|\s+tab)?$/.test(lower)) return { type: 'opensky_control', subTab: 'agent' };
-        if (/^(?:turn\s+on|enable|switch\s+to)\s+dry[\s-]*run(?:\s+mode|\s+guide)?$/.test(lower)) return { type: 'opensky_control', approvalMode: 'dry_run' };
-        if (/^(?:turn\s+off|disable)\s+dry[\s-]*run(?:\s+mode|\s+guide)?$/.test(lower)) return { type: 'opensky_control', approvalMode: 'risky_only' };
+        // Kin self-controls & local file context commands
+        if (/^(?:open|show|go\s+to|view)\s+(?:kin\s+|my\s+|chat\s+|action\s+)?history$/.test(lower)) return { type: 'kin_control', subTab: 'history' };
+        if (/^(?:open|show|go\s+to)\s+(?:kin\s+)?workflows?$/.test(lower)) return { type: 'kin_control', subTab: 'workflows' };
+        if (/^(?:open|show|go\s+to)\s+(?:kin\s+)?settings?$/.test(lower)) return { type: 'kin_control', subTab: 'settings' };
+        if (/^(?:open|show|go\s+to)\s+(?:kin(?:\s+console|\s+tab)?|(?:kin\s+)?agent(?:\s+console|\s+tab)?)$/.test(lower)) return { type: 'kin_control', subTab: 'agent' };
+        if (/^(?:attach|add|upload)\s+(?:a\s+)?(?:local\s+)?(?:file|files|context|document|doc|pdf|note)$|^open\s+(?:the\s+)?(?:file|context)\s+tray$/.test(lower)) return { type: 'context_action', op: 'open_tray' };
+        if (/^(?:clear|remove|delete)\s+(?:all\s+)?(?:attached\s+|local\s+)?(?:files|context(?:\s+files)?)$/.test(lower)) return { type: 'context_action', op: 'clear_all' };
+        if ((m = /^(?:remove|detach|delete)\s+(?:the\s+)?(?:attached\s+|local\s+)?file\s+(.+)$/i.exec(raw)) || (m = /^detach\s+(.+)$/i.exec(raw))) {
+          return { type: 'context_action', op: 'remove', query: stripQuotes(m[1]) };
+        }
+        if (/^(?:fill(?:\s+out)?|auto[\s-]*fill|open)\s+paperwork\s+from\s+(?:my\s+|the\s+)?(?:attached\s+|local\s+)?(?:file|files|document|notice|context)$/.test(lower)) {
+          return { type: 'paperwork_from_context' };
+        }
+        if (/^(?:turn\s+on|enable|switch\s+to)\s+dry[\s-]*run(?:\s+mode|\s+guide)?$/.test(lower)) return { type: 'kin_control', approvalMode: 'dry_run' };
+        if (/^(?:turn\s+off|disable)\s+dry[\s-]*run(?:\s+mode|\s+guide)?$/.test(lower)) return { type: 'kin_control', approvalMode: 'risky_only' };
         if ((m = /^(?:set|change|switch)\s+approval\s+mode\s+(?:to\s+)?(risky(?:\s+only|\s+actions)?|every\s+action|all\s+actions|dry[\s-]*run(?:\s+guide)?)$/i.exec(raw))) {
           const v = m[1].toLowerCase();
           const mode = /dry/.test(v) ? 'dry_run' : (/every|all/.test(v) ? 'every_action' : 'risky_only');
-          return { type: 'opensky_control', approvalMode: mode };
+          return { type: 'kin_control', approvalMode: mode };
         }
         if ((m = /^(?:change|set)\s+voice\s+language\s+(?:to\s+)?(english|spanish|español|chinese|mandarin|vietnamese|en-us|es-us|zh-cn|vi-vn)$/i.exec(raw))) {
           const v = m[1].toLowerCase();
           const code = /span|espa|es-/.test(v) ? 'es-US' : (/chin|mand|zh-/.test(v) ? 'zh-CN' : (/viet|vi-/.test(v) ? 'vi-VN' : 'en-US'));
-          return { type: 'opensky_control', voiceLanguage: code };
+          return { type: 'kin_control', voiceLanguage: code };
         }
-        if (/^(?:new\s+session|reset\s+session|start\s+over)$/.test(lower)) return { type: 'opensky_control', op: 'reset_session' };
-        if (/^(?:clear\s+chat|clear\s+history|clear\s+activity)$/.test(lower)) return { type: 'opensky_control', op: 'clear_trace' };
-        if (/^(?:hide\s+opensky|close\s+opensky(?:\s+bar)?|hide\s+floating\s+bar)$/.test(lower)) return { type: 'opensky_control', op: 'close_floating' };
+        if (/^(?:new\s+session|reset\s+session|start\s+over)$/.test(lower)) return { type: 'kin_control', op: 'reset_session' };
+        if (/^(?:clear\s+(?:all\s+|local\s+)?history|delete\s+(?:all\s+|local\s+)?history)$/.test(lower)) return { type: 'kin_control', op: 'clear_history' };
+        if (/^(?:clear\s+chat|clear\s+activity)$/.test(lower)) return { type: 'kin_control', op: 'clear_trace' };
+        if (/^(?:hide\s+kin|close\s+kin(?:\s+bar)?|hide\s+floating\s+bar)$/.test(lower)) return { type: 'kin_control', op: 'close_floating' };
 
         // Member navigation dropdown menu
         if (/^(?:open|show)\s+(?:the\s+)?(?:nav(?:igation)?\s+)?menu$/.test(lower)) return { type: 'toggle_nav_menu', desired: true };
@@ -2315,7 +3293,9 @@
           case 'fill_paperwork': return 'Update Paperwork fields';
           case 'generate_paperwork': return 'Generate encrypted paperwork (' + a.mode + ')';
           case 'toggle_nav_menu': return (a.desired === true ? 'Open' : (a.desired === false ? 'Close' : 'Toggle')) + ' navigation menu';
-          case 'opensky_control': return a.subTab ? 'Open Opensky ' + a.subTab : (a.approvalMode ? 'Set approval mode to ' + a.approvalMode : 'Update Opensky');
+          case 'kin_control': return a.subTab ? 'Open Kin ' + a.subTab : (a.approvalMode ? 'Set approval mode to ' + a.approvalMode : (a.op === 'clear_history' ? 'Clear local Kin history' : 'Update Kin'));
+          case 'context_action': return a.op === 'open_tray' ? 'Open local file context tray' : (a.op === 'clear_all' ? 'Clear attached local files' : 'Remove local file "' + a.query + '"');
+          case 'paperwork_from_context': return 'Auto-fill paperwork from attached local files';
           case 'open_profile': return 'Open Profile & Local Instance';
           case 'close_modal': return 'Close active modal';
           case 'update_address': return 'Update instance address to "' + a.address + '"';
@@ -2323,6 +3303,7 @@
           case 'app_summary': return 'Summarize live Member PWA';
           case 'readiness_check': return 'Run App Readiness Check';
           case 'search_app': return 'Search Member PWA for "' + a.query + '"';
+          case 'reply': return 'Reply directly';
           default: return a.type;
         }
       }
@@ -2346,8 +3327,8 @@
           if (signal && signal.aborted) return resolve(false);
           const destructive = risk === 'destructive';
           let preview = destructive
-            ? 'This removes or resets data inside your Member PWA session. Click Allow directly to confirm (voice cannot approve destructive actions).'
-            : 'Approve this action inside The Common Need Member PWA?';
+            ? 'This will remove or reset something in your session. Want me to go ahead and do this? Tap Allow directly to confirm.'
+            : 'Want me to go ahead and do this?';
           if (action.type === 'rsvp_event') {
             const card = findEventCard(action.query);
             const evTitle = (card && card.querySelector('.pantry-title') && card.querySelector('.pantry-title').textContent || action.query).trim();
@@ -2355,10 +3336,10 @@
             if (action.childcare) opts.push('Childcare requested');
             if (action.ada) opts.push('ADA seating requested');
             if (action.interp) opts.push('Language interpretation requested');
-            preview = 'Event: ' + evTitle + ' · Spots: ' + (action.partySize || 1) + (opts.length ? ' · ' + opts.join(', ') : '') + '. Click Allow to generate your offline QR pass.';
+            preview = 'Event: ' + evTitle + ' · Spots: ' + (action.partySize || 1) + (opts.length ? ' · ' + opts.join(', ') : '') + '. Want me to go ahead and reserve your pass?';
           } else if (action.type === 'rate_collective') {
             const org = findOrgByQuery(action.query);
-            preview = 'Submit ' + action.score + '/5 rating for ' + (org ? org.title : action.query) + (action.comment ? ' — "' + action.comment + '"' : '') + '.';
+            preview = 'Post your ' + action.score + '/5 rating for ' + (org ? org.title : action.query) + (action.comment ? ' — "' + action.comment + '"' : '') + '? Want me to go ahead and do this?';
           }
           state.pendingApproval = {
             id: uid('apr'),
@@ -2385,7 +3366,6 @@
         state.activeMemberTab = tab;
         if (typeof window.switchMemberTab === 'function') window.switchMemberTab(tab);
         if (tab !== 5 && (fromChip || state.running)) {
-          state.floatingOpen = true;
           state.floatingDismissedResult = false;
         }
       }
@@ -2468,7 +3448,7 @@
 
           case 'clear_overlay':
             clearOverlay();
-            return { summary: 'Cleared Opensky visual overlay.' };
+            return { summary: 'Cleared Kin visual overlay.' };
 
           case 'label':
             state.labelBanner = action.text;
@@ -2803,7 +3783,6 @@
             if (!modal || modal.classList.contains('hidden')) throw new Error('Open a collective first to browse its items in the Free Store.');
             if (typeof window.browseCollectiveItems === 'function') window.browseCollectiveItems();
             state.activeMemberTab = 1;
-            state.floatingOpen = true;
             state.floatingDismissedResult = false;
             return { summary: 'Opened this collective\'s items in the Free Store.' };
           }
@@ -3229,36 +4208,86 @@
             return { summary: nextOpen ? 'Opened navigation menu.' : 'Closed navigation menu.' };
           }
 
-          case 'opensky_control': {
+          case 'kin_control': {
             if (action.subTab) {
               navigateToTab(5, true);
               switchSubTab(action.subTab);
-              return { summary: 'Opened Opensky ' + action.subTab + ' view.' };
+              return { summary: action.subTab === 'agent' ? 'Opened Kin view.' : 'Opened Kin ' + action.subTab + ' view.' };
             }
             if (action.approvalMode) {
               setApprovalMode(action.approvalMode);
               const nice = action.approvalMode === 'dry_run' ? 'Dry-Run Guide' : (action.approvalMode === 'every_action' ? 'Every Action' : 'Risky Actions Only');
-              return { summary: 'Switched Opensky approval mode to ' + nice + '.' };
+              return { summary: 'Switched Kin approval mode to ' + nice + '.' };
             }
             if (action.voiceLanguage) {
-              const sel = document.getElementById('opensky-voice-lang');
+              const sel = document.getElementById('kin-voice-lang');
               if (sel) sel.value = action.voiceLanguage;
               setVoiceLanguage(action.voiceLanguage);
-              return { summary: 'Set Opensky voice language to ' + action.voiceLanguage + '.' };
+              return { summary: 'Set Kin voice language to ' + action.voiceLanguage + '.' };
             }
             if (action.op === 'reset_session') {
               resetSession();
-              return { summary: 'Started a fresh Opensky session.' };
+              return { summary: 'Started a fresh Navigator session (prior session saved to local History).' };
+            }
+            if (action.op === 'clear_history') {
+              clearAllHistory();
+              return { summary: 'Cleared all local Kin history from this device.' };
             }
             if (action.op === 'clear_trace') {
               clearTrace();
-              return { summary: 'Cleared Opensky activity history.' };
+              return { summary: 'Cleared current Navigator activity feed (History stays saved on this device).' };
             }
             if (action.op === 'close_floating') {
               closeFloatingBar();
-              return { summary: 'Closed the floating Opensky bar.' };
+              return { summary: 'Closed the Kin overlay.' };
             }
-            return { summary: 'Updated Opensky settings.' };
+            return { summary: 'Updated Kin settings.' };
+          }
+
+          case 'context_action': {
+            if (action.op === 'open_tray') {
+              toggleContextTray(true);
+              return { summary: 'Opened local file context tray (+). Files stay privately on this device only.' };
+            }
+            if (action.op === 'clear_all') {
+              clearLocalContextFiles();
+              return { summary: 'Cleared all locally attached file context.' };
+            }
+            if (action.op === 'remove') {
+              const q = String(action.query || '').toLowerCase().trim();
+              const hit = state.localContextFiles.find(f => f.name.toLowerCase().includes(q));
+              if (!hit) throw new Error('No attached local file matching "' + action.query + '".');
+              removeLocalContextFile(hit.id);
+              return { summary: 'Removed local context file "' + hit.name + '".' };
+            }
+            return { summary: 'Updated local context files.' };
+          }
+
+          case 'paperwork_from_context': {
+            if (state.localContextFiles.length === 0) {
+              toggleContextTray(true);
+              return { summary: 'No local files attached yet — add a file or paste a note first, then I can auto-fill paperwork from it.' };
+            }
+            const combined = state.localContextFiles.map(f => {
+              const ins = extractFileInsights(f);
+              return { file: f, ins };
+            });
+            const primary = combined.find(x => x.ins.topic) || combined[0];
+            const hhHit = combined.find(x => x.ins.householdSize);
+            const langHit = combined.find(x => x.ins.language);
+            const situationBits = [];
+            combined.forEach(x => {
+              if (x.ins.dates.length) situationBits.push('Date(s): ' + x.ins.dates.slice(0, 2).join(', '));
+              if (x.ins.amounts.length) situationBits.push('Amount(s): ' + x.ins.amounts.slice(0, 2).join(', '));
+            });
+            const noteText = ('From local file ' + primary.file.name + (situationBits.length ? ' — ' + situationBits.join('; ') : '')).slice(0, 200);
+            return executeAction({
+              type: 'open_paperwork',
+              query: primary.ins.topic || 'CalFresh',
+              householdSize: hhHit ? hhHit.ins.householdSize : null,
+              language: langHit ? langHit.ins.language : null,
+              situation: noteText
+            }, signal);
           }
 
           case 'open_profile':
@@ -3320,6 +4349,9 @@
             return { summary: res.summary, cards: res.cards };
           }
 
+          case 'reply':
+            return { summary: String(action.message || '').trim() || 'Got it.' };
+
           default:
             return { summary: describeAction(action) };
         }
@@ -3334,7 +4366,7 @@
 
         if (/^(stop|cancel|abort|stop\s+listening)$/.test(lower)) {
           stop();
-          notify('Opensky stopped.');
+          notify('Kin stopped.');
           return;
         }
 
@@ -3395,7 +4427,8 @@
           summary: '',
           bullets: [],
           steps: [],
-          cards: []
+          cards: [],
+          contextFiles: state.localContextFiles.map(f => f.name)
         };
         state.trace = [traceEntry].concat(state.trace.slice(0, 24));
         syncUiChrome();
@@ -3419,7 +4452,7 @@
               else if (['filter_calendar', 'search_calendar', 'switch_calendar_view', 'open_event_pass'].includes(act.type)) plannedTab = 6;
               else if (['view_basket', 'toggle_delivery_updates', 'simulate_delivery_stop', 'adjust_basket_qty', 'toggle_handoff_flag', 'dispatch_courier'].includes(act.type)) plannedTab = 2;
               else if (act.type === 'list_ballots') plannedTab = 4;
-              else if (['open_paperwork', 'close_paperwork'].includes(act.type)) plannedTab = 5;
+              else if (['open_paperwork', 'close_paperwork', 'paperwork_from_context'].includes(act.type)) plannedTab = 5;
             }
           }
 
@@ -3427,7 +4460,7 @@
           const rawTrim = utterance.trim();
           const isPolitePrefix = /^(?:can|could|would|will)\s+you\b|^(?:please|pls)\b/i.test(rawTrim);
           const isControlLocator = /^where\s+is\s+(?:the\s+|my\s+)?.*?(?:button|btn|toggle|checkbox|field|input|dropdown|select|menu|bar|banner|link|tab|pill)\b/i.test(cleanedUtterance) && allParsed && actions.length > 0;
-          const questionLeadRe = /^(?:what\b|which\b|who\b|where\b|when\b|why\b|how\b|is\s+|are\s+|do\s+|does\s+|did\s+|any\b|tell\s+me\b|explain\b|hi\b|hello\b|hey\b|got\s+an?\s+|i\s+got\s+|my\s+landlord\b)/i;
+          const questionLeadRe = /^(?:what\b|which\b|who\b|where\b|when\b|why\b|how\b|is\s+|are\s+|do\s+|does\s+|did\s+|any\b|tell\s+me\b|explain\b|hi\b|hello\b|hey\b|got\s+an?\s+|i\s+got\s+|my\s+landlord\b|summarize\b|read\s+my\b|list\s+my\s+files\b)/i;
           const treatAsQuestionFirst = !isControlLocator && (
             questionLeadRe.test(rawTrim) ||
             questionLeadRe.test(cleanedUtterance) ||
@@ -3454,7 +4487,7 @@
               traceEntry.engine = 'custom_model';
               traceEntry.summary = 'Planning via local loopback Ollama server…';
               syncUiChrome();
-              actions = await planWithCustomLocalServer(utterance, docs, ctrl.signal);
+              actions = await planWithCustomLocalServer(utterance, docs, ctrl.signal, snapshot);
               if (actions.length === 0) {
                 throw new Error('Local server returned no allowed Member PWA actions.');
               }
@@ -3477,16 +4510,16 @@
                 traceEntry.durationMs = Math.round(performance.now() - t0);
                 traceEntry.summary = sRes.summary;
                 traceEntry.bullets = sRes.bullets || [];
-                traceEntry.steps = [{ label: 'Searched live Member PWA items, collectives, events & guides', status: 'done', detail: sRes.totalHits + ' match(es)' }];
+                traceEntry.steps = [{ label: 'Searched live Member PWA items, collectives, events, files & guides', status: 'done', detail: sRes.totalHits + ' match(es)' }];
                 traceEntry.cards = sRes.cards;
                 return;
               }
               traceEntry.status = 'done';
               traceEntry.durationMs = Math.round(performance.now() - t0);
-              traceEntry.summary = 'I did not find an exact match inside the Member PWA for "' + utterance + '". Here are a few things I can do or answer right now:';
+              traceEntry.summary = 'I don\'t have live info for "' + utterance + '" right now. Try browsing the Free Store or Collectives below, or ask me about food, rent or eviction help, CalFresh, VA benefits, or upcoming events:';
               traceEntry.bullets = [
-                { label: 'Commands', text: '"open basket and expand delivery updates", "add sourdough bread and garden seeds to my basket", "show Saturday events", "fill out CalFresh paperwork for a household of 4 in Spanish"' },
-                { label: 'Questions', text: '"what is my delivery status?", "what is in my basket?", "which collective is highest rated?", "what should I do about an eviction notice?"' }
+                { label: 'Commands', text: '"open basket and expand delivery updates", "add sourdough bread and garden seeds to my basket", "show Saturday events", "fill out CalFresh paperwork for a household of 4 in Spanish", "open history"' },
+                { label: 'Questions', text: '"what is my delivery status?", "what is in my basket?", "which collective is highest rated?", "summarize my attached files"' }
               ];
               traceEntry.cards = [
                 { title: 'What can you do?', subtitle: 'Full plain-language guide', run: 'what can you do?' },
@@ -3502,6 +4535,9 @@
               traceEntry.status = 'stopped';
               traceEntry.summary = 'Stopped by user.';
               return;
+            }
+            if (action.type === 'kin_control' && (action.op === 'clear_history' || action.op === 'reset_session')) {
+              traceEntry.skipHistory = true;
             }
             const risk = classifyActionRisk(action);
             const label = describeAction(action);
@@ -3571,6 +4607,9 @@
         } finally {
           if (state.abortController === ctrl) state.abortController = null;
           state.running = false;
+          if (!traceEntry.skipHistory && traceEntry.utterance) {
+            recordHistoryEntry(traceEntry);
+          }
           syncUiChrome();
         }
       }
@@ -3586,7 +4625,7 @@
       }
 
       function startRecordingFromInput() {
-        const el = document.getElementById('opensky-new-workflow-name');
+        const el = document.getElementById('kin-new-workflow-name');
         const name = (el && el.value || '').trim();
         if (!name) {
           notify('Enter a short workflow name first.');
@@ -3639,7 +4678,7 @@
       function runWorkflowById(id) {
         const wf = state.workflows.find(w => w.id === id);
         if (!wf) return;
-        const inputEl = document.getElementById('opensky-wf-input-' + id);
+        const inputEl = document.getElementById('kin-wf-input-' + id);
         const val = ((inputEl && inputEl.value) || wf.placeholder || '').trim();
         switchSubTab('agent');
         runCommand(wf.steps.map(s => s.replace(/\{input\}/gi, val)).join(' ; '), 'workflow');
@@ -3723,13 +4762,14 @@
       }
 
       function switchSubTab(tab) {
-        state.subTab = ['agent', 'workflows', 'settings'].includes(tab) ? tab : 'agent';
+        state.subTab = ['agent', 'workflows', 'history', 'settings'].includes(tab) ? tab : 'agent';
         if (state.subTab === 'workflows') renderWorkflowsPanel();
+        if (state.subTab === 'history') renderHistoryPanel();
         if (state.subTab === 'settings') {
-          const urlEl = document.getElementById('opensky-custom-url');
-          const modEl = document.getElementById('opensky-custom-model');
-          const keyEl = document.getElementById('opensky-custom-key');
-          const langEl = document.getElementById('opensky-voice-lang');
+          const urlEl = document.getElementById('kin-custom-url');
+          const modEl = document.getElementById('kin-custom-model');
+          const keyEl = document.getElementById('kin-custom-key');
+          const langEl = document.getElementById('kin-voice-lang');
           if (urlEl) urlEl.value = state.settings.customBaseUrl;
           if (modEl) modEl.value = state.settings.customModel;
           if (keyEl) keyEl.value = state.settings.customApiKey;
@@ -3755,9 +4795,9 @@
       }
 
       function saveCustomSettings() {
-        const urlEl = document.getElementById('opensky-custom-url');
-        const modEl = document.getElementById('opensky-custom-model');
-        const keyEl = document.getElementById('opensky-custom-key');
+        const urlEl = document.getElementById('kin-custom-url');
+        const modEl = document.getElementById('kin-custom-model');
+        const keyEl = document.getElementById('kin-custom-key');
         if (urlEl) state.settings.customBaseUrl = urlEl.value.trim();
         if (modEl) state.settings.customModel = modEl.value.trim();
         if (keyEl) state.settings.customApiKey = keyEl.value;
@@ -3771,33 +4811,25 @@
       }
 
       function submitFloatingInput() {
-        const el = document.getElementById('opensky-float-input');
+        const el = document.getElementById('local-ai-user-input');
         const txt = (el && el.value || '').trim();
         if (!txt) return;
         el.value = '';
+        state.contextTrayOpen = false;
         runCommand(txt, 'text');
       }
 
       function toggleFloatingBar() {
         if (!isMemberRoleActive()) return;
-        if (state.activeMemberTab === 5) {
-          switchSubTab('agent');
-          const inp = document.getElementById('local-ai-user-input');
-          if (inp) inp.focus();
-          return;
-        }
-        state.floatingOpen = !state.floatingOpen;
-        if (state.floatingOpen) state.floatingDismissedResult = false;
+        state.floatingDismissedResult = false;
         syncUiChrome();
-        if (state.floatingOpen) {
-          const inp = document.getElementById('opensky-float-input');
-          if (inp) inp.focus();
-        }
+        const inp = document.getElementById('local-ai-user-input');
+        if (inp) inp.focus();
       }
 
       function closeFloatingBar() {
         clearOverlay();
-        state.floatingOpen = false;
+        state.contextTrayOpen = false;
         syncUiChrome();
       }
 
@@ -3814,7 +4846,10 @@
       function resetSession() {
         stop();
         clearOverlay();
+        const hadEntries = state.trace.length > 0;
+        archiveCurrentSessionIfNeeded();
         state.trace = [];
+        state.contextTrayOpen = false;
         state.lastContext = { collective: null, item: null, event: null, list: [] };
         state.subTab = 'agent';
         const chatLog = document.getElementById('local-ai-chat-log');
@@ -3825,6 +4860,7 @@
         const inputEl = document.getElementById('local-ai-user-input');
         if (inputEl) inputEl.value = '';
         syncUiChrome();
+        if (hadEntries) notify('Started a new Navigator session (saved to local History).');
       }
 
       function executeCardAction(idx) {
@@ -3836,21 +4872,14 @@
         state.activeMemberTab = tabIndex;
         state.highlightRect = null;
         renderHighlightAndPointer();
-        if (tabIndex === 5) {
-          syncUiChrome();
-        } else if (state.running) {
-          state.floatingOpen = true;
-          syncUiChrome();
-        } else {
-          syncUiChrome();
-        }
+        syncUiChrome();
       }
 
       function onRoleChange(role) {
         if (role !== 'member') {
           stop();
           clearOverlay();
-          state.floatingOpen = false;
+          state.contextTrayOpen = false;
         }
         syncUiChrome();
       }
@@ -3863,17 +4892,18 @@
           return;
         }
         if (ev.key === 'Escape') {
-          if (state.running || state.listening || state.pendingApproval || state.labelBanner || state.highlightRect) {
+          if (state.contextTrayOpen) {
+            state.contextTrayOpen = false;
+            syncUiChrome();
+          } else if (state.running || state.listening || state.pendingApproval || state.labelBanner || state.highlightRect) {
             stop();
             clearOverlay();
-          } else if (state.floatingOpen) {
-            state.floatingOpen = false;
-            syncUiChrome();
           }
         }
       });
 
-      window.CommonNeedOpensky = {
+      window.CommonNeedKin = {
+        systemPrompt: KIN_SYSTEM_PROMPT,
         runCommand,
         stop,
         toggleListening,
@@ -3903,7 +4933,21 @@
         onTabChange,
         onRoleChange,
         isAllowedLocalUrl,
-        scanAppControls
+        scanAppControls,
+        setHistoryFilter,
+        setHistorySearch,
+        rerunHistoryEntry,
+        restoreHistorySession,
+        deleteHistoryEntry,
+        clearAllHistory,
+        toggleContextTray,
+        triggerContextFilePicker,
+        handleContextFileInput,
+        addManualContextNote,
+        removeLocalContextFile,
+        clearLocalContextFiles,
+        togglePaperworkPanel,
+        inspectLocalContextFile
       };
 
       // Legacy compatibility bridges used by existing buttons & Stimulus controllers
@@ -3911,11 +4955,7 @@
         runCommand(promptText, 'text');
       };
       window.sendLocalAiMessage = function() {
-        const inputEl = document.getElementById('local-ai-user-input');
-        const txt = (inputEl && inputEl.value || '').trim();
-        if (!txt) return;
-        inputEl.value = '';
-        runCommand(txt, 'text');
+        submitFloatingInput();
       };
       window.triggerMemberVoicePrompt = function() {
         toggleListening();
@@ -3927,6 +4967,9 @@
       };
 
       renderWorkflowsPanel();
+      renderHistoryPanel();
+      renderAttachedContextBar();
+      bindContextDropzone();
       renderReadinessCheck();
       syncUiChrome();
     })();
