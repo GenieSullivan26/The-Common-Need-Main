@@ -1,8 +1,5 @@
 <!-- OPENSKY APP-SCOPED VISUAL OVERLAY (Member PWA Only • Excluded from control scanning via data-opensky-ui="true") -->
 <div id="opensky-app-overlay" data-opensky-ui="true">
-  <!-- Numbered Controls Layer (z-index 950) -->
-  <div id="opensky-numbers-layer" class="opensky-numbers-layer hidden" data-opensky-ui="true" aria-hidden="true"></div>
-
   <!-- Target Highlight Ring (z-index 952) -->
   <div id="opensky-highlight-box" class="opensky-highlight-box hidden" data-opensky-ui="true" aria-hidden="true"></div>
 
@@ -82,16 +79,8 @@
       <input type="text"
              id="opensky-float-input"
              class="opensky-float-input"
-             placeholder='Ask Opensky… ("show numbers", "click 3", "find food")'
+             placeholder='Ask Opensky anything… ("expand delivery updates", "add masks", "show Saturday events")'
              autocomplete="off">
-      <button type="button"
-              id="opensky-float-numbers-btn"
-              class="opensky-icon-btn"
-              title="Show numbered controls"
-              aria-label="Show numbered controls"
-              onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.toggleNumbersOverlay()">
-        #
-      </button>
       <button type="submit"
               id="opensky-float-submit-btn"
               class="opensky-icon-btn is-run"

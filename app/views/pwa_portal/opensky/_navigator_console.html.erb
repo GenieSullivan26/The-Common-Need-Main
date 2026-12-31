@@ -55,12 +55,12 @@
       </div>
 
       <div class="opensky-chip-grid" data-opensky-ui="true">
-        <button type="button" class="cat-pill" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runCommand('show numbers', 'text')" style="font-size:11.5px; padding:6px 11px;">🔢 Show Numbers</button>
-        <button type="button" class="cat-pill" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runCommand('open free store; filter food', 'text')" style="font-size:11.5px; padding:6px 11px;">🍎 Food &amp; Produce</button>
-        <button type="button" class="cat-pill" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runCommand('open collectives; filter political education', 'text')" style="font-size:11.5px; padding:6px 11px;">🏘️ Political Ed</button>
+        <button type="button" class="cat-pill" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runCommand(&quot;what's in my basket?&quot;, 'text')" style="font-size:11.5px; padding:6px 11px;">📦 What's in my basket?</button>
+        <button type="button" class="cat-pill" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runCommand('open free store and filter by food', 'text')" style="font-size:11.5px; padding:6px 11px;">🍎 Food &amp; Produce</button>
+        <button type="button" class="cat-pill" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runCommand('open collectives and filter by political education', 'text')" style="font-size:11.5px; padding:6px 11px;">🏘️ Political Ed</button>
         <button type="button" class="cat-pill" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runCommand('open paperwork for CalFresh', 'text')" style="font-size:11.5px; padding:6px 11px;">📋 CalFresh &amp; VA</button>
-        <button type="button" class="cat-pill" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runCommand('eviction defense UD-105', 'text')" style="font-size:11.5px; padding:6px 11px;">⚖️ Eviction Defense</button>
-        <button type="button" class="cat-pill" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runCommand('summary', 'text')" style="font-size:11.5px; padding:6px 11px;">🧭 What's Free Today?</button>
+        <button type="button" class="cat-pill" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runCommand('I got an eviction notice, what should I do?', 'text')" style="font-size:11.5px; padding:6px 11px;">⚖️ Eviction Defense</button>
+        <button type="button" class="cat-pill" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.runCommand('are there any events with childcare?', 'text')" style="font-size:11.5px; padding:6px 11px;">📅 Childcare Events</button>
       </div>
     </div>
 
@@ -224,7 +224,7 @@
     <div class="opensky-mode-option-list">
       <button type="button" class="opensky-mode-option" data-opensky-approval="risky_only" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.setApprovalMode('risky_only')">
         <strong>Risky Actions Only (Recommended)</strong>
-        <span>Runs navigation, search, and filters smoothly. Confirms courier dispatch, votes, ratings, RSVPs, raw # clicks, and deletes (click-only).</span>
+        <span>Runs navigation, search, and filters smoothly. Confirms courier dispatch, votes, ratings, RSVPs, and deletes (click-only).</span>
       </button>
       <button type="button" class="opensky-mode-option" data-opensky-approval="every_action" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.setApprovalMode('every_action')">
         <strong>Every Action</strong>
@@ -322,14 +322,6 @@
            autocomplete="off"
            onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendLocalAiMessage(); }"
            style="background:transparent; border:none; color:var(--text-white); font-size:14px; flex:1; min-width:0; outline:none; margin:0; padding:6px 0;">
-    <button type="button"
-            id="opensky-numbers-btn"
-            class="opensky-icon-btn"
-            title="Show numbered controls"
-            aria-label="Show numbered controls"
-            onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.toggleNumbersOverlay()">
-      #
-    </button>
     <button type="button"
             id="opensky-voice-btn"
             class="opensky-icon-btn"

@@ -27,8 +27,8 @@
         {
           id: 'wf-find-food',
           name: 'find-food',
-          description: 'Open Free Store, filter to Food, and number visible controls.',
-          steps: ['open free store', 'filter free store by food', 'show numbers'],
+          description: 'Open Free Store and filter to Food & Produce.',
+          steps: ['open free store', 'filter free store by food'],
           builtIn: true
         },
         {
@@ -41,16 +41,16 @@
         {
           id: 'wf-calfresh-packet',
           name: 'calfresh-packet',
-          description: 'Open Navigator paperwork auto-filler for CalFresh and point to Save PDF.',
-          steps: ['open navigator', 'open paperwork for CalFresh', 'point to Save Encrypted PDF'],
+          description: 'Open Navigator paperwork auto-filler for CalFresh and highlight Save PDF.',
+          steps: ['open navigator', 'open paperwork for CalFresh', 'highlight Save Encrypted PDF'],
           builtIn: true
         },
         {
           id: 'wf-weekend-events',
           name: 'weekend-events',
-          description: 'Open Calendar, search matching events, and number visible controls.',
+          description: 'Open Calendar and search matching community events.',
           placeholder: 'clinic',
-          steps: ['open calendar', 'search calendar for {input}', 'show numbers'],
+          steps: ['open calendar', 'search calendar for {input}'],
           builtIn: true
         }
       ];
@@ -192,10 +192,10 @@
           id: 'doc-opensky',
           title: 'Opensky App-Only Voice & Text Guide',
           category: 'Opensky Help',
-          tags: 'opensky skydive help commands show numbers dry run workflow privacy voice shortcut',
-          content: 'Opensky operates strictly inside the Member PWA and never touches your device or external cloud APIs. Try "show numbers", "click 3", "open free store; filter food", "find tenants union", "learn workflow my-flow", or press Ctrl+Space anywhere.',
-          actionLabel: 'Show Numbered Controls',
-          run: 'show numbers'
+          tags: 'opensky skydive help commands plain language natural dry run workflow privacy voice shortcut',
+          content: 'Opensky operates strictly inside the Member PWA using plain language — zero numbered overlays, zero device access, and zero external cloud APIs. Try "open basket and expand delivery updates", "show Saturday events", "open Fruitvale Hub", "set household size to 5", "where is the dispatch button?", or press Ctrl+Space anywhere.',
+          actionLabel: 'See What Opensky Can Do',
+          run: 'what can you do?'
         }
       ];
 
@@ -217,8 +217,6 @@
         running: false,
         floatingOpen: false,
         floatingDismissedResult: false,
-        numberedControls: [],
-        controlMap: new Map(),
         highlightRect: null,
         labelBanner: null,
         pointer: { x: 160, y: 160, visible: false, clicking: false, caption: '' },
@@ -333,6 +331,26 @@
         return true;
       }
 
+      function isControlInteractable(el) {
+        if (!el || !el.isConnected) return false;
+        if (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') return false;
+        if (el.closest('.hidden')) return false;
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity || '1') === 0) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width >= 12 && rect.height >= 12;
+      }
+
+      function getControlKind(el) {
+        const tag = (el.tagName || '').toLowerCase();
+        if (tag === 'select') return 'select';
+        if (tag === 'input' && (el.type || '').toLowerCase() === 'checkbox') return 'checkbox';
+        if (tag === 'input' && (el.type || '').toLowerCase() === 'radio') return 'radio';
+        if (tag === 'input' || tag === 'textarea') return 'input';
+        if (tag === 'button' || tag === 'a' || el.getAttribute('role') === 'button' || el.getAttribute('role') === 'tab') return 'button';
+        return tag;
+      }
+
       function getControlLabel(el) {
         const aria = (el.getAttribute('aria-label') || '').trim();
         if (aria) return aria;
@@ -344,8 +362,22 @@
           const id = el.getAttribute('id');
           if (id) {
             const labelEl = document.querySelector('label[for="' + CSS.escape(id) + '"]');
-            const txt = (labelEl && labelEl.textContent || '').trim();
+            const txt = (labelEl && labelEl.textContent || '').replace(/\s+/g, ' ').trim();
             if (txt) return txt;
+          }
+          const wrapLabel = el.closest && el.closest('label');
+          if (wrapLabel) {
+            const clone = wrapLabel.cloneNode(true);
+            clone.querySelectorAll('input, select, textarea').forEach(n => n.remove());
+            const txt = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+            if (txt) return txt;
+          }
+          if (el.parentElement) {
+            const parentLabel = el.parentElement.querySelector('label');
+            if (parentLabel && !parentLabel.contains(el)) {
+              const txt = (parentLabel.textContent || '').replace(/\s+/g, ' ').trim();
+              if (txt) return txt;
+            }
           }
           const name = (el.getAttribute('name') || '').trim();
           if (name) return name;
@@ -358,52 +390,40 @@
         const limit = maxControls || 60;
         const roots = getScopedRoots();
         const controls = [];
-        const elements = new Map();
         for (const root of roots) {
           const nodes = Array.from(root.querySelectorAll(CONTROL_SELECTOR));
           for (const el of nodes) {
             if (controls.length >= limit) break;
             if (isOpenskyUi(el) || !isControlVisible(el)) continue;
             const rect = el.getBoundingClientRect();
-            const index = controls.length + 1;
             controls.push({
-              index,
               label: getControlLabel(el),
               tag: el.tagName.toLowerCase(),
+              type: getControlKind(el),
               role: el.getAttribute('role') || el.tagName.toLowerCase(),
-              rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+              rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+              element: el
             });
-            elements.set(index, el);
           }
         }
-        return { controls, elements };
+        return { controls };
       }
 
-      function findControlByTarget(target, controlMap) {
-        const numMatch = typeof target === 'number'
-          ? target
-          : (/^\s*#?(\d+)\s*$/.test(String(target)) ? parseInt(String(target).replace(/[^0-9]/g, ''), 10) : null);
+      function findControlByTarget(target, preferredKinds) {
+        const rawQ = String(target || '').trim().toLowerCase();
+        if (!rawQ) return null;
+        const kindHint = Array.isArray(preferredKinds) ? preferredKinds : (preferredKinds ? [preferredKinds] : []);
+        const cleanQ = rawQ.replace(/\b(?:button|btn|toggle|checkbox|field|input|box|dropdown|select|menu|link|tab|pill)\b/gi, '').replace(/\s+/g, ' ').trim() || rawQ;
 
-        if (numMatch !== null) {
-          const map = (controlMap && controlMap.size > 0) ? controlMap : scanAppControls().elements;
-          const el = map.get(numMatch);
-          if (el && el.isConnected && !isOpenskyUi(el) && isControlVisible(el)) {
-            return { element: el, label: getControlLabel(el), index: numMatch };
-          }
-          return null;
-        }
-
-        const q = String(target || '').trim().toLowerCase();
-        if (!q) return null;
         const roots = getScopedRoots();
         const candidates = [];
         roots.forEach(root => {
           Array.from(root.querySelectorAll(CONTROL_SELECTOR)).forEach(el => {
-            if (!isOpenskyUi(el) && isControlVisible(el)) candidates.push(el);
+            if (!isOpenskyUi(el) && isControlInteractable(el)) candidates.push(el);
           });
         });
 
-        if (q === 'search' || q === 'search box' || q === 'filter') {
+        if (cleanQ === 'search' || rawQ === 'search box' || cleanQ === 'filter') {
           const searchInput = candidates.find(el => {
             if (el.tagName !== 'INPUT') return false;
             const blob = ((el.getAttribute('placeholder') || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('type') || '')).toLowerCase();
@@ -415,17 +435,27 @@
         let best = null;
         const activeTabEl = document.getElementById('member-tab-' + state.activeMemberTab);
         candidates.forEach(el => {
-          const lbl = getControlLabel(el).toLowerCase();
+          const label = getControlLabel(el);
+          const lbl = label.toLowerCase();
           if (!lbl) return;
+          const extra = ((el.getAttribute('placeholder') || '') + ' ' + (el.getAttribute('title') || '') + ' ' + (el.getAttribute('id') || '').replace(/[-_]/g, ' ')).toLowerCase();
           let score = 0;
-          if (lbl === q) score = 100;
-          else if (lbl.startsWith(q)) score = 75;
-          else if (lbl.includes(q)) score = 50;
-          else if (q.includes(lbl) && lbl.length >= 3) score = 30;
-          else return;
+          if (lbl === rawQ || lbl === cleanQ) score = 120;
+          else if (lbl.startsWith(cleanQ)) score = 90;
+          else if (lbl.includes(cleanQ)) score = 70;
+          else if (cleanQ.includes(lbl) && lbl.length >= 3) score = 45;
+          else {
+            const sem = scoreTitleMatch(cleanQ, lbl, extra);
+            if (sem > 0) score = Math.min(85, sem);
+          }
+          if (score === 0) return;
+
           if (el.closest('#pwa-event-rsvp-modal, #pwa-org-detail-modal, #pwa-profile-modal')) score += 20;
           else if (activeTabEl && activeTabEl.contains(el)) score += 10;
-          if (!best || score > best.score) best = { element: el, label: getControlLabel(el), score };
+          if (kindHint.length > 0 && kindHint.includes(getControlKind(el))) score += 15;
+          if (isControlVisible(el)) score += 5;
+
+          if (!best || score > best.score) best = { element: el, label, score };
         });
         return best;
       }
@@ -463,6 +493,23 @@
           return { ok: true };
         }
         return { ok: false, error: 'Control "' + getControlLabel(el) + '" is not editable.' };
+      }
+
+      function performDomToggleCheckbox(el, desired) {
+        if (!(el instanceof HTMLInputElement) || el.type !== 'checkbox') {
+          return { ok: false, error: 'Control "' + getControlLabel(el) + '" is not a checkbox.' };
+        }
+        if (!el.isConnected || isOpenskyUi(el)) {
+          return { ok: false, error: 'Checkbox is outside the Member PWA scope.' };
+        }
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        const nextChecked = typeof desired === 'boolean' ? desired : !el.checked;
+        el.checked = nextChecked;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        if ((el.id === 'chk-steps' || el.id === 'chk-wait') && typeof window.syncHandoffNotes === 'function') {
+          window.syncHandoffNotes();
+        }
+        return { ok: true, checked: el.checked };
       }
 
       function performDomSelect(el, optionText) {
@@ -508,20 +555,6 @@
       }
 
       /* ---------------- VISUAL OVERLAY RENDERING ---------------- */
-      function renderNumbersLayer() {
-        const layer = document.getElementById('opensky-numbers-layer');
-        if (!layer) return;
-        if (!isMemberRoleActive() || state.numberedControls.length === 0) {
-          layer.innerHTML = '';
-          layer.classList.add('hidden');
-          return;
-        }
-        layer.innerHTML = state.numberedControls.map(c => (
-          '<span class="opensky-num-badge" style="left:' + Math.max(10, Math.round(c.rect.left)) + 'px; top:' + Math.max(10, Math.round(c.rect.top)) + 'px;">' + c.index + '</span>'
-        )).join('');
-        layer.classList.remove('hidden');
-      }
-
       function renderHighlightAndPointer() {
         const box = document.getElementById('opensky-highlight-box');
         if (box) {
@@ -588,16 +621,6 @@
         }
       }
 
-      function showNumbers() {
-        if (!isMemberRoleActive()) return 0;
-        const scan = scanAppControls(60);
-        state.numberedControls = scan.controls;
-        state.controlMap = scan.elements;
-        renderNumbersLayer();
-        syncUiChrome();
-        return scan.controls.length;
-      }
-
       function clearLabelBanner() {
         state.labelBanner = null;
         renderHighlightAndPointer();
@@ -605,29 +628,17 @@
       }
 
       function clearOverlay() {
-        state.numberedControls = [];
-        state.controlMap = new Map();
         state.highlightRect = null;
         state.labelBanner = null;
         state.pointer = { x: 160, y: 160, visible: false, clicking: false, caption: '' };
-        renderNumbersLayer();
         renderHighlightAndPointer();
         syncUiChrome();
-      }
-
-      function toggleNumbersOverlay() {
-        if (state.numberedControls.length > 0) {
-          clearOverlay();
-        } else {
-          const count = showNumbers();
-          notify('Numbered ' + count + ' visible Member PWA controls. Try "click 1" or "type ... into 2".');
-        }
       }
 
       /* ---------------- UI SYNC ---------------- */
       function syncUiChrome() {
         const memberActive = isMemberRoleActive();
-        const hasOverlay = state.numberedControls.length > 0 || !!state.highlightRect || !!state.labelBanner;
+        const hasOverlay = !!state.highlightRect || !!state.labelBanner;
 
         // Topbar dot
         const dot = document.getElementById('member-opensky-status-dot');
@@ -657,16 +668,14 @@
           modePill.classList.toggle('is-every-action', am === 'every_action');
         }
 
-        // Run / Stop / Numbers / Voice buttons
-        [['opensky-submit-btn', 'opensky-stop-btn', 'opensky-numbers-btn', 'opensky-voice-btn'],
-         ['opensky-float-submit-btn', 'opensky-float-stop-btn', 'opensky-float-numbers-btn', 'opensky-float-voice-btn']].forEach(ids => {
+        // Run / Stop / Voice buttons
+        [['opensky-submit-btn', 'opensky-stop-btn', 'opensky-voice-btn'],
+         ['opensky-float-submit-btn', 'opensky-float-stop-btn', 'opensky-float-voice-btn']].forEach(ids => {
           const sub = document.getElementById(ids[0]);
           const stp = document.getElementById(ids[1]);
-          const num = document.getElementById(ids[2]);
-          const mic = document.getElementById(ids[3]);
+          const mic = document.getElementById(ids[2]);
           if (sub) sub.classList.toggle('hidden', state.running);
           if (stp) stp.classList.toggle('hidden', !state.running);
-          if (num) num.classList.toggle('is-active', state.numberedControls.length > 0);
           if (mic) mic.classList.toggle('is-listening', state.listening);
         });
 
@@ -880,7 +889,7 @@
           : '100% Local';
 
         box.innerHTML = [
-          ['Controls Scanned', controls + ' visible'],
+          ['Member Controls', controls + ' ready'],
           ['Web Speech API', speechOk ? 'Supported' : 'Text Only'],
           ['Free Store Items', itemsCount + ' indexed'],
           ['Collectives', orgsCount + ' indexed'],
@@ -944,10 +953,10 @@
         if (!isAllowedLocalUrl(baseUrl)) {
           throw new Error('Local-only AI policy violation: only localhost / 127.0.0.1 / ::1 endpoints are permitted.');
         }
-        const controls = scanAppControls(35).controls.map(c => '#' + c.index + ' ' + c.label).join(', ');
+        const controls = scanAppControls(35).controls.map(c => c.label + ' (' + c.role + ')').join(', ');
         const headers = { 'Content-Type': 'application/json' };
         if (state.settings.customApiKey) headers.Authorization = 'Bearer ' + state.settings.customApiKey;
-        const sysPrompt = 'You are Opensky, an app-scoped assistant for The Common Need Member PWA. Respond ONLY with a JSON array of action objects chosen from: navigate_tab (tab: 1|2|3|4|5|6), filter_store_category (category), search_free_store (query), filter_collectives_category (category), search_collectives (query), search_calendar (query), show_numbers, hide_numbers, click_control (target), type_into (target, text), scroll (direction: up|down|top|bottom), label (text), app_summary, search_app (query). Never suggest OS or device actions. Active controls: ' + controls + '. Relevant doc titles: ' + docs.map(d => d.title).join(', ');
+        const sysPrompt = 'You are Opensky, an app-scoped assistant for The Common Need Member PWA. Respond ONLY with a JSON array of action objects chosen from: navigate_tab (tab: 1|2|3|4|5|6), filter_store_category (category), search_free_store (query), filter_collectives_category (category), search_collectives (query), sort_collectives (sortBy: featured|rating|distance|events), open_collective (query, modalTab), switch_org_modal_tab (modalTab: goods|events|reviews|about), toggle_delivery_updates (desired), simulate_delivery_stop (stopNum), adjust_basket_qty (query, delta|exactQty), toggle_handoff_flag (flag: steps|wait, desired), dispatch_courier, filter_calendar (value), switch_calendar_view (mode: list|grid), search_calendar (query), rsvp_event (query, partySize, childcare, ada, interp), open_paperwork (query, householdSize, language), close_paperwork, open_profile, close_modal, clear_overlay, click_control (target), type_into (target, text), select_option (target, option), toggle_control (target, desired), scroll (direction: up|down|top|bottom), label (text), app_summary, search_app (query). Never suggest OS or device actions or numbered controls. Active controls: ' + controls + '. Relevant doc titles: ' + docs.map(d => d.title).join(', ');
         const res = await fetch(baseUrl + '/chat/completions', {
           method: 'POST',
           headers,
@@ -968,9 +977,14 @@
         const parsed = match ? JSON.parse(match[0]) : [];
         const allowedTypes = new Set([
           'navigate_tab', 'filter_store_category', 'search_free_store',
-          'filter_collectives_category', 'search_collectives', 'search_calendar',
-          'show_numbers', 'hide_numbers', 'click_control', 'type_into',
-          'scroll', 'label', 'app_summary', 'search_app'
+          'filter_collectives_category', 'search_collectives', 'sort_collectives',
+          'open_collective', 'switch_org_modal_tab', 'browse_collective_items',
+          'toggle_delivery_updates', 'simulate_delivery_stop', 'adjust_basket_qty',
+          'toggle_handoff_flag', 'dispatch_courier', 'filter_calendar',
+          'switch_calendar_view', 'search_calendar', 'rsvp_event',
+          'open_paperwork', 'close_paperwork', 'open_profile', 'close_modal',
+          'clear_overlay', 'click_control', 'type_into', 'select_option',
+          'toggle_control', 'scroll', 'label', 'app_summary', 'search_app'
         ]);
         return Array.isArray(parsed) ? parsed.filter(a => a && allowedTypes.has(a.type)) : [];
       }
@@ -1166,7 +1180,17 @@
           instanceName: inst.name || 'East Oakland Local Node'
         };
 
-        return { storeItems, collectives, events, rsvps: Object.values(rsvpMap), basket: { rows: basketRows, totalQty, porchSteps, wait60s }, ballots, profile };
+        const deliveryBody = document.getElementById('basket-delivery-updates-body');
+        const delivery = {
+          shiftCode: (document.getElementById('banner-shift-code') && document.getElementById('banner-shift-code').textContent || '').trim(),
+          headline: (document.getElementById('banner-window-headline') && document.getElementById('banner-window-headline').textContent || '').trim(),
+          windowTitle: (document.getElementById('expanded-window-title') && document.getElementById('expanded-window-title').textContent || '').trim(),
+          stopsAway: (document.getElementById('expanded-stops-away') && document.getElementById('expanded-stops-away').textContent || '').trim(),
+          handoffNote: (document.getElementById('live-handoff-note') && document.getElementById('live-handoff-note').textContent || '').trim(),
+          expanded: !!(deliveryBody && !deliveryBody.classList.contains('hidden'))
+        };
+
+        return { storeItems, collectives, events, rsvps: Object.values(rsvpMap), basket: { rows: basketRows, totalQty, porchSteps, wait60s }, delivery, ballots, profile };
       }
 
       function shortLabel(text, maxWords) {
@@ -1204,12 +1228,30 @@
               { label: 'Free Store & Basket', text: '"Do you have any ADA walkers or N95 masks?", "Add sourdough bread and garden seeds to my basket", "What is in my basket?"' },
               { label: 'Collectives & Events', text: '"Which collective is highest rated?", "What are the hours for Fruitvale Hub?", "Are there events with childcare?"' },
               { label: 'Forms & Rights', text: '"I got an eviction notice — what do I do?", "Help me fill out CalFresh paperwork for a household of 4 in Spanish"' },
-              { label: 'App Controls', text: '"Show numbers", "Take me to collectives and sort by nearest", "Sign me up for Harvest Dinner for 2 with childcare"' }
+              { label: 'App Controls', text: '"Open basket and expand delivery updates", "Take me to collectives and sort by nearest", "Show Saturday events", "Sign me up for Harvest Dinner for 2 with childcare"' }
             ],
             cards: [
               { title: 'What is in my basket?', badge: 'Basket', run: 'what is in my basket?' },
               { title: 'Highest-rated collectives', badge: 'Collectives', run: 'which collective is the highest rated?' },
               { title: 'Events with childcare', badge: 'Calendar', run: 'are there any events with childcare?' }
+            ]
+          };
+        }
+
+        // 1b. Retired numbered-controls prompt -> friendly plain-language guidance
+        if (/^(?:show\s+numbers|numbers|number(?:ed)?\s+controls?|label\s+controls?)[?!.\s]*$/i.test(raw) || /\b(?:numbered?\s+controls?|show\s+numbers)\b/i.test(lower)) {
+          return {
+            engine: 'local_qa',
+            summary: 'Numbered controls have been removed — you can control the entire Member PWA directly using plain language.',
+            bullets: [
+              { label: 'Basket & Delivery', text: '"Open basket and expand delivery updates", "Turn off wait 60 seconds at door", "Set collard greens quantity to 3", "Simulate stop 2"' },
+              { label: 'Free Store & Collectives', text: '"Show me medical supplies", "Open Fruitvale Hub", "Switch to events tab", "Select 4 stars", "Tag accessible"' },
+              { label: 'Calendar & Paperwork', text: '"Open calendar and switch to grid view", "Show Saturday events", "Set household size to 5", "Where is the dispatch button?"' }
+            ],
+            cards: [
+              { title: 'Expand Delivery Updates', badge: 'Basket', run: 'open basket and expand delivery updates' },
+              { title: 'Show Saturday Events', badge: 'Calendar', run: 'show Saturday events' },
+              { title: 'What can you do?', badge: 'Guide', run: 'what can you do?' }
             ]
           };
         }
@@ -1349,6 +1391,26 @@
             cards: [
               { title: 'Open Basket', badge: 'Tab 2', run: 'open basket' },
               { title: 'Dispatch Volunteer Courier', badge: 'Deliver', run: 'dispatch delivery' }
+            ]
+          };
+        }
+
+        // 4b. Live Delivery Status / Tracking Q&A
+        if (/\b(?:where\s+is\s+my\s+delivery|delivery\s+status|track\s+(?:my\s+)?delivery|delivery\s+window|delivery\s+update|stops?\s+away|eta)\b/i.test(lower)) {
+          const d = snapshot.delivery || {};
+          const bullets = [];
+          if (d.headline) bullets.push({ label: 'Current Window', text: d.headline });
+          if (d.shiftCode) bullets.push({ label: 'Batch / Shift', text: d.shiftCode });
+          if (d.stopsAway) bullets.push({ label: 'Route Progress', text: d.stopsAway });
+          if (d.handoffNote) bullets.push({ label: 'Handoff Notes', text: d.handoffNote });
+          return {
+            engine: 'local_qa',
+            summary: d.windowTitle || d.headline || 'Here is your latest Member delivery status:',
+            bullets: bullets.length ? bullets : [{ label: 'Status', text: 'Open your Care Basket to inspect live delivery details and simulate Stop #2.' }],
+            cards: [
+              { title: 'Expand Delivery Updates', badge: 'Track', run: 'expand delivery updates' },
+              { title: 'Simulate Stop #2', badge: 'Recalc', run: 'simulate stop 2' },
+              { title: 'Open Basket', badge: 'Tab 2', run: 'open basket' }
             ]
           };
         }
@@ -1718,7 +1780,7 @@
       }
 
       /* ---------------- TIER 1: NATURAL-LANGUAGE COMMAND CHAIN & PARSER ---------------- */
-      const CHAIN_VERBS_RE = /^(?:open|go|navigate|jump|switch|take\s+me|bring\s+me|pull\s+up|filter|search|sort|show|hide|clear|reset|click|press|tap|type|select|scroll|add|put|order|get\s+me|remove|delete|drop|empty|rate|give|rsvp|sign\s+me\s+up|reserve|vote|support|dispatch|deliver|request|checkout|send|toggle|enable|disable|turn\s+(?:on|off)|check|uncheck|point|highlight|label|expect|close|dismiss|cancel|update|set|change|fill|save|generate)\b/i;
+      const CHAIN_VERBS_RE = /^(?:open|go|navigate|jump|switch|take\s+me|bring\s+me|pull\s+up|filter|search|sort|show|hide|clear|reset|click|press|tap|type|select|scroll|add|put|order|get\s+me|remove|delete|drop|empty|rate|give|rsvp|sign\s+me\s+up|reserve|vote|support|dispatch|deliver|request|checkout|send|toggle|enable|disable|turn\s+(?:on|off)|check|uncheck|point|highlight|label|expect|close|dismiss|cancel|update|set|change|fill|save|generate|expand|collapse|track|simulate|confirm|decrease|reduce|minus|increase|bump|choose|enter|tag|browse|start|apply|download|edit|back|new)\b/i;
 
       function stripConversationalPrefix(raw) {
         let s = String(raw || '').trim();
@@ -1802,7 +1864,9 @@
         if (map[lower]) return map[lower];
         const keys = Object.keys(map).sort((a, b) => b.length - a.length);
         for (const k of keys) {
-          if (lower === k || lower.includes(k)) return map[k];
+          if (lower === k) return map[k];
+          const re = new RegExp('(?:^|\\b)' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|\\b)', 'i');
+          if (re.test(lower)) return map[k];
         }
         return null;
       }
@@ -1869,13 +1933,19 @@
         return single ? [single] : null;
       }
 
+      function isModalVisible(id) {
+        const el = document.getElementById(id);
+        return !!(el && !el.classList.contains('hidden'));
+      }
+
       function parseSingleAction(segment, contextTab, snapshot) {
         const raw = segment.trim();
         const lower = raw.toLowerCase();
+        const orgModalOpen = isModalVisible('pwa-org-detail-modal');
+        const rsvpModalOpen = isModalVisible('pwa-event-rsvp-modal');
 
-        // Overlay / DOM primitives
-        if (/^(show\s+numbers|numbers|number\s+controls|label\s+controls)$/.test(lower)) return { type: 'show_numbers' };
-        if (/^(hide\s+numbers|clear\s+numbers|clear\s+overlay|clear\s+labels|hide\s+overlay)$/.test(lower)) return { type: 'hide_numbers' };
+        // Overlay / visual primitives (no numbered controls)
+        if (/^(hide\s+numbers|clear\s+numbers|clear\s+overlay|clear\s+labels|hide\s+overlay|clear\s+highlight|hide\s+highlight|hide\s+banner)$/.test(lower)) return { type: 'clear_overlay' };
         if (/^(?:reset|clear)\s+filters?$|^show\s+all(?:\s+categories|\s+items|\s+collectives|\s+events)?$/.test(lower)) {
           return { type: 'reset_filters', tab: contextTab || state.activeMemberTab };
         }
@@ -1887,39 +1957,105 @@
         let m;
         if ((m = /^label\s+(.+)$/i.exec(raw))) return { type: 'label', text: stripQuotes(m[1]) };
         if ((m = /^expect\s+(.+)$/i.exec(raw))) return { type: 'expect_page', text: stripQuotes(m[1]) };
-        if ((m = /^(?:point|highlight)\s+(?:to|at)?\s*(.+)$/i.exec(raw))) {
-          const tgt = stripQuotes(m[1]);
-          return { type: 'point_control', target: /^#?\d+$/.test(tgt) ? parseInt(tgt.replace('#', ''), 10) : tgt };
+
+        // Opensky self-controls
+        if (/^(?:open|show|go\s+to)\s+(?:opensky\s+)?workflows?$/.test(lower)) return { type: 'opensky_control', subTab: 'workflows' };
+        if (/^(?:open|show|go\s+to)\s+(?:opensky\s+)?settings?$/.test(lower)) return { type: 'opensky_control', subTab: 'settings' };
+        if (/^(?:open|show|go\s+to)\s+(?:opensky\s+)?agent(?:\s+console|\s+tab)?$/.test(lower)) return { type: 'opensky_control', subTab: 'agent' };
+        if (/^(?:turn\s+on|enable|switch\s+to)\s+dry[\s-]*run(?:\s+mode|\s+guide)?$/.test(lower)) return { type: 'opensky_control', approvalMode: 'dry_run' };
+        if (/^(?:turn\s+off|disable)\s+dry[\s-]*run(?:\s+mode|\s+guide)?$/.test(lower)) return { type: 'opensky_control', approvalMode: 'risky_only' };
+        if ((m = /^(?:set|change|switch)\s+approval\s+mode\s+(?:to\s+)?(risky(?:\s+only|\s+actions)?|every\s+action|all\s+actions|dry[\s-]*run(?:\s+guide)?)$/i.exec(raw))) {
+          const v = m[1].toLowerCase();
+          const mode = /dry/.test(v) ? 'dry_run' : (/every|all/.test(v) ? 'every_action' : 'risky_only');
+          return { type: 'opensky_control', approvalMode: mode };
         }
-        if ((m = /^type\s+["']([^"']+)["']\s+into\s+(.+)$/i.exec(raw))) {
-          const tgt = stripQuotes(m[2]);
-          return { type: 'type_into', text: m[1], target: /^#?\d+$/.test(tgt) ? parseInt(tgt.replace('#', ''), 10) : tgt };
+        if ((m = /^(?:change|set)\s+voice\s+language\s+(?:to\s+)?(english|spanish|español|chinese|mandarin|vietnamese|en-us|es-us|zh-cn|vi-vn)$/i.exec(raw))) {
+          const v = m[1].toLowerCase();
+          const code = /span|espa|es-/.test(v) ? 'es-US' : (/chin|mand|zh-/.test(v) ? 'zh-CN' : (/viet|vi-/.test(v) ? 'vi-VN' : 'en-US'));
+          return { type: 'opensky_control', voiceLanguage: code };
         }
-        if ((m = /^select\s+["']?([^"']+?)["']?\s+in\s+(.+)$/i.exec(raw))) {
-          const tgt = stripQuotes(m[2]);
-          return { type: 'select_option', option: m[1].trim(), target: /^#?\d+$/.test(tgt) ? parseInt(tgt.replace('#', ''), 10) : tgt };
-        }
-        if ((m = /^(?:click|press|tap)\s+(.+)$/i.exec(raw))) {
-          const tgt = stripQuotes(m[1]);
-          return { type: 'click_control', target: /^#?\d+$/.test(tgt) ? parseInt(tgt.replace('#', ''), 10) : tgt };
+        if (/^(?:new\s+session|reset\s+session|start\s+over)$/.test(lower)) return { type: 'opensky_control', op: 'reset_session' };
+        if (/^(?:clear\s+chat|clear\s+history|clear\s+activity)$/.test(lower)) return { type: 'opensky_control', op: 'clear_trace' };
+        if (/^(?:hide\s+opensky|close\s+opensky(?:\s+bar)?|hide\s+floating\s+bar)$/.test(lower)) return { type: 'opensky_control', op: 'close_floating' };
+
+        // Member navigation dropdown menu
+        if (/^(?:open|show)\s+(?:the\s+)?(?:nav(?:igation)?\s+)?menu$/.test(lower)) return { type: 'toggle_nav_menu', desired: true };
+        if (/^(?:close|hide)\s+(?:the\s+)?(?:nav(?:igation)?\s+)?menu$/.test(lower)) return { type: 'toggle_nav_menu', desired: false };
+        if (/^toggle\s+(?:the\s+)?(?:nav(?:igation)?\s+)?menu$/.test(lower)) return { type: 'toggle_nav_menu' };
+
+        // Delivery Updates banner & Stop simulation
+        if (/^(?:expand|open|show)\s+(?:the\s+)?delivery\s+(?:updates?|details|tracking)$/.test(lower)) return { type: 'toggle_delivery_updates', desired: true };
+        if (/^(?:collapse|hide|close)\s+(?:the\s+)?delivery\s+(?:updates?|details|tracking)$/.test(lower)) return { type: 'toggle_delivery_updates', desired: false };
+        if (/^toggle\s+(?:the\s+)?delivery\s+(?:updates?|details)$/.test(lower)) return { type: 'toggle_delivery_updates' };
+        if (/^(?:simulate(?:\s+volunteer)?(?:\s+confirming)?\s+stop\s*(?:#|number\s*)?2|confirm\s+stop\s*(?:#|number\s*)?2|recalculate\s+(?:delivery\s+)?window|update\s+delivery\s+window)$/.test(lower)) {
+          return { type: 'simulate_delivery_stop', stopNum: 2 };
         }
 
         // Modals & Account
-        if (/^(open\s+profile|my\s+profile|account|profile\s+modal)$/.test(lower)) return { type: 'open_profile' };
-        if (/^(close\s+modal|close\s+dialog|dismiss\s+modal|close\s+popup)$/.test(lower)) return { type: 'close_modal' };
-        if (/^(toggle|open|show)\s+delivery\s+updates?$/.test(lower)) return { type: 'toggle_delivery_updates' };
+        if (/^(open\s+(?:my\s+)?profile|open\s+(?:my\s+)?account|edit\s+profile|my\s+profile|account|profile\s+modal)$/.test(lower)) return { type: 'open_profile' };
+        if (/^(close\s+profile|close\s+modal|close\s+dialog|dismiss\s+modal|close\s+popup)$/.test(lower)) return { type: 'close_modal' };
         if (/^(sign\s+out|log\s+out|logout)$/.test(lower)) return { type: 'sign_out' };
         if ((m = /^(?:update|set|change)\s+(?:my\s+)?(?:address|zip(?:\s+code)?)\s+(?:to\s+)?(.+)$/i.exec(raw))) {
           return { type: 'update_address', address: stripQuotes(m[1]) };
         }
 
-        // Calendar view & rich RSVP slot extraction
-        if (/^(calendar\s+grid|grid\s+view|switch\s+to\s+grid|month\s+view)$/.test(lower)) return { type: 'switch_calendar_view', mode: 'grid' };
-        if (/^(calendar\s+list|list\s+view|switch\s+to\s+list)$/.test(lower)) return { type: 'switch_calendar_view', mode: 'list' };
-        if (/^(my\s+rsvps?|list\s+my\s+rsvps?|show\s+my\s+rsvps?)$/.test(lower)) return { type: 'list_my_rsvps' };
-        if (/^(upcoming\s+events?|list\s+events?)$/.test(lower)) return { type: 'list_upcoming_events' };
+        // Collective Detail Modal controls
+        if ((m = /^(?:switch\s+to|go\s+to|open|show|view)\s+(?:the\s+)?(goods(?:\s+and\s+services)?|services|events|reviews|rate(?:\s+and\s+reviews)?|about)\s+tab$/i.exec(raw)) ||
+            (orgModalOpen && (m = /^(?:switch\s+to|show|view|open)\s+(?:the\s+)?(goods(?:\s+and\s+services)?|services|events|reviews|rate(?:\s+and\s+reviews)?|about)$/i.exec(raw)))) {
+          const v = m[1].toLowerCase();
+          const mt = /review|rate/.test(v) ? 'reviews' : (/event/.test(v) ? 'events' : (/about/.test(v) ? 'about' : 'goods'));
+          return { type: 'switch_org_modal_tab', modalTab: mt };
+        }
+        if (orgModalOpen && /^(?:rate\s+this\s+collective|leave\s+a\s+review)$/.test(lower)) return { type: 'switch_org_modal_tab', modalTab: 'reviews' };
+        if (/^(?:view|browse)\s+(?:their\s+)?(?:items?\s+)?in\s+(?:the\s+)?free\s+store$|^browse\s+their\s+items$/.test(lower)) return { type: 'browse_collective_items' };
+        if ((m = /^(?:select|set(?:\s+rating\s+to)?|choose)\s+(\d)\s*stars?$/i.exec(raw))) {
+          return { type: 'set_org_star_rating', score: Math.max(1, Math.min(5, parseInt(m[1], 10))) };
+        }
+        if ((m = /^tag\s+(.+)$/i.exec(raw)) && orgModalOpen) {
+          return { type: 'toggle_org_rating_tag', tag: stripQuotes(m[1]), desired: true };
+        }
+        if ((m = /^(?:untag|remove\s+tag)\s+(.+)$/i.exec(raw)) && orgModalOpen) {
+          return { type: 'toggle_org_rating_tag', tag: stripQuotes(m[1]), desired: false };
+        }
+        if ((m = /^(?:set|change)\s+(?:review\s+)?(alias|name|comment|review)\s+(?:to\s+)?(.+)$/i.exec(raw)) && orgModalOpen) {
+          return { type: 'set_org_rating_field', field: /alias|name/i.test(m[1]) ? 'alias' : 'comment', value: stripQuotes(m[2]) };
+        }
+        if (/^submit\s+(?:this\s+|my\s+)?(?:rating|review)$/.test(lower)) return { type: 'submit_org_rating' };
+
+        // Calendar view, filters & RSVP modal
+        if (/^(?:calendar\s+grid|grid\s+view|switch\s+to\s+(?:calendar|grid|month)(?:\s+view)?|month\s+view)$/.test(lower)) return { type: 'switch_calendar_view', mode: 'grid' };
+        if (/^(?:calendar\s+list|list\s+view|switch\s+to\s+list(?:\s+view)?)$/.test(lower)) return { type: 'switch_calendar_view', mode: 'list' };
+        if (/^(?:my\s+rsvps?|list\s+my\s+rsvps?|show\s+my\s+rsvps?)$/.test(lower)) return { type: 'list_my_rsvps' };
+        if (/^(?:upcoming\s+events?|list\s+events?)$/.test(lower)) return { type: 'list_upcoming_events' };
+        if (/^(?:show\s+)?(?:full\s+month|all\s+dates|entire\s+month)$/.test(lower)) return { type: 'filter_calendar', value: 'all' };
+        if ((m = /^show\s+(?:me\s+)?events?\s+(?:on|for)\s+(.+)$/i.exec(raw))) return { type: 'filter_calendar', value: stripQuotes(m[1]) };
+        if ((m = /^show\s+(?:me\s+)?events?\s+(?:at|hosted\s+by|from)\s+(.+)$/i.exec(raw))) return { type: 'filter_calendar', value: stripQuotes(m[1]) };
+        if ((m = /^show\s+(?:me\s+)?(tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|nov\s+\d+)\s+events?$/i.exec(raw))) {
+          return { type: 'filter_calendar', value: m[1].trim() };
+        }
+        if ((m = /^show\s+(?:me\s+)?(political\s+education|political\s+ed|popular\s+ed|food|garden|legal(?:\s+aid)?|housing|health|medical|mental\s+health|youth|arts|education|labor|advocacy|faith|sanctuary)\s+events?$/i.exec(raw))) {
+          return { type: 'filter_calendar', value: m[1].trim() };
+        }
         if ((m = /^search\s+calendar\s+(?:for\s+)?(.+)$/i.exec(raw))) return { type: 'search_calendar', query: stripQuotes(m[1]) };
         if ((m = /^filter\s+calendar\s+(?:by\s+)?(.+)$/i.exec(raw))) return { type: 'filter_calendar', value: stripQuotes(m[1]) };
+        if ((m = /^(?:show|open|view)\s+(?:my\s+)?(?:qr\s+)?(?:pass|rsvp)\s+(?:for\s+)?(.+)$/i.exec(raw))) {
+          return { type: 'open_event_pass', query: stripQuotes(m[1]) };
+        }
+        if (rsvpModalOpen) {
+          if (/^cancel\s+(?:this\s+|my\s+)?rsvp$/.test(lower)) return { type: 'cancel_active_rsvp' };
+          if (/^confirm\s+(?:this\s+|my\s+)?rsvp$/.test(lower)) return { type: 'confirm_rsvp_modal' };
+          if ((m = /^(?:set|change)\s+(?:party\s+|rsvp\s+)?spots?\s+(?:to\s+)?(\d+)$/i.exec(raw))) {
+            return { type: 'set_rsvp_modal_field', field: 'spots', value: parseInt(m[1], 10) };
+          }
+          if ((m = /^(?:set|add)\s+(?:rsvp\s+)?notes?\s+(?:to\s+)?(.+)$/i.exec(raw))) {
+            return { type: 'set_rsvp_modal_field', field: 'notes', value: stripQuotes(m[1]) };
+          }
+          if ((m = /^(?:(check|enable|turn\s+on)|(uncheck|disable|turn\s+off)|(toggle))\s+(?:the\s+)?(child\s*care|ada(?:\s+seating)?|interpretation|language\s+interpretation)$/i.exec(raw))) {
+            const desired = m[1] ? true : (m[2] ? false : undefined);
+            const fl = /child/i.test(m[4]) ? 'childcare' : (/ada/i.test(m[4]) ? 'ada' : 'interp');
+            return { type: 'set_rsvp_modal_field', field: fl, desired };
+          }
+        }
         if ((m = /^cancel\s+(?:my\s+)?rsvp\s+(?:for\s+)?(.+)$/i.exec(raw))) return { type: 'cancel_event_rsvp', query: stripQuotes(m[1]) };
         if ((m = /^(?:rsvp(?:\s+me)?|sign\s+me\s+up|reserve(?:\s+\d+\s+spots?)?)\s+(?:to|for)\s+(.+)$/i.exec(raw))) {
           const rest = m[1].trim();
@@ -1940,30 +2076,61 @@
           return { type: 'rsvp_event', query: stripQuotes(cleanQuery || rest), partySize, childcare, ada, interp };
         }
 
-        // Basket actions (explicit on/off flags, remove, dispatch)
-        if (/^(view\s+basket|show\s+basket|open\s+basket|my\s+basket)$/.test(lower)) return { type: 'view_basket' };
-        if (/^(dispatch\s+(?:delivery|courier)|submit\s+delivery|deliver\s+(?:my\s+)?basket|request\s+(?:free\s+)?delivery|send\s+(?:a\s+)?courier|checkout(?:\s+basket)?|send\s+basket)$/.test(lower)) {
+        // Basket actions (qty exact/delta, explicit on/off handoff flags, remove, dispatch)
+        if (/^(?:view\s+basket|show\s+basket|open\s+basket|my\s+basket)$/.test(lower)) return { type: 'view_basket' };
+        if (/^(?:add\s+more(?:\s+items)?|browse\s+more(?:\s+items)?)$/.test(lower)) return { type: 'navigate_tab', tab: 1, label: 'Free Store' };
+        if (/^(?:dispatch\s+(?:delivery|courier|volunteer\s+care\s+courier)|submit\s+delivery|deliver\s+(?:my\s+)?(?:basket|order)|place\s+(?:my\s+)?order|request\s+(?:free\s+)?(?:delivery|courier)|send\s+(?:a\s+)?courier|checkout(?:\s+basket)?|send\s+basket)$/.test(lower)) {
           return { type: 'dispatch_courier' };
         }
-        if (/^(clear\s+basket|empty\s+basket|remove\s+all\s+basket\s+items)$/.test(lower)) return { type: 'clear_basket' };
+        if (/^(?:clear\s+basket|empty\s+basket|remove\s+all\s+basket\s+items)$/.test(lower)) return { type: 'clear_basket' };
+        if ((m = /^(?:set|change)\s+(?:the\s+)?(?:qty|quantity)\s+(?:of|for)\s+(.+?)\s+(?:to|=)\s*(\d+)$/i.exec(raw)) ||
+            (m = /^(?:set|change)\s+(?:the\s+)?(.+?)\s+(?:qty|quantity)\s+(?:to|=)\s*(\d+)$/i.exec(raw))) {
+          return { type: 'adjust_basket_qty', query: stripQuotes(m[1]), exactQty: parseInt(m[2], 10) };
+        }
+        if ((m = /^(?:decrease|reduce|minus|one\s+less|fewer)\s+(?:the\s+)?(.+?)(?:\s+qty|\s+quantity)?$/i.exec(raw))) {
+          return { type: 'adjust_basket_qty', query: stripQuotes(m[1]), delta: -1 };
+        }
+        if ((m = /^(?:increase|add\s+one(?:\s+more)?|bump)\s+(?:the\s+)?(.+?)(?:\s+qty|\s+quantity)?$/i.exec(raw)) && !/\b(?:basket|cart|bag)\b/i.test(m[1])) {
+          return { type: 'adjust_basket_qty', query: stripQuotes(m[1]), delta: 1 };
+        }
+        if (/^(?:don'?t|do\s+not)\s+wait(?:\s+60s?|\s+60\s+seconds?)?(?:\s+at\s+(?:the\s+)?door)?$|^no\s+mobility\s+wait$/.test(lower)) {
+          return { type: 'toggle_handoff_flag', flag: 'wait', desired: false };
+        }
+        if (/^(?:no\s+porch\s+steps|don'?t\s+bring\s+(?:up\s+)?porch\s+steps)$/.test(lower)) {
+          return { type: 'toggle_handoff_flag', flag: 'steps', desired: false };
+        }
+        if ((m = /^(?:(turn\s+on|enable|check)|(turn\s+off|disable|uncheck)|(toggle))\s+(?:the\s+)?(bring\s+up\s+porch\s+steps(?:\s+to\s+door)?|porch(?:\s+steps)?|steps\s+to\s+door|wait\s+60\s*seconds?(?:\s+at\s+(?:the\s+)?door)?|wait\s*60s?(?:\s+at\s+(?:the\s+)?door)?|wait\s+at\s+(?:the\s+)?door|mobility\s+wait)$/i.exec(raw))) {
+          const desired = m[1] ? true : (m[2] ? false : undefined);
+          return { type: 'toggle_handoff_flag', flag: /porch|steps/i.test(m[4]) ? 'steps' : 'wait', desired };
+        }
         if ((m = /^(?:remove|delete|take|drop)\s+(.+?)\s+(?:from|out\s+of)\s+(?:my\s+)?(?:basket|cart|bag)$/i.exec(raw))) {
           return { type: 'remove_basket_item', query: stripQuotes(m[1]) };
         }
-        if ((m = /^(?:(turn\s+on|enable|check)|(turn\s+off|disable|uncheck)|(toggle))\s+(?:the\s+)?(porch(?:\s+steps)?|bring\s+up\s+porch\s+steps|wait(?:\s+60s?)?|mobility\s+wait)$/i.exec(raw))) {
-          const desired = m[1] ? true : (m[2] ? false : undefined);
-          return { type: 'toggle_handoff_flag', flag: m[4].toLowerCase().includes('porch') ? 'steps' : 'wait', desired };
-        }
-        if ((m = /^(?:increase|add\s+one|bump)\s+(.+?)(?:\s+qty|\s+quantity)?$/i.exec(raw)) && !lower.includes('basket')) {
-          return { type: 'adjust_basket_qty', query: stripQuotes(m[1]), delta: 1 };
+        if ((m = /^(?:remove|delete|drop)\s+(.+)$/i.exec(raw)) && findBasketRow(stripQuotes(m[1]))) {
+          return { type: 'remove_basket_item', query: stripQuotes(m[1]) };
         }
 
         // Votes
-        if (/^(list\s+ballots|show\s+ballots|list\s+votes|show\s+proposals)$/.test(lower)) return { type: 'list_ballots' };
-        if (/^(vote\s+(?:support|yes)|cast\s+(?:my\s+)?vote|support\s+(?:the\s+)?proposal)/.test(lower)) return { type: 'cast_member_vote' };
+        if (/^(?:list\s+ballots|show\s+ballots|list\s+votes|show\s+proposals)$/.test(lower)) return { type: 'list_ballots' };
+        if (/^(?:vote\s+(?:support|yes|for)|cast\s+(?:my\s+)?vote|support\s+(?:the\s+)?proposal)/.test(lower)) return { type: 'cast_member_vote' };
 
-        // Paperwork with full slot extraction
-        if (/^(generate|save)\s+(?:encrypted\s+)?pdf$/i.test(lower)) return { type: 'generate_paperwork', mode: 'pdf' };
-        if (/^(add\s+packet\s+to\s+basket|send\s+paperwork\s+packet)$/i.test(lower)) return { type: 'generate_paperwork', mode: 'courier' };
+        // Paperwork close, field edits, generation & full slot extraction
+        if (/^(?:close|hide)\s+(?:the\s+)?(?:paperwork|forms?)(?:\s+panel|\s+editor)?$/.test(lower)) return { type: 'close_paperwork' };
+        if (/^(?:generate|save|download)\s+(?:encrypted\s+)?pdf$/i.test(lower)) return { type: 'generate_paperwork', mode: 'pdf' };
+        if (/^(?:add\s+packet\s+to\s+basket|send\s+paperwork\s+packet|deliver\s+printed\s+(?:form|packet))$/i.test(lower)) return { type: 'generate_paperwork', mode: 'courier' };
+        if ((m = /^(?:set|change|update)\s+(?:my\s+|the\s+)?household(?:\s+size)?\s+(?:to\s+)?(\d+)$/i.exec(raw))) {
+          return { type: 'fill_paperwork', householdSize: parseInt(m[1], 10) };
+        }
+        if ((m = /^(?:set|change|update)\s+(?:the\s+)?(?:paperwork\s+|form\s+)?language\s+(?:to\s+)?(spanish|español|english|cantonese|mandarin|chinese|vietnamese|arabic|tagalog|mam)$/i.exec(raw))) {
+          const lv = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
+          return { type: 'fill_paperwork', language: lv };
+        }
+        if ((m = /^(?:set|change|update)\s+(?:the\s+)?(?:situation|paperwork\s+note|form\s+note|note|notes)\s+(?:to\s+)?(.+)$/i.exec(raw)) && !rsvpModalOpen) {
+          return { type: 'fill_paperwork', situation: stripQuotes(m[1]) };
+        }
+        if ((m = /^(?:switch|change|set)\s+(?:the\s+)?(?:paperwork|form|packet|template)\s+(?:to\s+)?(.+)$/i.exec(raw))) {
+          return { type: 'fill_paperwork', templateQuery: stripQuotes(m[1]) };
+        }
         if ((m = /^(?:open|fill(?:\s+out)?|complete|start|prepare|apply\s+for)\s+(.+?)\s*(?:paperwork|form|packet|application)(.*)$/i.exec(raw)) ||
             (m = /^(?:open|fill(?:\s+out)?|start|prepare)\s+(?:the\s+)?(?:paperwork|form|packet)(?:\s+for\s+(.+))?$/i.exec(raw)) ||
             (m = /^apply\s+for\s+(calfresh|snap|medi-?cal|eviction\s+defense|ud-?105|rent\s+relief|liheap|va(?:\s+benefits|\s+claim)?|city\s+id|paratransit)(.*)$/i.exec(raw))) {
@@ -1977,7 +2144,7 @@
         }
         if ((m = /^fill\s+paperwork\s+(.+)$/i.exec(raw))) return { type: 'fill_paperwork', raw: m[1].trim() };
 
-        // Collectives actions (including direct "sort by nearest", "give X 5 stars", "open Fruitvale Hub")
+        // Collectives actions
         if ((m = /^sort(?:\s+collectives?)?(?:\s+by)?\s+(featured|rating|highest(?:\s+rated)?|top(?:\s+rated)?|best|distance|nearest|closest|events|most\s+events)$/i.exec(raw))) {
           const val = m[1].toLowerCase();
           const mapped = /highest|top|best|rating/.test(val) ? 'rating'
@@ -1990,8 +2157,9 @@
           const cat = matchCategory(m[1], COLLECTIVE_CATS);
           if (cat) return { type: 'filter_collectives_category', category: cat, label: m[1].trim() };
         }
-        if ((m = /^(?:rate|give)\s+(.+?)\s+(\d)(?:\s*\/\s*5)?(?:\s+stars?)?(?:\s*(?::|saying|review)\s*(.+))?$/i.exec(raw))) {
-          return { type: 'rate_collective', query: stripQuotes(m[1]), score: Math.max(1, Math.min(5, parseInt(m[2], 10))), comment: (m[3] || '').trim() };
+        if ((m = /^(?:rate|give)\s+(.+?)\s+(\d)(?:\s*\/\s*5)?(?:\s+stars?)?(?:\s+tagged\s+(.+?))?(?:\s*(?::|saying|review)\s*(.+))?$/i.exec(raw))) {
+          const tags = m[3] ? m[3].split(/\s*(?:,|&|\band\b)\s*/i).map(t => t.trim()).filter(Boolean) : [];
+          return { type: 'rate_collective', query: stripQuotes(m[1]), score: Math.max(1, Math.min(5, parseInt(m[2], 10))), tags, comment: (m[4] || '').trim() };
         }
         if ((m = /^(?:open|show|view)\s+(reviews|events|goods|offerings|about)\s+for\s+(.+)$/i.exec(raw))) {
           const mt = /review/.test(m[1].toLowerCase()) ? 'reviews' : (/event/.test(m[1].toLowerCase()) ? 'events' : (/about/.test(m[1].toLowerCase()) ? 'about' : 'goods'));
@@ -1999,6 +2167,24 @@
         }
         if ((m = /^open\s+collective\s+(.+?)(?:\s+(goods|events|reviews|about))?$/i.exec(raw))) {
           return { type: 'open_collective', query: stripQuotes(m[1]), modalTab: (m[2] || 'goods').toLowerCase() };
+        }
+
+        // Free Store & Collectives natural category browsing ("show me medical supplies", "browse political education collectives")
+        if ((m = /^(?:show(?:\s+me)?|browse)\s+(.+?)\s+(?:collectives?|organizations?|orgs?|groups?)$/i.exec(raw))) {
+          const cat = matchCategory(m[1], COLLECTIVE_CATS);
+          if (cat) return { type: 'filter_collectives_category', category: cat, label: m[1].trim() };
+        }
+        if ((m = /^(?:show(?:\s+me)?|browse)\s+(.+?)(?:\s+(?:items?|goods|supplies|products|in\s+(?:the\s+)?free\s+store))?$/i.exec(raw))) {
+          const cleaned = m[1].trim();
+          const hasStoreHint = /\b(?:items?|goods|supplies|products|free\s+store)\b/i.test(raw) || /^browse\b/i.test(raw);
+          const extraCat = matchCategory(cleaned, COLLECTIVE_ONLY_CATS);
+          if (extraCat && !/\b(?:events?|workshops?)\b/i.test(cleaned)) {
+            return { type: 'filter_collectives_category', category: extraCat, label: cleaned };
+          }
+          const storeCat = matchCategory(cleaned, FREE_STORE_CATS);
+          if (storeCat && (hasStoreHint || cleaned.split(/\s+/).length <= 2) && !/\b(?:events?|basket|profile|modal|menu|delivery|settings|workflows?)\b/i.test(cleaned)) {
+            return { type: 'filter_store_category', category: storeCat, label: cleaned };
+          }
         }
 
         // Free Store search & filter
@@ -2024,8 +2210,32 @@
         }
 
         // Readiness / summary
-        if (/^(readiness|check\s+readiness|diagnostics|status\s+check)$/.test(lower)) return { type: 'readiness_check' };
-        if (/^(summary|status|stats|overview)$/.test(lower)) return { type: 'app_summary' };
+        if (/^(?:readiness|check\s+readiness|diagnostics|status\s+check)$/.test(lower)) return { type: 'readiness_check' };
+        if (/^(?:summary|status|stats|overview)$/.test(lower)) return { type: 'app_summary' };
+
+        // Generic plain-language UI control actions (zero numbers — matches visible labels semantically)
+        if ((m = /^where\s+is\s+(?:the\s+|my\s+)?(.+?(?:button|btn|toggle|checkbox|field|input|dropdown|select|menu|bar|banner|link|tab|pill))(?:\??)$/i.exec(raw))) {
+          return { type: 'point_control', target: stripQuotes(m[1]) };
+        }
+        if ((m = /^(?:point|highlight)\s+(?:to|at)?\s*(.+)$/i.exec(raw))) {
+          return { type: 'point_control', target: stripQuotes(m[1]) };
+        }
+        if ((m = /^(?:type|enter)\s+["']([^"']+)["']\s+(?:into|in)\s+(.+)$/i.exec(raw))) {
+          return { type: 'type_into', text: m[1], target: stripQuotes(m[2]) };
+        }
+        if ((m = /^fill\s+(.+?)\s+with\s+["']?([^"']+?)["']?$/i.exec(raw))) {
+          return { type: 'type_into', target: stripQuotes(m[1]), text: m[2].trim() };
+        }
+        if ((m = /^(?:select|choose)\s+["']?([^"']+?)["']?\s+(?:in|from)\s+(.+)$/i.exec(raw))) {
+          return { type: 'select_option', option: m[1].trim(), target: stripQuotes(m[2]) };
+        }
+        if ((m = /^(?:(check|enable)|(uncheck|disable)|(toggle))\s+(?:the\s+)?(.+)$/i.exec(raw))) {
+          const desired = m[1] ? true : (m[2] ? false : undefined);
+          return { type: 'toggle_control', target: stripQuotes(m[4]), desired };
+        }
+        if ((m = /^(?:click|press|tap)\s+(?:the\s+)?(.+)$/i.exec(raw))) {
+          return { type: 'click_control', target: stripQuotes(m[1]) };
+        }
 
         // Explicit search
         if ((m = /^(?:find|search(?:\s+for)?|lookup)\s+(.+)$/i.exec(raw))) return { type: 'search_app', query: stripQuotes(m[1]) };
@@ -2047,36 +2257,48 @@
 
       function describeAction(a) {
         switch (a.type) {
-          case 'show_numbers': return 'Show numbered controls';
-          case 'hide_numbers': return 'Clear visual overlay';
+          case 'clear_overlay': return 'Clear visual overlay';
           case 'scroll': return 'Scroll ' + a.direction;
           case 'label': return 'Show banner "' + a.text + '"';
           case 'expect_page': return 'Verify "' + a.text + '" is visible';
-          case 'point_control': return 'Point to ' + a.target;
-          case 'click_control': return 'Click ' + (typeof a.target === 'number' ? '#' + a.target : '"' + a.target + '"');
-          case 'type_into': return 'Type "' + a.text + '" into ' + a.target;
-          case 'select_option': return 'Select "' + a.option + '" in ' + a.target;
+          case 'point_control': return 'Highlight "' + a.target + '"';
+          case 'click_control': return 'Click "' + a.target + '"';
+          case 'type_into': return 'Type "' + a.text + '" into "' + a.target + '"';
+          case 'select_option': return 'Select "' + a.option + '" in "' + a.target + '"';
+          case 'toggle_control': return (typeof a.desired === 'boolean' ? (a.desired ? 'Check' : 'Uncheck') : 'Toggle') + ' "' + a.target + '"';
           case 'navigate_tab': return 'Open ' + a.label;
           case 'filter_store_category': return 'Filter Free Store by ' + a.category.replace(/_/g, ' ');
           case 'search_free_store': return 'Search Free Store for "' + a.query + '"';
           case 'reset_filters': return 'Reset filters on active tab';
           case 'add_to_basket': return 'Add ' + (a.qty && a.qty > 1 ? a.qty + '× ' : '') + '"' + a.query + '" to Care Basket';
           case 'view_basket': return 'View Care Basket';
-          case 'adjust_basket_qty': return 'Adjust quantity for "' + a.query + '"';
+          case 'adjust_basket_qty': return typeof a.exactQty === 'number' ? 'Set "' + a.query + '" quantity to ' + a.exactQty : ((a.delta || 1) < 0 ? 'Decrease quantity for "' + a.query + '"' : 'Increase quantity for "' + a.query + '"');
           case 'toggle_handoff_flag': return (typeof a.desired === 'boolean' ? (a.desired ? 'Enable' : 'Disable') : 'Toggle') + ' handoff option (' + a.flag + ')';
           case 'dispatch_courier': return 'Dispatch Volunteer Care Courier';
           case 'remove_basket_item': return 'Remove "' + a.query + '" from Care Basket';
           case 'clear_basket': return 'Clear all items from Care Basket';
+          case 'toggle_delivery_updates': return (a.desired === true ? 'Expand' : (a.desired === false ? 'Collapse' : 'Toggle')) + ' Delivery Updates';
+          case 'simulate_delivery_stop': return 'Simulate volunteer confirming Stop #' + (a.stopNum || 2);
           case 'filter_collectives_category': return 'Filter Collectives by ' + a.category.replace(/_/g, ' ');
           case 'search_collectives': return 'Search Collectives for "' + a.query + '"';
           case 'sort_collectives': return 'Sort Collectives by ' + a.sortBy;
           case 'open_collective': return 'Open Collective "' + a.query + '"';
+          case 'switch_org_modal_tab': return 'Switch Collective modal to ' + a.modalTab + ' tab';
+          case 'browse_collective_items': return 'View Collective items in Free Store';
+          case 'set_org_star_rating': return 'Select ' + a.score + '/5 stars';
+          case 'toggle_org_rating_tag': return (a.desired === false ? 'Remove' : 'Select') + ' rating tag "' + a.tag + '"';
+          case 'set_org_rating_field': return 'Update review ' + a.field;
+          case 'submit_org_rating': return 'Submit collective rating';
           case 'rate_collective': return 'Rate "' + a.query + '" ' + a.score + '/5';
           case 'search_calendar': return 'Search Calendar for "' + a.query + '"';
           case 'filter_calendar': return 'Filter Calendar by "' + a.value + '"';
           case 'switch_calendar_view': return 'Switch Calendar to ' + a.mode + ' view';
           case 'list_upcoming_events': return 'List upcoming Calendar events';
           case 'list_my_rsvps': return 'List my Event RSVPs';
+          case 'open_event_pass': return 'Open RSVP / pass for "' + a.query + '"';
+          case 'set_rsvp_modal_field': return 'Update RSVP ' + a.field;
+          case 'confirm_rsvp_modal': return 'Confirm active RSVP';
+          case 'cancel_active_rsvp': return 'Cancel active RSVP';
           case 'rsvp_event': {
             const flags = [];
             if (a.partySize) flags.push(a.partySize + (a.partySize === 1 ? ' spot' : ' spots'));
@@ -2089,11 +2311,13 @@
           case 'list_ballots': return 'List Governance ballots';
           case 'cast_member_vote': return 'Cast Governance Support vote';
           case 'open_paperwork': return 'Open Paperwork for "' + a.query + '"';
+          case 'close_paperwork': return 'Close Paperwork panel';
           case 'fill_paperwork': return 'Update Paperwork fields';
           case 'generate_paperwork': return 'Generate encrypted paperwork (' + a.mode + ')';
+          case 'toggle_nav_menu': return (a.desired === true ? 'Open' : (a.desired === false ? 'Close' : 'Toggle')) + ' navigation menu';
+          case 'opensky_control': return a.subTab ? 'Open Opensky ' + a.subTab : (a.approvalMode ? 'Set approval mode to ' + a.approvalMode : 'Update Opensky');
           case 'open_profile': return 'Open Profile & Local Instance';
           case 'close_modal': return 'Close active modal';
-          case 'toggle_delivery_updates': return 'Toggle Delivery Updates banner';
           case 'update_address': return 'Update instance address to "' + a.address + '"';
           case 'sign_out': return 'Sign Out of Common Need';
           case 'app_summary': return 'Summarize live Member PWA';
@@ -2104,10 +2328,16 @@
       }
 
       function classifyActionRisk(a) {
-        if (['remove_basket_item', 'clear_basket', 'cancel_event_rsvp', 'sign_out'].includes(a.type)) return 'destructive';
-        if (['dispatch_courier', 'rate_collective', 'rsvp_event', 'cast_member_vote', 'update_address', 'generate_paperwork'].includes(a.type)) return 'write';
-        if (a.type === 'click_control' && typeof a.target === 'number') return 'write';
-        if (['add_to_basket', 'adjust_basket_qty', 'toggle_handoff_flag', 'fill_paperwork', 'type_into', 'select_option', 'click_control'].includes(a.type)) return 'write_low';
+        if (['remove_basket_item', 'clear_basket', 'cancel_event_rsvp', 'cancel_active_rsvp', 'sign_out'].includes(a.type)) return 'destructive';
+        if (['dispatch_courier', 'rate_collective', 'submit_org_rating', 'rsvp_event', 'confirm_rsvp_modal', 'cast_member_vote', 'update_address', 'generate_paperwork'].includes(a.type)) return 'write';
+        if (a.type === 'click_control') {
+          const hit = findControlByTarget(a.target, ['button']);
+          const lbl = ((hit && hit.label) || a.target || '').toLowerCase();
+          if (/remove|delete|clear|sign\s+out|cancel\s+rsvp/.test(lbl)) return 'destructive';
+          if (/dispatch|submit|confirm|vote|save\s+address|save\s+encrypted|add\s+packet/.test(lbl)) return 'write';
+          return 'write_low';
+        }
+        if (['add_to_basket', 'adjust_basket_qty', 'toggle_handoff_flag', 'toggle_control', 'fill_paperwork', 'type_into', 'select_option', 'set_org_star_rating', 'toggle_org_rating_tag', 'set_org_rating_field', 'set_rsvp_modal_field', 'simulate_delivery_stop'].includes(a.type)) return 'write_low';
         return 'read';
       }
 
@@ -2236,12 +2466,7 @@
             await delay(140, signal);
             return { summary: 'Opened ' + action.label + '.' };
 
-          case 'show_numbers': {
-            const count = showNumbers();
-            return { summary: 'Numbered ' + count + ' visible Member PWA controls. Say "click 1" or "type ... into 2".' };
-          }
-
-          case 'hide_numbers':
+          case 'clear_overlay':
             clearOverlay();
             return { summary: 'Cleared Opensky visual overlay.' };
 
@@ -2254,7 +2479,6 @@
           case 'scroll':
             performAppScroll(action.direction);
             await delay(200, signal);
-            if (state.numberedControls.length > 0) showNumbers();
             return { summary: 'Scrolled ' + action.direction + '.' };
 
           case 'expect_page':
@@ -2262,15 +2486,15 @@
             return { summary: 'Verified "' + action.text + '" is visible inside Member PWA.' };
 
           case 'point_control': {
-            const found = findControlByTarget(action.target, state.controlMap);
-            if (!found) throw new Error('No Member PWA control matching "' + action.target + '".');
+            const found = findControlByTarget(action.target, ['button', 'input', 'select', 'checkbox']);
+            if (!found) throw new Error('No visible Member PWA control matching "' + action.target + '".');
             await animatePointerTo(found.element, found.label, signal, false);
-            return { summary: 'Pointing to "' + found.label + '".' };
+            return { summary: 'Highlighting "' + found.label + '".' };
           }
 
           case 'click_control': {
-            const found = findControlByTarget(action.target, state.controlMap);
-            if (!found) throw new Error('No Member PWA control matching "' + action.target + '".');
+            const found = findControlByTarget(action.target, ['button']);
+            if (!found) throw new Error('No visible Member PWA control matching "' + action.target + '".');
             await animatePointerTo(found.element, 'Click: ' + found.label, signal, true);
             const res = performDomClick(found.element);
             if (!res.ok) throw new Error(res.error);
@@ -2279,8 +2503,8 @@
           }
 
           case 'type_into': {
-            const found = findControlByTarget(action.target, state.controlMap);
-            if (!found) throw new Error('No editable Member PWA control matching "' + action.target + '".');
+            const found = findControlByTarget(action.target, ['input']);
+            if (!found) throw new Error('No editable Member PWA field matching "' + action.target + '".');
             await animatePointerTo(found.element, 'Type into ' + found.label, signal, true);
             const res = performDomType(found.element, action.text);
             if (!res.ok) throw new Error(res.error);
@@ -2288,12 +2512,21 @@
           }
 
           case 'select_option': {
-            const found = findControlByTarget(action.target, state.controlMap);
+            const found = findControlByTarget(action.target, ['select']);
             if (!found) throw new Error('No dropdown matching "' + action.target + '".');
             await animatePointerTo(found.element, 'Select ' + action.option, signal, true);
             const res = performDomSelect(found.element, action.option);
             if (!res.ok) throw new Error(res.error);
             return { summary: 'Selected "' + res.chosen + '" in "' + found.label + '".' };
+          }
+
+          case 'toggle_control': {
+            const found = findControlByTarget(action.target, ['checkbox']);
+            if (!found) throw new Error('No checkbox or toggle matching "' + action.target + '".');
+            await animatePointerTo(found.element, found.label, signal, true);
+            const res = performDomToggleCheckbox(found.element, action.desired);
+            if (!res.ok) throw new Error(res.error);
+            return { summary: (res.checked ? 'Checked' : 'Unchecked') + ' "' + found.label + '".' };
           }
 
           case 'filter_store_category': {
@@ -2318,6 +2551,8 @@
           case 'reset_filters': {
             const targetTab = action.tab || state.activeMemberTab;
             if (targetTab === 1) {
+              const s1 = document.getElementById('member-catalog-search');
+              if (s1) s1.value = '';
               const allPill = document.querySelector('#member-cat-bar .cat-pill[data-category="all"]');
               if (typeof window.filterCategory === 'function') window.filterCategory('all', allPill);
               return { summary: 'Reset Free Store filters — showing all 19 categories.' };
@@ -2333,7 +2568,8 @@
                 const sel = document.getElementById(id);
                 if (sel) sel.value = 'all';
               });
-              if (typeof window.filterMemberCalendar === 'function') window.filterMemberCalendar();
+              if (typeof window.selectCalendarDayFromGrid === 'function') window.selectCalendarDayFromGrid('all');
+              else if (typeof window.filterMemberCalendar === 'function') window.filterMemberCalendar();
               return { summary: 'Reset Calendar filters — showing all events.' };
             }
             return { summary: 'No active filters to reset on this tab.' };
@@ -2401,14 +2637,52 @@
           }
 
           case 'adjust_basket_qty': {
-            navigateToTab(1, true);
-            const card = findFreeStoreCard(action.query);
-            const stepper = card && card.querySelector('.stepper-pill span:last-child');
-            if (stepper) {
-              stepper.click();
-              return { summary: 'Increased quantity for "' + action.query + '".' };
+            const row = findBasketRow(action.query);
+            const card = !row ? findFreeStoreCard(action.query) : null;
+            const stepperId = (row && row.dataset.stepperId) || (card && card.querySelector('[id^="qty-"]') && card.querySelector('[id^="qty-"]').id.replace(/^qty-/, '')) || '';
+
+            if (stepperId && typeof window.adjustQty === 'function') {
+              const qtyEl = document.getElementById('qty-' + stepperId);
+              const cur = qtyEl ? (parseInt(qtyEl.textContent, 10) || 0) : 0;
+              const targetQty = typeof action.exactQty === 'number'
+                ? Math.max(0, Math.min(20, action.exactQty))
+                : Math.max(0, Math.min(20, cur + (action.delta || 1)));
+              const diff = targetQty - cur;
+              if (diff !== 0) window.adjustQty(stepperId, diff);
+              const itemName = (row && row.dataset.itemName) || (card && card.querySelector('.item-title') && card.querySelector('.item-title').textContent.trim()) || action.query;
+              const navLbl = (document.getElementById('nav-basket-label') && document.getElementById('nav-basket-label').textContent) || 'Basket';
+              return { summary: 'Set "' + itemName + '" quantity to ' + targetQty + ' (' + navLbl + ').' };
             }
-            throw new Error('No quantity stepper found for "' + action.query + '".');
+
+            if (row) {
+              const cur = parseInt(row.dataset.qty || '1', 10) || 1;
+              const targetQty = typeof action.exactQty === 'number'
+                ? Math.max(0, Math.min(20, action.exactQty))
+                : Math.max(0, Math.min(20, cur + (action.delta || 1)));
+              const itemName = row.dataset.itemName || action.query;
+              if (targetQty <= 0) {
+                const rm = row.querySelector('.basket-remove-btn');
+                if (rm) rm.click();
+                else {
+                  row.remove();
+                  if (typeof window.updateBasketLabels === 'function') window.updateBasketLabels();
+                }
+                return { summary: 'Removed "' + itemName + '" from your Care Basket (quantity 0).' };
+              }
+              row.dataset.qty = String(targetQty);
+              const qtySpan = row.querySelector('.basket-row-qty');
+              if (qtySpan) qtySpan.textContent = String(targetQty);
+              if (typeof window.updateBasketLabels === 'function') window.updateBasketLabels();
+              const navLbl = (document.getElementById('nav-basket-label') && document.getElementById('nav-basket-label').textContent) || 'Basket';
+              return { summary: 'Set "' + itemName + '" quantity to ' + targetQty + ' (' + navLbl + ').' };
+            }
+
+            if (card) {
+              const addCount = typeof action.exactQty === 'number' ? action.exactQty : Math.max(1, action.delta || 1);
+              if (addCount > 0) return executeAction({ type: 'add_to_basket', query: action.query, qty: addCount }, signal);
+            }
+
+            throw new Error('No basket or Free Store item matching "' + action.query + '".');
           }
 
           case 'toggle_handoff_flag': {
@@ -2418,7 +2692,7 @@
             if (!chk) throw new Error('Handoff checkbox not found.');
             chk.checked = (typeof action.desired === 'boolean') ? action.desired : !chk.checked;
             if (typeof window.syncHandoffNotes === 'function') window.syncHandoffNotes();
-            return { summary: (chk.checked ? 'Enabled' : 'Disabled') + ' "' + (action.flag === 'steps' ? 'Bring up porch steps' : 'Wait 60s at door') + '".' };
+            return { summary: (chk.checked ? 'Enabled' : 'Disabled') + ' "' + (action.flag === 'steps' ? 'Bring up porch steps to door' : 'Wait 60s at door (Mobility Aid / Senior)') + '".' };
           }
 
           case 'dispatch_courier':
@@ -2441,6 +2715,37 @@
             const btns = Array.from(document.querySelectorAll('#dynamic-basket-items-list .basket-remove-btn'));
             btns.forEach(b => b.click());
             return { summary: 'Cleared ' + btns.length + ' item(s) from your Care Basket.' };
+          }
+
+          case 'toggle_delivery_updates': {
+            navigateToTab(2, true);
+            if (typeof window.toggleDeliveryUpdatesBanner === 'function') window.toggleDeliveryUpdatesBanner(action.desired);
+            const body = document.getElementById('basket-delivery-updates-body');
+            const isOpen = body && !body.classList.contains('hidden');
+            const headline = (document.getElementById('banner-window-headline') && document.getElementById('banner-window-headline').textContent || '').trim();
+            return {
+              summary: (isOpen ? 'Expanded' : 'Collapsed') + ' Delivery Updates' + (headline ? ' — ' + headline + '.' : '.'),
+              cards: isOpen ? [
+                { title: 'Simulate Stop #2', badge: 'Recalc', run: 'simulate stop 2' },
+                { title: 'Collapse Delivery Updates', badge: 'Basket', run: 'collapse delivery updates' }
+              ] : [
+                { title: 'Expand Delivery Updates', badge: 'Track', run: 'expand delivery updates' }
+              ]
+            };
+          }
+
+          case 'simulate_delivery_stop': {
+            navigateToTab(2, true);
+            if (typeof window.toggleDeliveryUpdatesBanner === 'function') window.toggleDeliveryUpdatesBanner(true);
+            const stopNum = action.stopNum || 2;
+            if (typeof window.confirmVolunteerStop === 'function') window.confirmVolunteerStop(stopNum);
+            await delay(140, signal);
+            const headline = (document.getElementById('banner-window-headline') && document.getElementById('banner-window-headline').textContent || '').trim();
+            const stopsAway = (document.getElementById('expanded-stops-away') && document.getElementById('expanded-stops-away').textContent || '').trim();
+            return {
+              summary: 'Confirmed Stop #' + stopNum + ' and recalculated delivery window' + (headline ? ' — ' + headline : '') + '.',
+              bullets: stopsAway ? [{ label: 'Live ETA', text: stopsAway }] : []
+            };
           }
 
           case 'filter_collectives_category': {
@@ -2479,6 +2784,74 @@
             return { summary: 'Opened ' + org.title + ' (' + (action.modalTab || 'goods') + ').' };
           }
 
+          case 'switch_org_modal_tab': {
+            const modal = document.getElementById('pwa-org-detail-modal');
+            if (!modal || modal.classList.contains('hidden')) {
+              if (state.lastContext.collective && typeof window.openOrganizationDetail === 'function') {
+                navigateToTab(3, true);
+                window.openOrganizationDetail(state.lastContext.collective.slug, action.modalTab);
+                return { summary: 'Opened ' + state.lastContext.collective.title + ' (' + action.modalTab + ' tab).' };
+              }
+              throw new Error('Open a collective first (e.g. "open Fruitvale Hub").');
+            }
+            if (typeof window.switchOrgModalTab === 'function') window.switchOrgModalTab(action.modalTab);
+            return { summary: 'Switched Collective details to the ' + action.modalTab + ' tab.' };
+          }
+
+          case 'browse_collective_items': {
+            const modal = document.getElementById('pwa-org-detail-modal');
+            if (!modal || modal.classList.contains('hidden')) throw new Error('Open a collective first to browse its items in the Free Store.');
+            if (typeof window.browseCollectiveItems === 'function') window.browseCollectiveItems();
+            state.activeMemberTab = 1;
+            state.floatingOpen = true;
+            state.floatingDismissedResult = false;
+            return { summary: 'Opened this collective\'s items in the Free Store.' };
+          }
+
+          case 'set_org_star_rating': {
+            const modal = document.getElementById('pwa-org-detail-modal');
+            if (!modal || modal.classList.contains('hidden')) throw new Error('Open a collective first to set a star rating.');
+            if (typeof window.switchOrgModalTab === 'function') window.switchOrgModalTab('reviews');
+            const sc = Math.max(1, Math.min(5, parseInt(action.score, 10) || 5));
+            if (typeof window.selectOrgStarRating === 'function') window.selectOrgStarRating(sc);
+            return { summary: 'Selected ' + sc + '/5 stars on the rating form.' };
+          }
+
+          case 'toggle_org_rating_tag': {
+            const modal = document.getElementById('pwa-org-detail-modal');
+            if (!modal || modal.classList.contains('hidden')) throw new Error('Open a collective first to toggle rating tags.');
+            if (typeof window.switchOrgModalTab === 'function') window.switchOrgModalTab('reviews');
+            const want = String(action.tag || '').toLowerCase().trim();
+            const chips = Array.from(document.querySelectorAll('#org-rating-tags-bar .partner-toggle-chip'));
+            const match = chips.find(ch => (ch.dataset.ratingTag || ch.textContent || '').toLowerCase().includes(want));
+            if (!match) throw new Error('No rating tag matching "' + action.tag + '".');
+            if (typeof action.desired === 'boolean') {
+              match.classList.toggle('active', action.desired);
+            } else {
+              if (typeof window.toggleOrgRatingTag === 'function') window.toggleOrgRatingTag(match);
+              else match.classList.toggle('active');
+            }
+            const tagName = match.dataset.ratingTag || match.textContent.trim();
+            return { summary: (match.classList.contains('active') ? 'Selected' : 'Removed') + ' rating tag "' + tagName + '".' };
+          }
+
+          case 'set_org_rating_field': {
+            const modal = document.getElementById('pwa-org-detail-modal');
+            if (!modal || modal.classList.contains('hidden')) throw new Error('Open a collective first to edit your review.');
+            if (typeof window.switchOrgModalTab === 'function') window.switchOrgModalTab('reviews');
+            const el = document.getElementById(action.field === 'alias' ? 'org-rating-alias-input' : 'org-rating-comment-input');
+            if (!el) throw new Error('Review field not found.');
+            el.value = action.value;
+            return { summary: 'Updated review ' + action.field + ' to "' + action.value + '".' };
+          }
+
+          case 'submit_org_rating': {
+            const modal = document.getElementById('pwa-org-detail-modal');
+            if (!modal || modal.classList.contains('hidden')) throw new Error('Open a collective first to submit a rating.');
+            if (typeof window.submitOrganizationRating === 'function') window.submitOrganizationRating();
+            return { summary: 'Submitted your collective rating.' };
+          }
+
           case 'rate_collective': {
             const org = findOrgByQuery(action.query);
             if (!org) throw new Error('No Collective matching "' + action.query + '".');
@@ -2486,10 +2859,22 @@
             navigateToTab(3, true);
             if (typeof window.openOrganizationDetail === 'function') window.openOrganizationDetail(org.slug, 'reviews');
             if (typeof window.selectOrgStarRating === 'function') window.selectOrgStarRating(action.score);
+            const appliedTags = [];
+            if (Array.isArray(action.tags) && action.tags.length > 0) {
+              const chips = Array.from(document.querySelectorAll('#org-rating-tags-bar .partner-toggle-chip'));
+              action.tags.forEach(t => {
+                const want = t.toLowerCase().trim();
+                const hit = chips.find(ch => (ch.dataset.ratingTag || ch.textContent || '').toLowerCase().includes(want));
+                if (hit) {
+                  hit.classList.add('active');
+                  appliedTags.push(hit.dataset.ratingTag || hit.textContent.trim());
+                }
+              });
+            }
             const commentEl = document.getElementById('org-rating-comment-input');
             if (commentEl && action.comment) commentEl.value = action.comment;
             if (typeof window.submitOrganizationRating === 'function') window.submitOrganizationRating();
-            return { summary: 'Submitted ' + action.score + '/5 rating for ' + (org.short_name || org.title) + '.' };
+            return { summary: 'Submitted ' + action.score + '/5 rating for ' + (org.short_name || org.title) + (appliedTags.length ? ' (tags: ' + appliedTags.join(', ') + ')' : '') + '.' };
           }
 
           case 'switch_calendar_view':
@@ -2507,21 +2892,78 @@
 
           case 'filter_calendar': {
             navigateToTab(6, true);
-            const val = action.value.toLowerCase();
+            const rawVal = String(action.value || '').trim();
+            const val = rawVal.toLowerCase();
+
+            // 1. Date / day-of-week filter
+            const dateSel = document.getElementById('calendar-date-select');
+            if (dateSel) {
+              let matchedDay = null;
+              if (/^(?:all|all\s+dates|full\s+month|entire\s+month|clear\s+date)$/.test(val)) {
+                matchedDay = 'all';
+              } else {
+                const dayTokenMap = {
+                  tue: 'tue', tuesday: 'tue', 'nov 3': 'nov 3',
+                  wed: 'wed', wednesday: 'wed', 'nov 4': 'nov 4',
+                  thu: 'thu', thursday: 'thu', 'nov 5': 'nov 5',
+                  fri: 'fri', friday: 'fri', 'nov 6': 'nov 6',
+                  sat: 'sat', saturday: 'sat', 'nov 7': 'nov 7',
+                  sun: 'sun', sunday: 'sun', 'nov 8': 'nov 8'
+                };
+                const token = Object.keys(dayTokenMap).find(k => val === k || new RegExp('\\b' + k + '\\b', 'i').test(val));
+                const optHit = Array.from(dateSel.options).find(o => {
+                  const ov = o.value.toLowerCase();
+                  const ot = o.text.toLowerCase();
+                  if (ov === 'all') return false;
+                  return ov === val || ot === val || (token && ov.includes(dayTokenMap[token])) || ov.includes(val);
+                });
+                if (optHit) matchedDay = optHit.value;
+              }
+              if (matchedDay) {
+                if (typeof window.selectCalendarDayFromGrid === 'function') window.selectCalendarDayFromGrid(matchedDay);
+                else {
+                  dateSel.value = matchedDay;
+                  if (typeof window.filterMemberCalendar === 'function') window.filterMemberCalendar();
+                }
+                return { summary: matchedDay === 'all' ? 'Showing all Calendar dates (full month).' : 'Filtered Calendar to ' + matchedDay + '.' };
+              }
+            }
+
+            // 2. Topic filter (with synonyms)
             const topicSel = document.getElementById('calendar-topic-select');
-            if (topicSel && Array.from(topicSel.options).some(o => o.value.includes(val) || o.text.toLowerCase().includes(val))) {
-              performDomSelect(topicSel, val);
-              return { summary: 'Filtered Calendar topic by "' + action.value + '".' };
+            if (topicSel) {
+              const topicSyn = [
+                { key: 'political_education', re: /political\s*ed|popular\s*ed|study\s+circle|zine/ },
+                { key: 'food', re: /food|garden|harvest|meal|seed|compost|pantry/ },
+                { key: 'legal', re: /legal|housing|eviction|tenant|clinic/ },
+                { key: 'health', re: /health|medical|mental|street\s+medicine|wellness/ },
+                { key: 'youth', re: /youth|arts|education|screenprint|laptop|kids/ },
+                { key: 'labor', re: /labor|advocacy|union|worker|organizing|wage/ },
+                { key: 'faith', re: /faith|sanctuary|interfaith|sacred|church/ }
+              ];
+              const synHit = topicSyn.find(s => s.re.test(val));
+              const optTopic = Array.from(topicSel.options).find(o => o.value !== 'all' && ((synHit && o.value === synHit.key) || o.value.includes(val) || o.text.toLowerCase().includes(val)));
+              if (optTopic) {
+                performDomSelect(topicSel, optTopic.value);
+                return { summary: 'Filtered Calendar topic to ' + optTopic.text.trim() + '.' };
+              }
             }
+
+            // 3. Partner Hub filter
             const orgSel = document.getElementById('calendar-org-select');
-            if (orgSel && Array.from(orgSel.options).some(o => o.text.toLowerCase().includes(val))) {
-              performDomSelect(orgSel, val);
-              return { summary: 'Filtered Calendar partner by "' + action.value + '".' };
+            if (orgSel) {
+              const optOrg = Array.from(orgSel.options).find(o => o.value !== 'all' && (o.text.toLowerCase().includes(val) || o.value.replace(/_/g, ' ').includes(val)));
+              if (optOrg) {
+                performDomSelect(orgSel, optOrg.value);
+                return { summary: 'Filtered Calendar partner to ' + optOrg.text.trim() + '.' };
+              }
             }
+
+            // 4. Keyword search fallback
             const s = document.getElementById('calendar-search-input');
-            if (s) s.value = action.value;
+            if (s) s.value = rawVal;
             if (typeof window.filterMemberCalendar === 'function') window.filterMemberCalendar();
-            return { summary: 'Filtered Calendar for "' + action.value + '".' };
+            return { summary: 'Filtered Calendar for "' + rawVal + '".' };
           }
 
           case 'list_upcoming_events': {
@@ -2542,6 +2984,63 @@
               bullets: rsvps.slice(0, 6).map(r => ({ label: r.eventTitle || 'RSVP', text: (r.partySize || 1) + ' spot(s) · Pass ' + (r.passCode || '') })),
               cards: rsvps.slice(0, 5).map(r => ({ title: r.eventTitle || 'RSVP', subtitle: r.passCode || '', badge: 'Pass' }))
             };
+          }
+
+          case 'open_event_pass': {
+            navigateToTab(6, true);
+            const card = findEventCard(action.query);
+            if (!card) throw new Error('No Calendar event matching "' + action.query + '".');
+            const title = (card.querySelector('.pantry-title') && card.querySelector('.pantry-title').textContent || action.query).trim();
+            const eventId = typeof getEventCardId === 'function' ? getEventCardId(card) : '';
+            if (eventId && typeof window.openEventRsvpById === 'function') {
+              window.openEventRsvpById(eventId);
+              return { summary: 'Opened RSVP / check-in pass modal for "' + title + '".' };
+            }
+            const btn = card.querySelector('button.olive-badge');
+            if (btn) btn.click();
+            return { summary: 'Opened RSVP modal for "' + title + '".' };
+          }
+
+          case 'set_rsvp_modal_field': {
+            const modal = document.getElementById('pwa-event-rsvp-modal');
+            if (!modal || modal.classList.contains('hidden')) throw new Error('Open an event RSVP modal first.');
+            if (action.field === 'spots') {
+              const sz = Math.min(10, Math.max(1, parseInt(action.value, 10) || 1));
+              const el = document.getElementById('rsvp-party-size-val');
+              if (el) el.textContent = String(sz);
+              return { summary: 'Set RSVP spots to ' + sz + '.' };
+            }
+            if (action.field === 'notes') {
+              const el = document.getElementById('rsvp-notes-input');
+              if (el) el.value = action.value;
+              return { summary: 'Updated RSVP note to "' + action.value + '".' };
+            }
+            if (action.field === 'name') {
+              const el = document.getElementById('rsvp-attendee-name');
+              if (el) el.value = action.value;
+              return { summary: 'Updated RSVP attendee name to "' + action.value + '".' };
+            }
+            if (['childcare', 'ada', 'interp'].includes(action.field)) {
+              const id = action.field === 'childcare' ? 'rsvp-chk-childcare' : (action.field === 'ada' ? 'rsvp-chk-ada' : 'rsvp-chk-interp');
+              const chk = document.getElementById(id);
+              if (chk) chk.checked = typeof action.desired === 'boolean' ? action.desired : !chk.checked;
+              return { summary: (chk && chk.checked ? 'Enabled ' : 'Disabled ') + action.field + ' option on RSVP form.' };
+            }
+            throw new Error('Unknown RSVP field.');
+          }
+
+          case 'confirm_rsvp_modal': {
+            const modal = document.getElementById('pwa-event-rsvp-modal');
+            if (!modal || modal.classList.contains('hidden')) throw new Error('Open an event RSVP modal first.');
+            if (typeof window.submitEventRsvpForm === 'function') window.submitEventRsvpForm();
+            return { summary: 'Confirmed your event RSVP and generated offline QR pass.' };
+          }
+
+          case 'cancel_active_rsvp': {
+            const modal = document.getElementById('pwa-event-rsvp-modal');
+            if (!modal || modal.classList.contains('hidden')) throw new Error('Open an event RSVP modal first.');
+            if (typeof window.cancelActiveModalRsvp === 'function') window.cancelActiveModalRsvp();
+            return { summary: 'Cancelled active event RSVP.' };
           }
 
           case 'rsvp_event': {
@@ -2653,20 +3152,114 @@
             };
           }
 
+          case 'close_paperwork': {
+            const panel = document.getElementById('member-paperwork-task-panel');
+            if (panel) panel.classList.add('hidden');
+            return { summary: 'Closed the paperwork auto-filler panel.' };
+          }
+
           case 'fill_paperwork': {
-            const hh = document.getElementById('ai-form-household');
-            if (hh && /household(?:\s+of|\s+size)?\s*(\d+)/i.test(action.raw)) hh.value = 'Household Size: ' + RegExp.$1;
-            const lg = document.getElementById('ai-form-lang');
-            if (lg && /\bin\s+(spanish|español|english|cantonese|vietnamese|arabic|tagalog|mam)/i.test(action.raw)) lg.value = 'Language: ' + RegExp.$1;
-            const sit = document.getElementById('ai-form-situation');
-            if (sit) sit.value = action.raw;
+            switchSubTab('agent');
+            navigateToTab(5, true);
+            const panel = document.getElementById('member-paperwork-task-panel');
+            if (panel) panel.classList.remove('hidden');
+            const changed = [];
+            if (action.templateQuery) {
+              const sel = document.getElementById('ai-form-template');
+              if (sel) {
+                const kw = action.templateQuery.toLowerCase();
+                const targetKey = /evict|ud-?105|legal|tenant|record/.test(kw) ? 'legal'
+                  : (/rent|housing|liheap|utility|pg&e/.test(kw) ? 'housing'
+                    : (/city|municipal|paratransit|public/.test(kw) ? 'public'
+                      : (/va\b|veteran|dd-?214|disab/.test(kw) ? 'veteran' : 'calfresh')));
+                for (let i = 0; i < sel.options.length; i++) {
+                  if (sel.options[i].value.toLowerCase().includes(targetKey)) {
+                    sel.selectedIndex = i;
+                    changed.push('template "' + sel.options[i].value + '"');
+                    break;
+                  }
+                }
+              }
+            }
+            if (action.householdSize) {
+              const hh = document.getElementById('ai-form-household');
+              if (hh) hh.value = 'Household Size: ' + action.householdSize;
+              changed.push('household size ' + action.householdSize);
+            }
+            if (action.language) {
+              const lg = document.getElementById('ai-form-lang');
+              if (lg) lg.value = 'Language: ' + action.language;
+              changed.push('language ' + action.language);
+            }
+            if (action.situation) {
+              const sit = document.getElementById('ai-form-situation');
+              if (sit) sit.value = action.situation;
+              changed.push('note "' + action.situation + '"');
+            }
+            if (action.raw) {
+              const hh = document.getElementById('ai-form-household');
+              if (hh && /household(?:\s+of|\s+size)?\s*(\d+)/i.test(action.raw)) {
+                hh.value = 'Household Size: ' + RegExp.$1;
+                changed.push('household size ' + RegExp.$1);
+              }
+              const lg = document.getElementById('ai-form-lang');
+              if (lg && /\bin\s+(spanish|español|english|cantonese|mandarin|chinese|vietnamese|arabic|tagalog|mam)/i.test(action.raw)) {
+                const lv = RegExp.$1.charAt(0).toUpperCase() + RegExp.$1.slice(1).toLowerCase();
+                lg.value = 'Language: ' + lv;
+                changed.push('language ' + lv);
+              }
+              const sit = document.getElementById('ai-form-situation');
+              if (sit) sit.value = action.raw;
+            }
             if (typeof window.updatePaperworkPreview === 'function') window.updatePaperworkPreview();
-            return { summary: 'Updated paperwork preview fields locally.' };
+            return { summary: changed.length ? 'Updated paperwork: ' + changed.join(', ') + '.' : 'Updated paperwork preview fields locally.' };
           }
 
           case 'generate_paperwork':
             if (typeof window.completeAiPaperwork === 'function') window.completeAiPaperwork(action.mode);
             return { summary: action.mode === 'pdf' ? 'Saved encrypted PDF in your local node vault.' : 'Added printed paperwork packet to your Care Basket.' };
+
+          case 'toggle_nav_menu': {
+            const desired = action.desired;
+            setTimeout(() => {
+              if (typeof window.toggleMemberNavDropdown === 'function') window.toggleMemberNavDropdown(desired);
+            }, 0);
+            const drop = document.getElementById('member-nav-dropdown');
+            const nextOpen = typeof desired === 'boolean' ? desired : (drop ? drop.classList.contains('hidden') : true);
+            return { summary: nextOpen ? 'Opened navigation menu.' : 'Closed navigation menu.' };
+          }
+
+          case 'opensky_control': {
+            if (action.subTab) {
+              navigateToTab(5, true);
+              switchSubTab(action.subTab);
+              return { summary: 'Opened Opensky ' + action.subTab + ' view.' };
+            }
+            if (action.approvalMode) {
+              setApprovalMode(action.approvalMode);
+              const nice = action.approvalMode === 'dry_run' ? 'Dry-Run Guide' : (action.approvalMode === 'every_action' ? 'Every Action' : 'Risky Actions Only');
+              return { summary: 'Switched Opensky approval mode to ' + nice + '.' };
+            }
+            if (action.voiceLanguage) {
+              const sel = document.getElementById('opensky-voice-lang');
+              if (sel) sel.value = action.voiceLanguage;
+              setVoiceLanguage(action.voiceLanguage);
+              return { summary: 'Set Opensky voice language to ' + action.voiceLanguage + '.' };
+            }
+            if (action.op === 'reset_session') {
+              resetSession();
+              return { summary: 'Started a fresh Opensky session.' };
+            }
+            if (action.op === 'clear_trace') {
+              clearTrace();
+              return { summary: 'Cleared Opensky activity history.' };
+            }
+            if (action.op === 'close_floating') {
+              closeFloatingBar();
+              return { summary: 'Closed the floating Opensky bar.' };
+            }
+            return { summary: 'Updated Opensky settings.' };
+          }
 
           case 'open_profile':
             if (typeof window.openProfileModal === 'function') window.openProfileModal();
@@ -2681,11 +3274,6 @@
             else modal.classList.add('hidden');
             return { summary: 'Closed active modal.' };
           }
-
-          case 'toggle_delivery_updates':
-            navigateToTab(2, true);
-            if (typeof window.toggleDeliveryUpdatesBanner === 'function') window.toggleDeliveryUpdatesBanner();
-            return { summary: 'Toggled Delivery Updates banner.' };
 
           case 'update_address':
             if (typeof window.openProfileModal === 'function') window.openProfileModal();
@@ -2707,7 +3295,7 @@
             const orgs = typeof organizationsCatalog !== 'undefined' && Array.isArray(organizationsCatalog) ? organizationsCatalog.length : document.querySelectorAll('.member-org-card').length;
             const evts = document.querySelectorAll('#member-calendar-events-list .calendar-event-card').length;
             return {
-              summary: 'Ready (' + NODE_CODE + '): ' + n + ' controls visible · ' + items + ' Free Store items · ' + orgs + ' collectives · ' + evts + ' events · 0 external bytes.',
+              summary: 'Ready (' + NODE_CODE + '): ' + n + ' controls ready · ' + items + ' Free Store items · ' + orgs + ' collectives · ' + evts + ' events · 0 external bytes.',
               cards: [{ title: 'Open Settings Diagnostics', badge: 'Settings', onClick: () => switchSubTab('settings') }]
             };
           }
@@ -2827,21 +3415,24 @@
               actions.push(act);
               if (act.type === 'navigate_tab') plannedTab = act.tab;
               else if (['filter_collectives_category', 'search_collectives', 'sort_collectives', 'open_collective'].includes(act.type)) plannedTab = 3;
-              else if (['filter_store_category', 'search_free_store'].includes(act.type)) plannedTab = 1;
-              else if (['filter_calendar', 'search_calendar'].includes(act.type)) plannedTab = 6;
-              else if (act.type === 'view_basket') plannedTab = 2;
+              else if (['filter_store_category', 'search_free_store', 'browse_collective_items'].includes(act.type)) plannedTab = 1;
+              else if (['filter_calendar', 'search_calendar', 'switch_calendar_view', 'open_event_pass'].includes(act.type)) plannedTab = 6;
+              else if (['view_basket', 'toggle_delivery_updates', 'simulate_delivery_stop', 'adjust_basket_qty', 'toggle_handoff_flag', 'dispatch_courier'].includes(act.type)) plannedTab = 2;
               else if (act.type === 'list_ballots') plannedTab = 4;
-              else if (act.type === 'open_paperwork') plannedTab = 5;
+              else if (['open_paperwork', 'close_paperwork'].includes(act.type)) plannedTab = 5;
             }
           }
 
-          // Route genuine questions to direct Q&A first, while letting polite single- or multi-step commands execute.
+          // Route genuine questions to direct Q&A first, while letting polite commands and control-locator prompts execute.
           const rawTrim = utterance.trim();
           const isPolitePrefix = /^(?:can|could|would|will)\s+you\b|^(?:please|pls)\b/i.test(rawTrim);
+          const isControlLocator = /^where\s+is\s+(?:the\s+|my\s+)?.*?(?:button|btn|toggle|checkbox|field|input|dropdown|select|menu|bar|banner|link|tab|pill)\b/i.test(cleanedUtterance) && allParsed && actions.length > 0;
           const questionLeadRe = /^(?:what\b|which\b|who\b|where\b|when\b|why\b|how\b|is\s+|are\s+|do\s+|does\s+|did\s+|any\b|tell\s+me\b|explain\b|hi\b|hello\b|hey\b|got\s+an?\s+|i\s+got\s+|my\s+landlord\b)/i;
-          const treatAsQuestionFirst = questionLeadRe.test(rawTrim) ||
+          const treatAsQuestionFirst = !isControlLocator && (
+            questionLeadRe.test(rawTrim) ||
             questionLeadRe.test(cleanedUtterance) ||
-            (/\?$/.test(rawTrim) && !(isPolitePrefix && allParsed && actions.length > 0));
+            (/\?$/.test(rawTrim) && !(isPolitePrefix && allParsed && actions.length > 0))
+          );
 
           if (treatAsQuestionFirst && state.settings.aiMode !== 'custom_server') {
             const qa = answerDirectQuestion(utterance, snapshot);
@@ -2894,11 +3485,11 @@
               traceEntry.durationMs = Math.round(performance.now() - t0);
               traceEntry.summary = 'I did not find an exact match inside the Member PWA for "' + utterance + '". Here are a few things I can do or answer right now:';
               traceEntry.bullets = [
-                { label: 'Commands', text: '"add sourdough bread and garden seeds to my basket", "take me to collectives and sort by nearest", "fill out CalFresh paperwork for a household of 4 in Spanish"' },
-                { label: 'Questions', text: '"what is in my basket?", "which collective is highest rated?", "are there any events with childcare?", "what should I do about an eviction notice?"' }
+                { label: 'Commands', text: '"open basket and expand delivery updates", "add sourdough bread and garden seeds to my basket", "show Saturday events", "fill out CalFresh paperwork for a household of 4 in Spanish"' },
+                { label: 'Questions', text: '"what is my delivery status?", "what is in my basket?", "which collective is highest rated?", "what should I do about an eviction notice?"' }
               ];
               traceEntry.cards = [
-                { title: 'What can you do?', subtitle: 'Full local capabilities', run: 'what can you do?' },
+                { title: 'What can you do?', subtitle: 'Full plain-language guide', run: 'what can you do?' },
                 { title: 'Open Free Store', subtitle: 'Browse all 19 categories', run: 'open free store' },
                 { title: 'Open Collectives', subtitle: 'Browse 24 collective categories', run: 'open collectives' }
               ];
@@ -2917,8 +3508,11 @@
             const mode = state.settings.approvalMode;
 
             if (mode === 'dry_run' && risk !== 'read') {
-              if (['click_control', 'type_into', 'select_option'].includes(action.type)) {
-                const f = findControlByTarget(action.target, state.controlMap);
+              if (['click_control', 'type_into', 'select_option', 'toggle_control', 'point_control'].includes(action.type)) {
+                const pref = action.type === 'type_into' ? ['input']
+                  : (action.type === 'select_option' ? ['select']
+                    : (action.type === 'toggle_control' ? ['checkbox'] : ['button']));
+                const f = findControlByTarget(action.target, pref);
                 if (f) await animatePointerTo(f.element, 'Dry-run: ' + label, ctrl.signal, false);
               }
               traceEntry.steps.push({ label, status: 'dry_run', detail: 'Previewed only (Dry-Run Guide mode)' });
@@ -3240,10 +3834,7 @@
 
       function onTabChange(tabIndex) {
         state.activeMemberTab = tabIndex;
-        state.numberedControls = [];
-        state.controlMap = new Map();
         state.highlightRect = null;
-        renderNumbersLayer();
         renderHighlightAndPointer();
         if (tabIndex === 5) {
           syncUiChrome();
@@ -3272,7 +3863,7 @@
           return;
         }
         if (ev.key === 'Escape') {
-          if (state.running || state.listening || state.pendingApproval || state.numberedControls.length > 0 || state.labelBanner || state.highlightRect) {
+          if (state.running || state.listening || state.pendingApproval || state.labelBanner || state.highlightRect) {
             stop();
             clearOverlay();
           } else if (state.floatingOpen) {
@@ -3282,18 +3873,10 @@
         }
       });
 
-      window.addEventListener('resize', () => {
-        if (state.numberedControls.length > 0 && isMemberRoleActive()) {
-          showNumbers();
-        }
-      });
-
       window.CommonNeedOpensky = {
         runCommand,
         stop,
         toggleListening,
-        toggleNumbersOverlay,
-        showNumbers,
         clearOverlay,
         clearLabelBanner,
         switchSubTab,
