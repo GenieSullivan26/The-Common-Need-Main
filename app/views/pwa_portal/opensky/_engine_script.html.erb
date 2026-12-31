@@ -229,6 +229,7 @@
         abortController: null,
         recordingWorkflow: null,
         draftWorkflow: null,
+        lastContext: { collective: null, item: null, event: null, list: [] },
         cardActionHandlers: []
       };
 
@@ -759,6 +760,7 @@
       }
 
       function engineLabel(engine) {
+        if (engine === 'local_qa') return 'Local Answer';
         if (engine === 'local_docs') return 'Local Docs';
         if (engine === 'local_search') return 'Local Search';
         if (engine === 'custom_model') return 'Local Ollama';
@@ -794,6 +796,12 @@
         const cardsHtml = state.trace.map(entry => {
           const statusCls = entry.status === 'error' ? ' is-error' : (entry.status === 'stopped' ? ' is-dry-run' : '');
           const msPart = typeof entry.durationMs === 'number' ? ' · ' + entry.durationMs + 'ms' : '';
+          const bulletsHtml = (entry.bullets && entry.bullets.length > 0)
+            ? '<ul class="opensky-answer-bullets">' + entry.bullets.map(b => {
+                if (typeof b === 'string') return '<li class="opensky-answer-bullet">' + esc(b) + '</li>';
+                return '<li class="opensky-answer-bullet"><strong>' + esc(b.label) + ':</strong> ' + esc(b.text) + '</li>';
+              }).join('') + '</ul>'
+            : '';
           const stepsHtml = (entry.steps || []).map(st => {
             const dotCls = st.status === 'done' ? 'is-done' : (st.status === 'dry_run' ? 'is-dry-run' : ((st.status === 'denied' || st.status === 'error') ? 'is-error' : ''));
             return '<div class="opensky-step-row"><span class="opensky-step-dot ' + dotCls + '"></span><span><strong>' + esc(st.label) + '</strong>' + (st.detail ? ' — ' + esc(st.detail) : '') + '</span></div>';
@@ -811,6 +819,7 @@
             + '<span class="opensky-engine-badge' + statusCls + '">' + esc(engineLabel(entry.engine)) + msPart + '</span>'
             + '</span></div>'
             + (entry.summary ? '<div class="opensky-trace-summary">' + esc(entry.summary) + '</div>' : '')
+            + bulletsHtml
             + (stepsHtml ? '<div class="opensky-step-list">' + stepsHtml + '</div>' : '')
             + (chipsHtml ? '<div class="opensky-result-chips">' + chipsHtml + '</div>' : '')
             + '</article>'
@@ -966,19 +975,61 @@
         return Array.isArray(parsed) ? parsed.filter(a => a && allowedTypes.has(a.type)) : [];
       }
 
-      /* ---------------- TIER 2 & 3: LOCAL DOCS + UNIVERSAL FUZZY SEARCH ---------------- */
+      /* ---------------- TIER 2 & 3: STOPWORD-AWARE NLU, LIVE SNAPSHOT Q&A & UNIVERSAL SEARCH ---------------- */
+      const STOPWORDS = new Set([
+        'a', 'an', 'the', 'is', 'are', 'am', 'was', 'were', 'be', 'been', 'being',
+        'do', 'does', 'did', 'can', 'could', 'would', 'should', 'will', 'shall', 'may', 'might', 'must',
+        'have', 'has', 'had', 'me', 'my', 'mine', 'we', 'us', 'our', 'you', 'your', 'he', 'him', 'his',
+        'she', 'her', 'they', 'them', 'their', 'it', 'its', 'this', 'that', 'these', 'those',
+        'what', 'which', 'who', 'whom', 'where', 'when', 'why', 'how',
+        'in', 'on', 'at', 'to', 'for', 'of', 'with', 'from', 'by', 'about', 'into', 'onto', 'over', 'under',
+        'up', 'down', 'out', 'off', 'any', 'some', 'all', 'no', 'not', 'only', 'just', 'really', 'very',
+        'too', 'also', 'please', 'thanks', 'thank', 'hey', 'hi', 'hello', 'there', 'here', 'right', 'now',
+        'currently', 'today', 'available', 'get', 'need', 'want', 'looking', 'look', 'see', 'find', 'show',
+        'tell', 'give', 'help', 'let', 'lets', 'make', 'take', 'bring', 'put', 'go', 'going', 'around',
+        'near', 'nearby', 'or', 'and', 'but', 'if', 'so', 'then', 'than'
+      ]);
+
+      const CATEGORY_SYNONYMS = {
+        groceries: 'food', veggie: 'food', veggies: 'food', vegetable: 'food', vegetables: 'food',
+        fruit: 'food', produce: 'food', greens: 'food', collard: 'food', collards: 'food', kale: 'food',
+        bread: 'food', sourdough: 'food', grain: 'food', rice: 'food', meal: 'food', meals: 'food',
+        medicine: 'health', respirator: 'health', respirators: 'health', mask: 'health', masks: 'health', n95: 'health', narcan: 'health', air: 'health',
+        wheelchair: 'medical', walker: 'medical', walkers: 'medical', cane: 'medical', ada: 'medical', brace: 'medical',
+        counseling: 'mental_health', therapy: 'mental_health', crisis: 'mental_health', peer: 'mental_health',
+        diaper: 'youth_services', diapers: 'youth_services', baby: 'youth_services', infant: 'youth_services', formula: 'youth_services', kids: 'youth_services',
+        dog: 'pets', cat: 'pets', pet: 'pets', pets: 'pets', kibble: 'pets',
+        seed: 'garden', seeds: 'garden', compost: 'garden', plant: 'garden', plants: 'garden',
+        computer: 'education', laptop: 'education', laptops: 'education', linux: 'education', stem: 'education', tutoring: 'education',
+        eviction: 'legal_aid', landlord: 'legal_aid', lawyer: 'legal_aid', court: 'legal_aid', tenant: 'legal_aid', expungement: 'legal_aid',
+        rent: 'housing', utility: 'housing', utilities: 'housing', liheap: 'housing', weatherization: 'housing',
+        calfresh: 'social_services', snap: 'social_services', ebt: 'social_services', 'medi-cal': 'social_services', ihss: 'social_services',
+        veteran: 'veteran_services', veterans: 'veteran_services', 'dd-214': 'veteran_services', va: 'veteran_services',
+        union: 'labor', worker: 'labor', workers: 'labor', rank: 'labor',
+        interfaith: 'faith', church: 'faith', sanctuary: 'faith', sacred: 'faith',
+        popular: 'political_education', political: 'political_education', study: 'political_education',
+        advocacy: 'advocacy', justice: 'social_justice'
+      };
+
       function tokenize(text) {
         return (String(text || '').toLowerCase().match(/[a-z0-9-]+/g) || []).filter(w => w.length >= 2);
       }
 
+      function contentTokens(text) {
+        const all = tokenize(text);
+        const filtered = all.filter(w => !STOPWORDS.has(w));
+        return filtered.length > 0 ? filtered : all;
+      }
+
       function fuzzyWordMatch(token, haystack) {
+        if (!token || !haystack) return 0;
         if (haystack.includes(token)) return 1.0;
         if (token.length >= 4) {
           const prefix = token.slice(0, Math.max(3, token.length - 1));
           if (haystack.includes(prefix)) return 0.72;
         }
         if (token.length >= 5) {
-          const words = haystack.split(/\s+/);
+          const words = haystack.split(/[^a-z0-9-]+/);
           for (const w of words) {
             if (Math.abs(w.length - token.length) > 1) continue;
             let diff = 0;
@@ -1012,7 +1063,7 @@
       }
 
       function searchLocalDocs(query, limit) {
-        const tokens = tokenize(query);
+        const tokens = contentTokens(query);
         if (tokens.length === 0) return [];
         return APP_GUIDE_DOCS
           .map(doc => ({ doc, res: scoreDoc(doc, tokens) }))
@@ -1020,6 +1071,502 @@
           .sort((a, b) => b.res.score - a.res.score)
           .slice(0, limit || 3)
           .map(x => x.doc);
+      }
+
+      function getLiveMemberSnapshot() {
+        const storeItems = Array.from(document.querySelectorAll('#member-tab-1 .item-lime-card')).map(card => {
+          const hubEl = card.closest('.member-hub-card');
+          const hubTitle = (hubEl && hubEl.querySelector('.pantry-title') && hubEl.querySelector('.pantry-title').textContent || '').trim();
+          const title = (card.querySelector('.item-title') && card.querySelector('.item-title').textContent || '').trim();
+          const tags = (card.querySelector('.mono-sub') && card.querySelector('.mono-sub').textContent || '').trim();
+          const yieldEl = card.querySelector('div:first-child > div:last-child');
+          const yieldSummary = yieldEl ? yieldEl.textContent.trim() : '';
+          const stepperEl = card.querySelector('.stepper-pill');
+          const paperBtn = card.querySelector('button[data-paperwork-title]');
+          return {
+            title,
+            category: card.dataset.category || 'mutual_aid',
+            hubTitle,
+            hubSlug: card.dataset.hubSlug || '',
+            serviceItemId: card.dataset.serviceItemId || '',
+            tags,
+            yieldSummary,
+            isSurplus: card.dataset.liveSurplus === 'true',
+            isStepper: !!stepperEl,
+            isPaperwork: !!paperBtn,
+            paperworkTitle: paperBtn ? (paperBtn.dataset.paperworkTitle || '') : '',
+            text: (card.textContent || '').toLowerCase(),
+            cardEl: card
+          };
+        }).filter(x => x.title);
+
+        const rawOrgs = typeof organizationsCatalog !== 'undefined' && Array.isArray(organizationsCatalog) ? organizationsCatalog : [];
+        const collectives = rawOrgs.map(org => ({
+          slug: org.slug,
+          title: org.title || org.slug,
+          shortName: org.short_name || org.title || org.slug,
+          rating: Number(org.audit_score || 5.0),
+          formattedRating: org.formatted_audit_score || String(org.audit_score || '5.0'),
+          ratingsCount: Number(org.ratings_count || 0),
+          distanceMiles: Number(org.distance_miles || 99),
+          address: org.address || '',
+          hours: org.hours_summary || 'See collective details for hours',
+          description: org.description || '',
+          categories: Array.isArray(org.category_keys) ? org.category_keys : [],
+          languages: Array.isArray(org.languages_spoken) ? org.languages_spoken : [],
+          offerings: Array.isArray(org.goods_and_services) ? org.goods_and_services : [],
+          events: Array.isArray(org.upcoming_events) ? org.upcoming_events : [],
+          eventsCount: Number(org.events_count || (Array.isArray(org.upcoming_events) ? org.upcoming_events.length : 0)),
+          reviews: Array.isArray(org.recent_ratings) ? org.recent_ratings : []
+        }));
+
+        const rsvpMap = typeof getStoredEventRsvps === 'function' ? getStoredEventRsvps() : {};
+        const events = Array.from(document.querySelectorAll('#member-calendar-events-list .calendar-event-card')).map(card => ({
+          title: (card.querySelector('.pantry-title') && card.querySelector('.pantry-title').textContent || '').trim(),
+          day: card.dataset.day || '',
+          dateTime: (card.querySelector('.olive-badge') && card.querySelector('.olive-badge').textContent || card.dataset.day || '').trim(),
+          host: (card.querySelector('.mono-sub') && card.querySelector('.mono-sub').textContent || '').trim(),
+          location: card.dataset.location || '',
+          description: (card.querySelector('.item-lime-card > div:first-child') && card.querySelector('.item-lime-card > div:first-child').textContent || '').trim(),
+          accessibility: (card.querySelector('.item-lime-card > div:last-child') && card.querySelector('.item-lime-card > div:last-child').textContent || '').trim(),
+          topic: card.dataset.topic || '',
+          orgSlug: card.dataset.org || '',
+          keywords: (card.dataset.keywords || '').toLowerCase(),
+          text: (card.textContent || '').toLowerCase(),
+          cardEl: card
+        })).filter(e => e.title);
+
+        const basketRows = Array.from(document.querySelectorAll('#dynamic-basket-items-list .basket-item-row')).map(row => ({
+          name: row.dataset.itemName || 'Basket Item',
+          qty: parseInt(row.dataset.qty || '1', 10) || 1,
+          hubLabel: row.dataset.hubLabel || 'Local Hub'
+        }));
+        const totalQty = basketRows.reduce((s, r) => s + r.qty, 0);
+        const porchSteps = !!(document.getElementById('chk-steps') && document.getElementById('chk-steps').checked);
+        const wait60s = !!(document.getElementById('chk-wait') && document.getElementById('chk-wait').checked);
+
+        const ballots = Array.from(document.querySelectorAll('#member-tab-4 .dark-card')).map(card => {
+          const btn = card.querySelector('button.olive-badge');
+          const spans = Array.from(card.querySelectorAll('.mono-sub'));
+          return {
+            code: spans[0] ? spans[0].textContent.trim() : 'Proposal',
+            title: (card.querySelector('.pantry-title') && card.querySelector('.pantry-title').textContent || 'Proposal').trim(),
+            summary: (card.querySelector('.item-lime-card') && card.querySelector('.item-lime-card').textContent || '').trim(),
+            quorum: spans[1] ? spans[1].textContent.trim() : '',
+            statusText: btn ? btn.textContent.trim() : ''
+          };
+        });
+
+        const inst = typeof getActiveInstanceInfo === 'function' ? getActiveInstanceInfo() : { code: NODE_CODE, name: 'East Oakland Local Node' };
+        const profile = {
+          name: (document.getElementById('pwa-profile-name-display') && document.getElementById('pwa-profile-name-display').textContent || 'Member').trim(),
+          email: (document.getElementById('pwa-profile-email-display') && document.getElementById('pwa-profile-email-display').textContent || '').trim(),
+          address: (document.getElementById('pwa-profile-address-input') && document.getElementById('pwa-profile-address-input').value || '').trim(),
+          instanceCode: inst.code || NODE_CODE,
+          instanceName: inst.name || 'East Oakland Local Node'
+        };
+
+        return { storeItems, collectives, events, rsvps: Object.values(rsvpMap), basket: { rows: basketRows, totalQty, porchSteps, wait60s }, ballots, profile };
+      }
+
+      function shortLabel(text, maxWords) {
+        return String(text || '').trim().split(/\s+/).slice(0, maxWords || 3).join(' ');
+      }
+
+      function findMatchingCollectiveFromQuestion(lower, collectives) {
+        let best = null;
+        collectives.forEach(c => {
+          const t = c.title.toLowerCase();
+          const s = c.shortName.toLowerCase();
+          let score = 0;
+          if (lower.includes(t)) score = 120;
+          else if (lower.includes(s)) score = 95;
+          else {
+            const sigWords = contentTokens(s).filter(w => w.length >= 4 && !['east', 'west', 'center', 'commons', 'network', 'hub', 'collective'].includes(w));
+            const hits = sigWords.filter(w => lower.includes(w));
+            if (hits.length > 0) score = hits.length * 30 + (lower.includes('hub') && s.includes('hub') ? 15 : 0) + (lower.includes('fruitvale') && s.includes('fruitvale') ? 30 : 0) + (lower.includes('san antonio') && s.includes('san antonio') ? 30 : 0) + (lower.includes('pantry') && s.includes('pantry') ? 20 : 0);
+          }
+          if (score > 0 && (!best || score > best.score)) best = { org: c, score };
+        });
+        return best ? best.org : null;
+      }
+
+      function answerDirectQuestion(rawInput, snapshot) {
+        const raw = String(rawInput || '').trim();
+        const lower = raw.toLowerCase();
+
+        // 1. Greetings & Capabilities
+        if (/^(?:hi|hello|hey|yo|good\s+(?:morning|afternoon|evening)|who\s+are\s+you|what\s+can\s+you\s+do|help(?:\s+me)?|what\s+do\s+you\s+do)[?!.\s]*$/i.test(raw)) {
+          return {
+            engine: 'local_qa',
+            summary: 'I am Opensky, your local Member PWA assistant on ' + snapshot.profile.instanceName + ' (' + snapshot.profile.instanceCode + '). I only operate inside this app and send 0 bytes to external clouds. Here is what you can ask or tell me:',
+            bullets: [
+              { label: 'Free Store & Basket', text: '"Do you have any ADA walkers or N95 masks?", "Add sourdough bread and garden seeds to my basket", "What is in my basket?"' },
+              { label: 'Collectives & Events', text: '"Which collective is highest rated?", "What are the hours for Fruitvale Hub?", "Are there events with childcare?"' },
+              { label: 'Forms & Rights', text: '"I got an eviction notice — what do I do?", "Help me fill out CalFresh paperwork for a household of 4 in Spanish"' },
+              { label: 'App Controls', text: '"Show numbers", "Take me to collectives and sort by nearest", "Sign me up for Harvest Dinner for 2 with childcare"' }
+            ],
+            cards: [
+              { title: 'What is in my basket?', badge: 'Basket', run: 'what is in my basket?' },
+              { title: 'Highest-rated collectives', badge: 'Collectives', run: 'which collective is the highest rated?' },
+              { title: 'Events with childcare', badge: 'Calendar', run: 'are there any events with childcare?' }
+            ]
+          };
+        }
+
+        // 2. Social-Service Rights & Benefits (prioritize eviction / CalFresh / Medi-Cal / LIHEAP / VA / City ID)
+        if (/\b(?:evict|eviction|unlawful\s+detainer|ud-?105|landlord|lockout|3-?day\s+notice|quit)\b/i.test(lower)) {
+          const legalItems = snapshot.storeItems.filter(i => i.category === 'legal_aid' || i.category === 'housing').slice(0, 3);
+          const bullets = [
+            { label: '10-Business-Day Deadline', text: 'If you received an Unlawful Detainer court summons, file an Answer (Form UD-105) within 10 court business days to prevent an automatic default lockout.' },
+            { label: 'Illegal Self-Eviction', text: 'Landlords cannot change your locks, remove belongings, or shut off utilities without a court order and Sheriff writ.' },
+            { label: 'Free Local Help', text: 'Open Legal Aid / Eviction Defense paperwork below or visit Fruitvale Legal, Housing, Veterans & Civic Resource Hub.' }
+          ];
+          legalItems.forEach(i => bullets.push({ label: 'Free Store Resource', text: i.title + ' (' + i.hubTitle + ')' }));
+          return {
+            engine: 'local_docs',
+            summary: 'Act quickly — California tenants have critical legal protections against eviction and lockouts:',
+            bullets,
+            cards: [
+              { title: 'Auto-Fill Eviction Defense Packet', badge: 'Paperwork', run: 'open paperwork for eviction defense' },
+              { title: 'Open Fruitvale Legal Hub', badge: 'Collective', run: 'open Fruitvale Hub' },
+              { title: 'Filter Free Store: Legal Aid', badge: 'Tab 1', run: 'open free store; filter legal aid' }
+            ]
+          };
+        }
+        if (/\b(?:calfresh|snap|ebt|food\s+stamps?)\b/i.test(lower)) {
+          return {
+            engine: 'local_docs',
+            summary: 'CalFresh (SNAP) provides monthly grocery benefits — and emergency 3-Day Expedited EBT if you qualify:',
+            bullets: [
+              { label: '3-Day Expedited Rule', text: 'Households with under $150 monthly income and under $100 cash (or rent + utilities above monthly income) qualify for emergency EBT within 3 days.' },
+              { label: 'No Asset Test / Public Charge Safe', text: 'No asset test is required, and CalFresh is not counted against Public Charge.' },
+              { label: 'Next Step', text: 'Use the encrypted local paperwork auto-filler below — 0 bytes leave ' + snapshot.profile.instanceCode + '.' }
+            ],
+            cards: [
+              { title: 'Fill Out CalFresh Paperwork', badge: 'Paperwork', run: 'open paperwork for CalFresh' },
+              { title: 'Browse Free Food & Produce', badge: 'Tab 1', run: 'open free store; filter food' }
+            ]
+          };
+        }
+        if (/\b(?:medi-?cal|ihss|health\s+insurance|paid\s+caregiv)\b/i.test(lower)) {
+          return {
+            engine: 'local_docs',
+            summary: 'Full-Scope Medi-Cal and IHSS caregiving support are available with zero asset test:',
+            bullets: [
+              { label: 'Full-Scope Medi-Cal', text: 'Open to income-eligible California residents of all ages regardless of immigration status, with no asset limit.' },
+              { label: 'IHSS Paid Caregiving', text: 'In-Home Supportive Services can pay a family member or trusted neighbor to assist seniors and people with disabilities at home.' }
+            ],
+            cards: [
+              { title: 'Open Health & Social Paperwork', badge: 'Paperwork', run: 'open paperwork for CalFresh' },
+              { title: 'Browse Free Health & Medical', badge: 'Tab 1', run: 'open free store; filter health' }
+            ]
+          };
+        }
+        if (/\b(?:liheap|utility\s+shutoff|pg&e|shut\s+off|rent\s+relief|back\s+rent)\b/i.test(lower)) {
+          return {
+            engine: 'local_docs',
+            summary: 'Emergency rent relief and LIHEAP utility protection can help prevent housing or power loss:',
+            bullets: [
+              { label: 'LIHEAP Shutoff Protection', text: 'Helps pay past-due gas/electric bills and pauses imminent utility shutoffs while applications are reviewed.' },
+              { label: 'Emergency Rent Grants', text: 'Pair back-rent assistance packets with free weatherization kits from local housing hubs.' }
+            ],
+            cards: [
+              { title: 'Auto-Fill Housing & Rent Packet', badge: 'Paperwork', run: 'open paperwork for housing' },
+              { title: 'Browse Free Housing Kits', badge: 'Tab 1', run: 'open free store; filter housing' }
+            ]
+          };
+        }
+        if (/\b(?:va\s+|veteran|veterans|dd-?214|21-?0966|disability\s+claim)\b/i.test(lower)) {
+          return {
+            engine: 'local_docs',
+            summary: 'Veterans can lock in retroactive benefits today at $0 cost:',
+            bullets: [
+              { label: 'Form 21-0966 Intent to File', text: 'Locks in up to 1 year of retroactive disability back-pay while you gather medical records.' },
+              { label: 'Free Accredited VSO', text: 'Partner veteran navigators help request DD-214 records and file claims free of charge.' }
+            ],
+            cards: [
+              { title: 'Open VA Disability Packet', badge: 'Paperwork', run: 'open paperwork for veteran' },
+              { title: 'Filter Veteran Services', badge: 'Tab 1', run: 'open free store; filter veteran services' }
+            ]
+          };
+        }
+        if (/\b(?:city\s+id|municipal\s+id|paratransit)\b/i.test(lower)) {
+          return {
+            engine: 'local_docs',
+            summary: 'Fee-waived Municipal City IDs and Paratransit passes are supported through the Civic Resource Hub:',
+            bullets: [
+              { label: 'Municipal ID', text: 'Accepted for local libraries, clinics, and city services without high fees.' },
+              { label: 'Paratransit Waiver', text: 'Door-to-door transit fee waiver packets can be auto-filled locally and delivered by courier.' }
+            ],
+            cards: [
+              { title: 'Auto-Fill City ID Packet', badge: 'Paperwork', run: 'open paperwork for public sector' }
+            ]
+          };
+        }
+
+        // 3. Core Values / Privacy / Device Safety FAQ
+        if (/\b(?:is\s+(?:this|everything|it)\s+free|cost|how\s+much|means\s*test|income\s+proof|need\s+(?:an?\s+)?id)\b/i.test(lower)) {
+          return {
+            engine: 'local_qa',
+            summary: 'Everything in The Common Need is 100% free ($0) with zero means-testing.',
+            bullets: [
+              { label: 'Unconditional Solidarity', text: 'You do not need proof of income, citizenship status, or credit checks to request any of the ' + snapshot.storeItems.length + ' Free Store items, delivery, or clinics.' },
+              { label: 'Free Courier Delivery', text: 'Volunteer couriers bring items straight to your door with optional porch-step carry and 60-second mobility wait.' }
+            ],
+            cards: [{ title: 'Open Free Store', badge: 'Tab 1', run: 'open free store' }]
+          };
+        }
+        if (/\b(?:track|privacy|pii|external|cloud|touch\s+my\s+(?:phone|device|computer)|safe)\b/i.test(lower)) {
+          return {
+            engine: 'local_qa',
+            summary: 'Opensky runs 100% inside this Member PWA tab — zero external tracking and zero device control.',
+            bullets: [
+              { label: 'App-Only Sandbox', text: 'Opensky can only view and interact with controls inside the Member PWA. It cannot access your phone settings, files, or other browser tabs.' },
+              { label: 'Zero External Bytes', text: 'In Local Only mode, all commands, search, workflows, and Q&A happen locally in your browser with zero external API calls.' }
+            ],
+            cards: [{ title: 'Run Readiness Check', badge: 'Settings', run: 'readiness' }]
+          };
+        }
+
+        // 4. Live Care Basket Q&A
+        if (/\b(?:in\s+my\s+(?:basket|cart|bag)|my\s+basket|how\s+many\s+items|basket\s+status|handoff|porch\s+steps)\b/i.test(lower)) {
+          const b = snapshot.basket;
+          if (b.rows.length === 0) {
+            return {
+              engine: 'local_qa',
+              summary: 'Your Care Basket is currently empty (0 items).',
+              bullets: [{ label: 'Tip', text: 'Ask "do you have food?" or say "add sourdough bread to my basket" to fill it.' }],
+              cards: [{ title: 'Open Free Store', badge: 'Tab 1', run: 'open free store' }]
+            };
+          }
+          const bullets = b.rows.map(r => ({ label: r.qty + '× ' + r.name, text: r.hubLabel }));
+          bullets.push({ label: 'Delivery Options', text: 'Porch steps: ' + (b.porchSteps ? 'ON' : 'OFF') + ' · Wait 60s at door: ' + (b.wait60s ? 'ON' : 'OFF') });
+          return {
+            engine: 'local_qa',
+            summary: 'You currently have ' + b.totalQty + ' item(s) across ' + b.rows.length + ' line(s) in your Care Basket:',
+            bullets,
+            cards: [
+              { title: 'Open Basket', badge: 'Tab 2', run: 'open basket' },
+              { title: 'Dispatch Volunteer Courier', badge: 'Deliver', run: 'dispatch delivery' }
+            ]
+          };
+        }
+
+        // 5. Live Profile / Instance Q&A
+        if (/\b(?:what\s+(?:node|instance)|my\s+address|logged\s+in\s+as|who\s+am\s+i)\b/i.test(lower)) {
+          const p = snapshot.profile;
+          return {
+            engine: 'local_qa',
+            summary: 'You are signed in as ' + p.name + ' on ' + p.instanceName + ' (' + p.instanceCode + ').',
+            bullets: [
+              { label: 'Address', text: p.address || 'Not set' },
+              { label: 'Account', text: p.email || p.name }
+            ],
+            cards: [{ title: 'Open Profile & Instance', badge: 'Modal', run: 'open profile' }]
+          };
+        }
+
+        // 6. Live Governance / Votes Q&A
+        if (/\b(?:vote\s+on|ballots?|proposals?|quorum|referendum)\b/i.test(lower)) {
+          if (snapshot.ballots.length === 0) {
+            return { engine: 'local_qa', summary: 'There are currently no active governance ballots on this node.', cards: [{ title: 'Open Votes', badge: 'Tab 4', run: 'open votes' }] };
+          }
+          return {
+            engine: 'local_qa',
+            summary: 'There ' + (snapshot.ballots.length === 1 ? 'is 1 active governance proposal' : 'are ' + snapshot.ballots.length + ' active governance proposals') + ' (1 Member = 1 Vote):',
+            bullets: snapshot.ballots.map(b => ({ label: b.title, text: b.summary + (b.quorum ? ' (' + b.quorum + ')' : '') + (b.statusText ? ' — ' + b.statusText : '') })),
+            cards: [
+              { title: 'Open Votes', badge: 'Tab 4', run: 'open votes' },
+              { title: 'Vote Support', badge: 'Approve', run: 'vote support' }
+            ]
+          };
+        }
+
+        // 7. Live Collectives Superlatives ("highest rated", "closest", "most events")
+        if (/\b(?:highest|best|top)\s*[- ]?rated|best\s+collective|closest|nearest|most\s+events\b/i.test(lower) && snapshot.collectives.length > 0) {
+          const mode = /closest|nearest/.test(lower) ? 'distance' : (/most\s+events/.test(lower) ? 'events' : 'rating');
+          const sorted = snapshot.collectives.slice().sort((a, b) => {
+            if (mode === 'distance') return a.distanceMiles - b.distanceMiles;
+            if (mode === 'events') return b.eventsCount - a.eventsCount;
+            return b.rating - a.rating || b.ratingsCount - a.ratingsCount;
+          }).slice(0, 3);
+          state.lastContext.collective = sorted[0];
+          state.lastContext.list = sorted.map(c => ({ kind: 'collective', slug: c.slug, title: c.title }));
+          const headline = mode === 'distance' ? 'Here are the nearest collectives on ' + snapshot.profile.instanceCode + ':'
+            : (mode === 'events' ? 'Here are the collectives hosting the most upcoming events:' : 'Here are the highest-rated collectives on ' + snapshot.profile.instanceCode + ':');
+          return {
+            engine: 'local_qa',
+            summary: headline,
+            bullets: sorted.map((c, i) => ({
+              label: (i + 1) + '. ' + c.title,
+              text: '★ ' + c.formattedRating + ' (' + c.ratingsCount + ' reviews) · ' + c.distanceMiles.toFixed(1) + ' mi · ' + c.eventsCount + ' event(s) · ' + c.hours
+            })),
+            cards: sorted.map(c => ({ title: 'Open ' + shortLabel(c.shortName, 3), subtitle: '★ ' + c.formattedRating, badge: 'Collective', run: 'open collective ' + c.slug }))
+          };
+        }
+
+        // 8. Specific Collective Lookup (including pronoun follow-up "their hours", "where are they?")
+        let matchedOrg = findMatchingCollectiveFromQuestion(lower, snapshot.collectives);
+        if (!matchedOrg && /\b(?:they|them|their|it|its)\b/i.test(lower) && /\b(?:hour|open|close|where|address|location|offer|good|service|event|rating|review|language)\b/i.test(lower)) {
+          matchedOrg = state.lastContext.collective;
+        }
+        if (matchedOrg) {
+          state.lastContext.collective = matchedOrg;
+          const offeringNames = matchedOrg.offerings.map(g => g.title || g.name).filter(Boolean).slice(0, 4);
+          const bullets = [];
+          const wantHours = /\b(?:hour|open|close|time|when)\b/i.test(lower);
+          const wantWhere = /\b(?:where|address|location|distance|far)\b/i.test(lower);
+          const wantOffers = /\b(?:offer|good|service|item|have|provide)\b/i.test(lower);
+          const wantEvents = /\b(?:event|workshop|meeting|clinic|calendar)\b/i.test(lower);
+          const wantReviews = /\b(?:review|rating|rated|score|star)\b/i.test(lower);
+          const specific = wantHours || wantWhere || wantOffers || wantEvents || wantReviews;
+          if (!specific || wantHours) bullets.push({ label: 'Hours', text: matchedOrg.hours });
+          if (!specific || wantWhere) bullets.push({ label: 'Location', text: matchedOrg.address + ' (' + matchedOrg.distanceMiles.toFixed(1) + ' mi away)' });
+          if (!specific || wantOffers) bullets.push({ label: 'Goods & Services (' + matchedOrg.offerings.length + ')', text: offeringNames.length > 0 ? offeringNames.join(', ') : matchedOrg.description });
+          if (!specific || wantReviews) bullets.push({ label: 'Member Rating', text: '★ ' + matchedOrg.formattedRating + ' (' + matchedOrg.ratingsCount + ' review' + (matchedOrg.ratingsCount === 1 ? '' : 's') + ')' });
+          if (!specific || wantEvents) bullets.push({ label: 'Upcoming Events', text: matchedOrg.eventsCount + ' scheduled event(s)' + (matchedOrg.events.length > 0 ? ' — next: ' + (matchedOrg.events[0].title || '') : '') });
+          if (!specific && matchedOrg.languages.length > 0) bullets.push({ label: 'Languages', text: matchedOrg.languages.join(', ') });
+          return {
+            engine: 'local_qa',
+            summary: matchedOrg.title + ':',
+            bullets,
+            cards: [
+              { title: 'Open ' + shortLabel(matchedOrg.shortName, 3), badge: 'Goods', run: 'open collective ' + matchedOrg.slug + ' goods' },
+              { title: 'View Events', badge: 'Events', run: 'open collective ' + matchedOrg.slug + ' events' },
+              { title: 'Rate Collective', badge: 'Reviews', run: 'open collective ' + matchedOrg.slug + ' reviews' }
+            ]
+          };
+        }
+
+        // 9. Live Calendar / Events Q&A (childcare, ADA, Spanish, day-of-week, upcoming, RSVPs)
+        if (/\b(?:event|events|calendar|workshop|workshops|dinner|clinic|childcare|interpretation|bilingual|saturday|sunday|tuesday|wednesday|thursday|friday|weekend|rsvp|rsvps)\b/i.test(lower)) {
+          if (/\bmy\s+rsvps?\b/i.test(lower)) {
+            if (snapshot.rsvps.length === 0) {
+              return { engine: 'local_qa', summary: 'You have not RSVPed to any events yet.', cards: [{ title: 'Browse Calendar', badge: 'Tab 6', run: 'open calendar' }] };
+            }
+            return {
+              engine: 'local_qa',
+              summary: 'You have ' + snapshot.rsvps.length + ' confirmed event RSVP(s):',
+              bullets: snapshot.rsvps.map(r => ({ label: r.eventTitle, text: (r.partySize || 1) + ' spot(s) · Pass ' + r.passCode })),
+              cards: [{ title: 'Open Calendar', badge: 'Tab 6', run: 'open calendar' }]
+            };
+          }
+          const wantsChildcare = /\bchild\s*care|kids?\b/i.test(lower);
+          const wantsAda = /\bada|wheelchair|mobility|accessible\b/i.test(lower);
+          const wantsSpanish = /\bspanish|español|bilingual|interpret/i.test(lower);
+          const dayFilter = /\b(tue|wed|thu|fri|sat|sun)(?:sday|nesday|rsday|day)?\b/i.exec(lower);
+          const wantsWeekend = /\bweekend\b/i.test(lower);
+          const extraToks = contentTokens(lower).filter(t => !['event', 'events', 'calendar', 'happening', 'upcoming', 'schedule', 'scheduled', 'childcare', 'ada', 'spanish', 'bilingual', 'interpretation', 'weekend', 'saturday', 'sunday', 'tuesday', 'wednesday', 'thursday', 'friday'].includes(t));
+
+          let matches = snapshot.events.filter(ev => {
+            if (wantsChildcare && !ev.text.includes('childcare') && !ev.text.includes('kids') && !ev.text.includes('youth')) return false;
+            if (wantsAda && !ev.text.includes('ada') && !ev.text.includes('wheelchair') && !ev.text.includes('accessible')) return false;
+            if (wantsSpanish && !ev.text.includes('spanish') && !ev.text.includes('español') && !ev.text.includes('bilingual') && !ev.text.includes('interpret')) return false;
+            if (wantsWeekend && !/\b(?:sat|sun)\b/i.test(ev.day)) return false;
+            if (dayFilter && !ev.day.toLowerCase().includes(dayFilter[1].toLowerCase())) return false;
+            if (extraToks.length > 0 && !extraToks.some(t => ev.text.includes(t))) return false;
+            return true;
+          });
+          if (matches.length === 0 && (wantsChildcare || wantsAda || wantsSpanish)) {
+            return {
+              engine: 'local_qa',
+              summary: 'I did not see an event explicitly tagged with that exact option in its description — however, any RSVP modal lets you request childcare, ADA seating, or interpretation for free:',
+              bullets: snapshot.events.slice(0, 4).map(ev => ({ label: ev.title, text: ev.dateTime + ' · ' + ev.location })),
+              cards: snapshot.events.slice(0, 2).map(ev => ({ title: 'RSVP: ' + shortLabel(ev.title, 3), badge: 'Calendar', run: 'rsvp to ' + ev.title }))
+            };
+          }
+          if (matches.length > 0) {
+            state.lastContext.event = matches[0];
+            state.lastContext.list = matches.slice(0, 4).map(ev => ({ kind: 'event', title: ev.title }));
+            return {
+              engine: 'local_qa',
+              summary: 'Found ' + matches.length + ' matching Calendar event' + (matches.length === 1 ? '' : 's') + ':',
+              bullets: matches.slice(0, 5).map(ev => ({ label: ev.title, text: ev.dateTime + (ev.location ? ' · ' + ev.location : '') + (ev.accessibility ? ' [' + ev.accessibility + ']' : '') })),
+              cards: matches.slice(0, 3).map(ev => ({ title: 'RSVP: ' + shortLabel(ev.title, 3), subtitle: ev.day, badge: 'Pass', run: 'open calendar; search calendar for ' + shortLabel(ev.title, 2) })).concat([{ title: 'Open Calendar', badge: 'Tab 6', run: 'open calendar' }])
+            };
+          }
+        }
+
+        // 10. Live Collectives Category/Directory Q&A
+        if (/\b(?:collectives?|organizations?|orgs?|groups?)\b/i.test(lower) && snapshot.collectives.length > 0) {
+          const catMatch = matchCategory(lower, COLLECTIVE_CATS);
+          const filtered = catMatch ? snapshot.collectives.filter(c => c.categories.includes(catMatch)) : snapshot.collectives;
+          if (filtered.length > 0) {
+            state.lastContext.list = filtered.slice(0, 5).map(c => ({ kind: 'collective', slug: c.slug, title: c.title }));
+            return {
+              engine: 'local_qa',
+              summary: (catMatch ? filtered.length + ' collective(s) in "' + catMatch.replace(/_/g, ' ') + '"' : 'All ' + filtered.length + ' verified collectives in ' + snapshot.profile.instanceName) + ':',
+              bullets: filtered.slice(0, 6).map(c => ({ label: c.title, text: '★ ' + c.formattedRating + ' · ' + c.distanceMiles.toFixed(1) + ' mi · ' + c.hours })),
+              cards: [
+                { title: catMatch ? 'Filter Collectives: ' + catMatch.replace(/_/g, ' ') : 'Open Collectives', badge: 'Tab 3', run: catMatch ? 'open collectives; filter ' + catMatch.replace(/_/g, ' ') : 'open collectives' }
+              ].concat(filtered.slice(0, 2).map(c => ({ title: 'Open ' + shortLabel(c.shortName, 3), badge: 'Details', run: 'open collective ' + c.slug })))
+            };
+          }
+        }
+
+        // 11. Live Free Store Availability Q&A ("do you have any ADA walkers or N95 masks?", "where can I get free food?")
+        const toks = contentTokens(lower);
+        const targetCats = new Set();
+        toks.forEach(t => { if (CATEGORY_SYNONYMS[t]) targetCats.add(CATEGORY_SYNONYMS[t]); });
+        const wantsStore = /\b(?:do\s+you\s+have|have\s+any|where\s+can\s+i\s+get|what'?s\s+free|free\s+items?|available|stock|surplus)\b/i.test(lower) || targetCats.size > 0;
+        if (wantsStore && snapshot.storeItems.length > 0) {
+          const itemToks = toks.filter(t => !['free', 'store', 'item', 'items', 'goods', 'stock', 'surplus', 'have', 'things', 'stuff', 'kind', 'type', 'types'].includes(t));
+          const scoredItems = snapshot.storeItems.map(item => {
+            let score = 0;
+            if (targetCats.has(item.category)) score += 6;
+            itemToks.forEach(t => {
+              if (fuzzyWordMatch(t, item.title.toLowerCase()) > 0) score += 10;
+              else if (fuzzyWordMatch(t, item.text) > 0) score += 3;
+            });
+            return { item, score };
+          }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+
+          if (scoredItems.length > 0) {
+            const topItems = scoredItems.slice(0, 5).map(x => x.item);
+            state.lastContext.item = topItems[0];
+            state.lastContext.list = topItems.map(it => ({ kind: 'item', title: it.title }));
+            return {
+              engine: 'local_qa',
+              summary: 'Yes — I found ' + scoredItems.length + ' matching free item' + (scoredItems.length === 1 ? '' : 's') + ' available right now ($0, no means-testing):',
+              bullets: topItems.map(it => ({ label: it.title + (it.isSurplus ? ' [LIVE SURPLUS]' : ''), text: (it.hubTitle ? it.hubTitle + ' · ' : '') + (it.yieldSummary || it.tags || it.category.replace(/_/g, ' ')) })),
+              cards: topItems.slice(0, 3).map(it => ({
+                title: '+ Add ' + shortLabel(it.title, 3),
+                subtitle: it.category.replace(/_/g, ' '),
+                badge: 'Basket',
+                run: 'add ' + it.title + ' to my basket'
+              })).concat([{ title: 'Open Free Store', badge: 'Tab 1', run: 'open free store' }])
+            };
+          }
+          if (/\bwhat'?s\s+free\b/i.test(lower)) {
+            return {
+              engine: 'local_qa',
+              summary: snapshot.storeItems.length + ' free goods & services are live across 19 categories on ' + snapshot.profile.instanceCode + ' ($0, zero means-testing):',
+              bullets: [
+                { label: 'Collectives', text: snapshot.collectives.length + ' verified collectives' },
+                { label: 'Calendar', text: snapshot.events.length + ' upcoming community events' },
+                { label: 'Your Basket', text: snapshot.basket.totalQty + ' item(s) ready for free courier delivery' }
+              ],
+              cards: [
+                { title: 'Browse Free Store', badge: 'Tab 1', run: 'open free store' },
+                { title: 'Browse Collectives', badge: 'Tab 3', run: 'open collectives' },
+                { title: 'Browse Calendar', badge: 'Tab 6', run: 'open calendar' }
+              ]
+            };
+          }
+        }
+
+        // 12. Fallback to matched offline guide doc if relevant
+        const matchedDocs = searchLocalDocs(raw, 2);
+        if (matchedDocs.length > 0 && isQuestionLike(raw)) {
+          return {
+            engine: 'local_docs',
+            summary: matchedDocs[0].content,
+            bullets: matchedDocs.slice(1).map(d => ({ label: d.title, text: d.content })),
+            cards: matchedDocs.map(d => ({ title: d.actionLabel || d.title, subtitle: d.category, badge: 'Guide', run: d.run }))
+          };
+        }
+        return null;
       }
 
       function isQuestionLike(raw) {
@@ -1144,8 +1691,8 @@
 
       function searchAllMemberApp(query, scope, limit) {
         const cleanQ = String(query || '').trim();
-        const tokens = tokenize(cleanQ);
-        if (tokens.length === 0) return { hits: [], cards: [], summary: 'Enter a keyword to search the Member PWA.' };
+        const tokens = contentTokens(cleanQ);
+        if (tokens.length === 0) return { hits: [], bullets: [], cards: [], summary: 'Enter a keyword to search the Member PWA.' };
         const docs = buildUniversalIndex().filter(d => !scope || scope === 'all' || d.scope === scope);
         const scored = docs.map(d => ({ doc: d, res: scoreDoc(d, tokens) })).filter(x => x.res.score > 0);
         const strict = scored.filter(x => x.res.allMatched);
@@ -1158,8 +1705,9 @@
           totalHits: chosen.length,
           hits: top,
           summary: chosen.length > 0
-            ? 'Found ' + chosen.length + ' match' + (chosen.length === 1 ? '' : 'es') + ' in Member PWA for "' + cleanQ + '" (' + breakdownText + ').'
+            ? 'Best matches for "' + cleanQ + '" (' + chosen.length + ' total — ' + breakdownText + '):'
             : 'No matches found inside the Member PWA for "' + cleanQ + '".',
+          bullets: top.slice(0, 3).map(x => ({ label: x.doc.title, text: x.doc.badge + (x.doc.subtitle ? ' · ' + x.doc.subtitle : '') })),
           cards: top.map(x => ({
             title: x.doc.title,
             subtitle: x.doc.subtitle,
@@ -1169,11 +1717,31 @@
         };
       }
 
-      /* ---------------- TIER 1: COMMAND CHAIN & PARSER ---------------- */
+      /* ---------------- TIER 1: NATURAL-LANGUAGE COMMAND CHAIN & PARSER ---------------- */
+      const CHAIN_VERBS_RE = /^(?:open|go|navigate|jump|switch|take\s+me|bring\s+me|pull\s+up|filter|search|sort|show|hide|clear|reset|click|press|tap|type|select|scroll|add|put|order|get\s+me|remove|delete|drop|empty|rate|give|rsvp|sign\s+me\s+up|reserve|vote|support|dispatch|deliver|request|checkout|send|toggle|enable|disable|turn\s+(?:on|off)|check|uncheck|point|highlight|label|expect|close|dismiss|cancel|update|set|change|fill|save|generate)\b/i;
+
+      function stripConversationalPrefix(raw) {
+        let s = String(raw || '').trim();
+        let prev = '';
+        while (s !== prev) {
+          prev = s;
+          s = s
+            .replace(/^(?:hey|hi|hello)\s+(?:opensky|common\s+need)[,!\s]+/i, '')
+            .replace(/^opensky[,:\s]+/i, '')
+            .replace(/^(?:please|pls)[,\s]+/i, '')
+            .replace(/^(?:can|could|would|will)\s+you\s+(?:please\s+)?/i, '')
+            .replace(/^(?:i\s+want\s+to|i'?d\s+like\s+to|i\s+would\s+like\s+to|i\s+need\s+to|i\s+want\s+you\s+to|let'?s|lets|go\s+ahead\s+and|just)\s+/i, '')
+            .replace(/^help\s+me\s+(?=(?:fill|complete|start|apply|open|file|prepare)\b)/i, '')
+            .trim();
+        }
+        s = s.replace(/\s+(?:please|for\s+me|right\s+now|thanks|thank\s+you)[?.!]*$/i, '').replace(/[?!]+$/, '').trim();
+        return s;
+      }
+
       function splitCommandChain(raw) {
         const t = String(raw || '').trim();
         if (!t) return [];
-        if (/^(?:search|find|lookup|label|expect|learn\s+workflow|rate)\b/i.test(t) && !t.includes(';')) return [t];
+        if (/^(?:search|find|lookup|label|expect|learn\s+workflow|rate|give)\b/i.test(t) && !t.includes(';') && !/\bthen\b/i.test(t)) return [t];
         const parts = [];
         let buf = '';
         let inQuote = false;
@@ -1199,6 +1767,16 @@
               buf = '';
               i += thenMatch[0].length - 1;
               continue;
+            }
+            const andMatch = /^\s+and\s+/i.exec(rest);
+            if (andMatch && buf.trim().length > 0) {
+              const after = rest.slice(andMatch[0].length).trim();
+              if (CHAIN_VERBS_RE.test(after) && (!/^(?:add|put|order|get\s+me|remove|take(?!\s+(?:me|us)\b)|drop)\b/i.test(buf.trim()) || /\b(?:basket|cart|bag)\b/i.test(buf))) {
+                parts.push(buf.trim());
+                buf = '';
+                i += andMatch[0].length - 1;
+                continue;
+              }
             }
           }
           buf += ch;
@@ -1229,13 +1807,78 @@
         return null;
       }
 
-      function parseSingleAction(segment, contextTab) {
+      function parseBasketItemList(rawItems) {
+        const cleaned = stripQuotes(rawItems).replace(/\b(?:the|some|a|an|my)\s+/gi, '').trim();
+        const chunks = cleaned.split(/\s*(?:,|&|\band\b)\s*/i).map(c => c.trim()).filter(Boolean);
+        return chunks.map(chunk => {
+          let qty = 1;
+          let itemText = chunk;
+          const qm = /^(\d+|one|two|three|four|five)\s+(?:x\s+|packs?\s+of\s+|boxes?\s+of\s+)?(.+)$/i.exec(chunk);
+          if (qm) {
+            const wordMap = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+            qty = wordMap[qm[1].toLowerCase()] || parseInt(qm[1], 10) || 1;
+            itemText = qm[2].trim();
+          }
+          return { type: 'add_to_basket', query: itemText, qty };
+        });
+      }
+
+      function parseSegmentToActions(segment, contextTab, snapshot) {
+        const raw = stripConversationalPrefix(segment);
+        const lower = raw.toLowerCase();
+
+        // Pronoun follow-ups ("open it", "add it", "rate it 5 stars", "open the first one")
+        if (/^(?:open|view|show)\s+(?:it|that|them|this)$/i.test(lower)) {
+          if (state.lastContext.collective) return [{ type: 'open_collective', query: state.lastContext.collective.slug, modalTab: 'goods' }];
+          if (state.lastContext.event) return [{ type: 'rsvp_event', query: state.lastContext.event.title }];
+          if (state.lastContext.item) return [{ type: 'search_free_store', query: state.lastContext.item.title }];
+        }
+        if (/^(?:add|order|get)\s+(?:it|that|this)(?:\s+to\s+(?:my\s+)?(?:basket|cart|bag))?$/i.test(lower)) {
+          if (state.lastContext.item) return [{ type: 'add_to_basket', query: state.lastContext.item.title, qty: 1 }];
+        }
+        let pm;
+        if ((pm = /^(?:open|view)\s+(?:the\s+)?(first|second|third|1st|2nd|3rd|#1|#2|#3)(?:\s+one)?$/i.exec(lower))) {
+          const idxMap = { first: 0, '1st': 0, '#1': 0, second: 1, '2nd': 1, '#2': 1, third: 2, '3rd': 2, '#3': 2 };
+          const hit = (state.lastContext.list || [])[idxMap[pm[1].toLowerCase()]];
+          if (hit) {
+            if (hit.kind === 'collective') return [{ type: 'open_collective', query: hit.slug, modalTab: 'goods' }];
+            if (hit.kind === 'item') return [{ type: 'add_to_basket', query: hit.title, qty: 1 }];
+            if (hit.kind === 'event') return [{ type: 'rsvp_event', query: hit.title }];
+          }
+        }
+        if ((pm = /^(?:rate|give)\s+(?:it|them|that)\s+(\d)(?:\s*\/\s*5)?(?:\s*stars?)?(?:\s*(?::|saying)\s*(.+))?$/i.exec(raw))) {
+          if (state.lastContext.collective) {
+            return [{ type: 'rate_collective', query: state.lastContext.collective.slug, score: Math.max(1, Math.min(5, parseInt(pm[1], 10))), comment: (pm[2] || '').trim() }];
+          }
+        }
+
+        // Multi-item natural basket add ("add sourdough bread and garden seeds to my basket", "put X in cart", "order X")
+        if ((pm = /^(?:add|put|place)\s+(.+?)\s+(?:to|into|in)\s+(?:my\s+)?(?:basket|cart|bag)$/i.exec(raw))) {
+          if (!/\bpacket\b/i.test(pm[1])) return parseBasketItemList(pm[1]);
+        }
+        if ((pm = /^(?:order|get\s+me)\s+(.+)$/i.exec(raw))) {
+          const candidateItems = parseBasketItemList(pm[1]);
+          if (candidateItems.length > 0 && candidateItems.every(it => !!findFreeStoreCard(it.query))) return candidateItems;
+        }
+        if ((pm = /^add\s+(.+)$/i.exec(raw)) && !/\bpacket\b/i.test(pm[1]) && !/\bnote\b/i.test(pm[1])) {
+          const candidateItems = parseBasketItemList(pm[1]);
+          if (candidateItems.length > 0 && candidateItems.some(it => !!findFreeStoreCard(it.query))) return candidateItems;
+        }
+
+        const single = parseSingleAction(raw, contextTab, snapshot);
+        return single ? [single] : null;
+      }
+
+      function parseSingleAction(segment, contextTab, snapshot) {
         const raw = segment.trim();
         const lower = raw.toLowerCase();
 
         // Overlay / DOM primitives
         if (/^(show\s+numbers|numbers|number\s+controls|label\s+controls)$/.test(lower)) return { type: 'show_numbers' };
         if (/^(hide\s+numbers|clear\s+numbers|clear\s+overlay|clear\s+labels|hide\s+overlay)$/.test(lower)) return { type: 'hide_numbers' };
+        if (/^(?:reset|clear)\s+filters?$|^show\s+all(?:\s+categories|\s+items|\s+collectives|\s+events)?$/.test(lower)) {
+          return { type: 'reset_filters', tab: contextTab || state.activeMemberTab };
+        }
         if (/^scroll\s+down$/.test(lower)) return { type: 'scroll', direction: 'down' };
         if (/^scroll\s+up$/.test(lower)) return { type: 'scroll', direction: 'up' };
         if (/^scroll\s+(?:to\s+)?top$/.test(lower)) return { type: 'scroll', direction: 'top' };
@@ -1244,7 +1887,7 @@
         let m;
         if ((m = /^label\s+(.+)$/i.exec(raw))) return { type: 'label', text: stripQuotes(m[1]) };
         if ((m = /^expect\s+(.+)$/i.exec(raw))) return { type: 'expect_page', text: stripQuotes(m[1]) };
-        if ((m = /^point\s+(?:to|at)\s+(.+)$/i.exec(raw))) {
+        if ((m = /^(?:point|highlight)\s+(?:to|at)?\s*(.+)$/i.exec(raw))) {
           const tgt = stripQuotes(m[1]);
           return { type: 'point_control', target: /^#?\d+$/.test(tgt) ? parseInt(tgt.replace('#', ''), 10) : tgt };
         }
@@ -1256,65 +1899,103 @@
           const tgt = stripQuotes(m[2]);
           return { type: 'select_option', option: m[1].trim(), target: /^#?\d+$/.test(tgt) ? parseInt(tgt.replace('#', ''), 10) : tgt };
         }
-        if ((m = /^click\s+(.+)$/i.exec(raw))) {
+        if ((m = /^(?:click|press|tap)\s+(.+)$/i.exec(raw))) {
           const tgt = stripQuotes(m[1]);
           return { type: 'click_control', target: /^#?\d+$/.test(tgt) ? parseInt(tgt.replace('#', ''), 10) : tgt };
         }
 
         // Modals & Account
-        if (/^(open\s+profile|my\s+profile|account|settings\s+modal)$/.test(lower)) return { type: 'open_profile' };
-        if (/^(close\s+modal|close\s+dialog|dismiss\s+modal)$/.test(lower)) return { type: 'close_modal' };
+        if (/^(open\s+profile|my\s+profile|account|profile\s+modal)$/.test(lower)) return { type: 'open_profile' };
+        if (/^(close\s+modal|close\s+dialog|dismiss\s+modal|close\s+popup)$/.test(lower)) return { type: 'close_modal' };
         if (/^(toggle|open|show)\s+delivery\s+updates?$/.test(lower)) return { type: 'toggle_delivery_updates' };
         if (/^(sign\s+out|log\s+out|logout)$/.test(lower)) return { type: 'sign_out' };
         if ((m = /^(?:update|set|change)\s+(?:my\s+)?(?:address|zip(?:\s+code)?)\s+(?:to\s+)?(.+)$/i.exec(raw))) {
           return { type: 'update_address', address: stripQuotes(m[1]) };
         }
 
-        // Calendar view & actions
+        // Calendar view & rich RSVP slot extraction
         if (/^(calendar\s+grid|grid\s+view|switch\s+to\s+grid|month\s+view)$/.test(lower)) return { type: 'switch_calendar_view', mode: 'grid' };
         if (/^(calendar\s+list|list\s+view|switch\s+to\s+list)$/.test(lower)) return { type: 'switch_calendar_view', mode: 'list' };
         if (/^(my\s+rsvps?|list\s+my\s+rsvps?|show\s+my\s+rsvps?)$/.test(lower)) return { type: 'list_my_rsvps' };
-        if (/^(upcoming\s+events?|list\s+events?|what'?s\s+on\s+the\s+calendar)$/.test(lower)) return { type: 'list_upcoming_events' };
+        if (/^(upcoming\s+events?|list\s+events?)$/.test(lower)) return { type: 'list_upcoming_events' };
         if ((m = /^search\s+calendar\s+(?:for\s+)?(.+)$/i.exec(raw))) return { type: 'search_calendar', query: stripQuotes(m[1]) };
         if ((m = /^filter\s+calendar\s+(?:by\s+)?(.+)$/i.exec(raw))) return { type: 'filter_calendar', value: stripQuotes(m[1]) };
-        if ((m = /^cancel\s+rsvp\s+(?:for\s+)?(.+)$/i.exec(raw))) return { type: 'cancel_event_rsvp', query: stripQuotes(m[1]) };
-        if ((m = /^rsvp\s+(?:to|for)?\s*(.+)$/i.exec(raw))) return { type: 'rsvp_event', query: stripQuotes(m[1]) };
+        if ((m = /^cancel\s+(?:my\s+)?rsvp\s+(?:for\s+)?(.+)$/i.exec(raw))) return { type: 'cancel_event_rsvp', query: stripQuotes(m[1]) };
+        if ((m = /^(?:rsvp(?:\s+me)?|sign\s+me\s+up|reserve(?:\s+\d+\s+spots?)?)\s+(?:to|for)\s+(.+)$/i.exec(raw))) {
+          const rest = m[1].trim();
+          let partySize = 1;
+          const sm1 = /\bfor\s+(\d+)\s*(?:people|persons?|spots?|guests?|tickets?|seats?)?\b/i.exec(rest);
+          const sm2 = /\breserve\s+(\d+)\s+spots?\b/i.exec(raw);
+          if (sm1) partySize = parseInt(sm1[1], 10) || 1;
+          else if (sm2) partySize = parseInt(sm2[1], 10) || 1;
+          const childcare = /\bchild\s*care|kids?\b/i.test(rest);
+          const ada = /\bada|wheelchair|mobility\s+seating|accessible\b/i.test(rest);
+          const interp = /\binterpret|spanish|español|bilingual|translation\b/i.test(rest);
+          const cleanQuery = rest
+            .replace(/\bfor\s+\d+\s*(?:people|persons?|spots?|guests?|tickets?|seats?)?\b/gi, '')
+            .replace(/\bwith\s+(?:child\s*care|ada(?:\s+seating)?|wheelchair|mobility\s+seating|interpretation|spanish|español|bilingual)\b/gi, '')
+            .replace(/\band\s+(?:child\s*care|ada|interpretation|spanish)\b/gi, '')
+            .replace(/\bthe\b/gi, '')
+            .trim();
+          return { type: 'rsvp_event', query: stripQuotes(cleanQuery || rest), partySize, childcare, ada, interp };
+        }
 
-        // Basket actions
-        if (/^(view\s+basket|show\s+basket|what'?s\s+in\s+my\s+basket)$/.test(lower)) return { type: 'view_basket' };
-        if (/^(dispatch\s+(?:delivery|courier)|submit\s+delivery|checkout\s+basket|send\s+basket)$/.test(lower)) return { type: 'dispatch_courier' };
+        // Basket actions (explicit on/off flags, remove, dispatch)
+        if (/^(view\s+basket|show\s+basket|open\s+basket|my\s+basket)$/.test(lower)) return { type: 'view_basket' };
+        if (/^(dispatch\s+(?:delivery|courier)|submit\s+delivery|deliver\s+(?:my\s+)?basket|request\s+(?:free\s+)?delivery|send\s+(?:a\s+)?courier|checkout(?:\s+basket)?|send\s+basket)$/.test(lower)) {
+          return { type: 'dispatch_courier' };
+        }
         if (/^(clear\s+basket|empty\s+basket|remove\s+all\s+basket\s+items)$/.test(lower)) return { type: 'clear_basket' };
-        if ((m = /^(?:remove|delete)\s+(.+?)\s+from\s+(?:my\s+)?basket$/i.exec(raw))) return { type: 'remove_basket_item', query: stripQuotes(m[1]) };
-        if ((m = /^(?:toggle|enable|disable)\s+(porch(?:\s+steps)?|wait(?:\s+60s?)?|mobility\s+wait)$/i.exec(raw))) {
-          return { type: 'toggle_handoff_flag', flag: m[1].toLowerCase().includes('porch') ? 'steps' : 'wait' };
+        if ((m = /^(?:remove|delete|take|drop)\s+(.+?)\s+(?:from|out\s+of)\s+(?:my\s+)?(?:basket|cart|bag)$/i.exec(raw))) {
+          return { type: 'remove_basket_item', query: stripQuotes(m[1]) };
+        }
+        if ((m = /^(?:(turn\s+on|enable|check)|(turn\s+off|disable|uncheck)|(toggle))\s+(?:the\s+)?(porch(?:\s+steps)?|bring\s+up\s+porch\s+steps|wait(?:\s+60s?)?|mobility\s+wait)$/i.exec(raw))) {
+          const desired = m[1] ? true : (m[2] ? false : undefined);
+          return { type: 'toggle_handoff_flag', flag: m[4].toLowerCase().includes('porch') ? 'steps' : 'wait', desired };
         }
         if ((m = /^(?:increase|add\s+one|bump)\s+(.+?)(?:\s+qty|\s+quantity)?$/i.exec(raw)) && !lower.includes('basket')) {
           return { type: 'adjust_basket_qty', query: stripQuotes(m[1]), delta: 1 };
         }
-        if ((m = /^add\s+(.+?)\s+to\s+(?:my\s+)?basket$/i.exec(raw))) return { type: 'add_to_basket', query: stripQuotes(m[1]) };
 
         // Votes
         if (/^(list\s+ballots|show\s+ballots|list\s+votes|show\s+proposals)$/.test(lower)) return { type: 'list_ballots' };
-        if (/^(vote\s+(?:support|yes)|cast\s+vote|support\s+proposal)/.test(lower)) return { type: 'cast_member_vote' };
+        if (/^(vote\s+(?:support|yes)|cast\s+(?:my\s+)?vote|support\s+(?:the\s+)?proposal)/.test(lower)) return { type: 'cast_member_vote' };
 
-        // Paperwork
-        if ((m = /^open\s+paperwork(?:\s+for\s+(.+))?$/i.exec(raw))) return { type: 'open_paperwork', query: m[1] ? stripQuotes(m[1]) : 'CalFresh' };
-        if ((m = /^fill\s+paperwork\s+(.+)$/i.exec(raw))) return { type: 'fill_paperwork', raw: m[1].trim() };
+        // Paperwork with full slot extraction
         if (/^(generate|save)\s+(?:encrypted\s+)?pdf$/i.test(lower)) return { type: 'generate_paperwork', mode: 'pdf' };
         if (/^(add\s+packet\s+to\s+basket|send\s+paperwork\s+packet)$/i.test(lower)) return { type: 'generate_paperwork', mode: 'courier' };
+        if ((m = /^(?:open|fill(?:\s+out)?|complete|start|prepare|apply\s+for)\s+(.+?)\s*(?:paperwork|form|packet|application)(.*)$/i.exec(raw)) ||
+            (m = /^(?:open|fill(?:\s+out)?|start|prepare)\s+(?:the\s+)?(?:paperwork|form|packet)(?:\s+for\s+(.+))?$/i.exec(raw)) ||
+            (m = /^apply\s+for\s+(calfresh|snap|medi-?cal|eviction\s+defense|ud-?105|rent\s+relief|liheap|va(?:\s+benefits|\s+claim)?|city\s+id|paratransit)(.*)$/i.exec(raw))) {
+          const fullText = raw;
+          const query = stripQuotes((m[1] || 'CalFresh').replace(/\b(?:the|a|an|my|out)\b/gi, '').trim() || 'CalFresh');
+          const hhMatch = /\b(?:household(?:\s+of|\s+size)?|family\s+of|for)\s*(\d+)\b/i.exec(fullText);
+          const langMatch = /\bin\s+(spanish|español|english|cantonese|mandarin|chinese|vietnamese|arabic|tagalog|mam)\b/i.exec(fullText);
+          const householdSize = hhMatch ? parseInt(hhMatch[1], 10) : null;
+          const language = langMatch ? (langMatch[1].charAt(0).toUpperCase() + langMatch[1].slice(1).toLowerCase()) : null;
+          return { type: 'open_paperwork', query, householdSize, language, situation: '' };
+        }
+        if ((m = /^fill\s+paperwork\s+(.+)$/i.exec(raw))) return { type: 'fill_paperwork', raw: m[1].trim() };
 
-        // Collectives actions
-        if ((m = /^sort\s+collectives?(?:\s+by)?\s+(featured|rating|highest|distance|nearest|events)$/i.exec(raw))) {
+        // Collectives actions (including direct "sort by nearest", "give X 5 stars", "open Fruitvale Hub")
+        if ((m = /^sort(?:\s+collectives?)?(?:\s+by)?\s+(featured|rating|highest(?:\s+rated)?|top(?:\s+rated)?|best|distance|nearest|closest|events|most\s+events)$/i.exec(raw))) {
           const val = m[1].toLowerCase();
-          return { type: 'sort_collectives', sortBy: val === 'highest' ? 'rating' : (val === 'nearest' ? 'distance' : val) };
+          const mapped = /highest|top|best|rating/.test(val) ? 'rating'
+            : (/nearest|closest|distance/.test(val) ? 'distance'
+              : (/events/.test(val) ? 'events' : 'featured'));
+          return { type: 'sort_collectives', sortBy: mapped };
         }
         if ((m = /^search\s+collectives?\s+(?:for\s+)?(.+)$/i.exec(raw))) return { type: 'search_collectives', query: stripQuotes(m[1]) };
         if ((m = /^filter\s+collectives?(?:\s+by)?\s+(.+)$/i.exec(raw))) {
           const cat = matchCategory(m[1], COLLECTIVE_CATS);
           if (cat) return { type: 'filter_collectives_category', category: cat, label: m[1].trim() };
         }
-        if ((m = /^rate\s+(.+?)\s+(\d)(?:\s*\/\s*5)?(?:\s+stars?)?(?::\s*(.+))?$/i.exec(raw))) {
+        if ((m = /^(?:rate|give)\s+(.+?)\s+(\d)(?:\s*\/\s*5)?(?:\s+stars?)?(?:\s*(?::|saying|review)\s*(.+))?$/i.exec(raw))) {
           return { type: 'rate_collective', query: stripQuotes(m[1]), score: Math.max(1, Math.min(5, parseInt(m[2], 10))), comment: (m[3] || '').trim() };
+        }
+        if ((m = /^(?:open|show|view)\s+(reviews|events|goods|offerings|about)\s+for\s+(.+)$/i.exec(raw))) {
+          const mt = /review/.test(m[1].toLowerCase()) ? 'reviews' : (/event/.test(m[1].toLowerCase()) ? 'events' : (/about/.test(m[1].toLowerCase()) ? 'about' : 'goods'));
+          return { type: 'open_collective', query: stripQuotes(m[2]), modalTab: mt };
         }
         if ((m = /^open\s+collective\s+(.+?)(?:\s+(goods|events|reviews|about))?$/i.exec(raw))) {
           return { type: 'open_collective', query: stripQuotes(m[1]), modalTab: (m[2] || 'goods').toLowerCase() };
@@ -1344,14 +2025,18 @@
 
         // Readiness / summary
         if (/^(readiness|check\s+readiness|diagnostics|status\s+check)$/.test(lower)) return { type: 'readiness_check' };
-        if (/^(summary|status|stats|overview|what'?s\s+free(?:\s+today)?)$/.test(lower)) return { type: 'app_summary' };
+        if (/^(summary|status|stats|overview)$/.test(lower)) return { type: 'app_summary' };
 
         // Explicit search
         if ((m = /^(?:find|search(?:\s+for)?|lookup)\s+(.+)$/i.exec(raw))) return { type: 'search_app', query: stripQuotes(m[1]) };
 
-        // Navigation
-        if ((m = /^(?:open|go\s+to|navigate\s+to|jump\s+to|show|view)\s+(.+)$/i.exec(raw))) {
-          const route = matchTab(m[1]);
+        // Natural Navigation (tabs OR direct collective names like "open Fruitvale Hub")
+        if ((m = /^(?:open|go\s+to|navigate\s+to|jump\s+to|switch\s+to|take\s+me\s+to|bring\s+me\s+to|pull\s+up|show|view)\s+(?:the\s+)?(.+)$/i.exec(raw))) {
+          const target = m[1].trim();
+          const route = matchTab(target);
+          if (route && target.split(/\s+/).length <= 3) return { type: 'navigate_tab', tab: route.tab, label: route.label };
+          const org = findOrgByQuery(target);
+          if (org) return { type: 'open_collective', query: org.slug, modalTab: 'goods' };
           if (route) return { type: 'navigate_tab', tab: route.tab, label: route.label };
         }
         const directRoute = matchTab(raw);
@@ -1374,10 +2059,11 @@
           case 'navigate_tab': return 'Open ' + a.label;
           case 'filter_store_category': return 'Filter Free Store by ' + a.category.replace(/_/g, ' ');
           case 'search_free_store': return 'Search Free Store for "' + a.query + '"';
-          case 'add_to_basket': return 'Add "' + a.query + '" to Care Basket';
+          case 'reset_filters': return 'Reset filters on active tab';
+          case 'add_to_basket': return 'Add ' + (a.qty && a.qty > 1 ? a.qty + '× ' : '') + '"' + a.query + '" to Care Basket';
           case 'view_basket': return 'View Care Basket';
           case 'adjust_basket_qty': return 'Adjust quantity for "' + a.query + '"';
-          case 'toggle_handoff_flag': return 'Toggle handoff option (' + a.flag + ')';
+          case 'toggle_handoff_flag': return (typeof a.desired === 'boolean' ? (a.desired ? 'Enable' : 'Disable') : 'Toggle') + ' handoff option (' + a.flag + ')';
           case 'dispatch_courier': return 'Dispatch Volunteer Care Courier';
           case 'remove_basket_item': return 'Remove "' + a.query + '" from Care Basket';
           case 'clear_basket': return 'Clear all items from Care Basket';
@@ -1391,7 +2077,14 @@
           case 'switch_calendar_view': return 'Switch Calendar to ' + a.mode + ' view';
           case 'list_upcoming_events': return 'List upcoming Calendar events';
           case 'list_my_rsvps': return 'List my Event RSVPs';
-          case 'rsvp_event': return 'RSVP for "' + a.query + '"';
+          case 'rsvp_event': {
+            const flags = [];
+            if (a.partySize) flags.push(a.partySize + (a.partySize === 1 ? ' spot' : ' spots'));
+            if (a.childcare) flags.push('childcare');
+            if (a.ada) flags.push('ADA');
+            if (a.interp) flags.push('interpretation');
+            return 'RSVP for "' + a.query + '"' + (flags.length ? ' (' + flags.join(', ') + ')' : '');
+          }
           case 'cancel_event_rsvp': return 'Cancel RSVP for "' + a.query + '"';
           case 'list_ballots': return 'List Governance ballots';
           case 'cast_member_vote': return 'Cast Governance Support vote';
@@ -1422,14 +2115,27 @@
         return new Promise(resolve => {
           if (signal && signal.aborted) return resolve(false);
           const destructive = risk === 'destructive';
+          let preview = destructive
+            ? 'This removes or resets data inside your Member PWA session. Click Allow directly to confirm (voice cannot approve destructive actions).'
+            : 'Approve this action inside The Common Need Member PWA?';
+          if (action.type === 'rsvp_event') {
+            const card = findEventCard(action.query);
+            const evTitle = (card && card.querySelector('.pantry-title') && card.querySelector('.pantry-title').textContent || action.query).trim();
+            const opts = [];
+            if (action.childcare) opts.push('Childcare requested');
+            if (action.ada) opts.push('ADA seating requested');
+            if (action.interp) opts.push('Language interpretation requested');
+            preview = 'Event: ' + evTitle + ' · Spots: ' + (action.partySize || 1) + (opts.length ? ' · ' + opts.join(', ') : '') + '. Click Allow to generate your offline QR pass.';
+          } else if (action.type === 'rate_collective') {
+            const org = findOrgByQuery(action.query);
+            preview = 'Submit ' + action.score + '/5 rating for ' + (org ? org.title : action.query) + (action.comment ? ' — "' + action.comment + '"' : '') + '.';
+          }
           state.pendingApproval = {
             id: uid('apr'),
             actionLabel: describeAction(action),
             risk,
             requireClickOnly: destructive,
-            preview: destructive
-              ? 'This removes or resets data inside your Member PWA session. Click Allow directly to confirm (voice cannot approve destructive actions).'
-              : 'Approve this action inside The Common Need Member PWA?',
+            preview,
             resolve: allowed => {
               state.pendingApproval = null;
               syncUiChrome();
@@ -1454,26 +2160,73 @@
         }
       }
 
+      function scoreTitleMatch(query, title, extraText) {
+        const qLower = String(query || '').toLowerCase().trim();
+        const tLower = String(title || '').toLowerCase();
+        const eLower = String(extraText || '').toLowerCase();
+        if (!qLower) return 0;
+        if (tLower === qLower) return 100;
+        if (tLower.includes(qLower)) return 80;
+        const toks = contentTokens(qLower);
+        if (toks.length === 0) return 0;
+        let score = 0;
+        let hits = 0;
+        for (const tok of toks) {
+          const mt = fuzzyWordMatch(tok, tLower);
+          const me = fuzzyWordMatch(tok, eLower);
+          if (mt > 0) { score += mt * 12; hits++; }
+          else if (me > 0) { score += me * 4; hits++; }
+        }
+        return hits > 0 ? score + (hits === toks.length ? 20 : 0) : 0;
+      }
+
       function findFreeStoreCard(query) {
-        const q = String(query || '').toLowerCase();
-        return Array.from(document.querySelectorAll('#member-tab-1 .item-lime-card')).find(c => {
-          const title = (c.querySelector('.item-title') && c.querySelector('.item-title').textContent || '').toLowerCase();
-          return title.includes(q) || c.textContent.toLowerCase().includes(q);
+        const q = String(query || '').trim();
+        if (!q) return null;
+        let best = null;
+        document.querySelectorAll('#member-tab-1 .item-lime-card').forEach(c => {
+          const title = (c.querySelector('.item-title') && c.querySelector('.item-title').textContent || '').trim();
+          const s = scoreTitleMatch(q, title, c.textContent || '');
+          if (s > 0 && (!best || s > best.score)) best = { card: c, score: s };
         });
+        return best ? best.card : null;
+      }
+
+      function findBasketRow(query) {
+        const q = String(query || '').trim();
+        if (!q) return null;
+        let best = null;
+        document.querySelectorAll('#dynamic-basket-items-list .basket-item-row').forEach(r => {
+          const name = r.dataset.itemName || '';
+          const s = scoreTitleMatch(q, name, r.textContent || '');
+          if (s > 0 && (!best || s > best.score)) best = { row: r, score: s };
+        });
+        return best ? best.row : null;
       }
 
       function findOrgByQuery(query) {
-        const q = String(query || '').toLowerCase();
+        const q = String(query || '').toLowerCase().trim();
         const list = typeof organizationsCatalog !== 'undefined' && Array.isArray(organizationsCatalog) ? organizationsCatalog : [];
-        return list.find(o => o.slug === q || (o.title || '').toLowerCase().includes(q) || (o.short_name || '').toLowerCase().includes(q));
+        const exact = list.find(o => o.slug === q);
+        if (exact) return exact;
+        let best = null;
+        list.forEach(o => {
+          const s = scoreTitleMatch(q, (o.title || '') + ' ' + (o.short_name || ''), (o.description || '') + ' ' + (o.category_keys || []).join(' '));
+          if (s >= 12 && (!best || s > best.score)) best = { org: o, score: s };
+        });
+        return best ? best.org : null;
       }
 
       function findEventCard(query) {
-        const q = String(query || '').toLowerCase();
-        return Array.from(document.querySelectorAll('#member-calendar-events-list .calendar-event-card')).find(c => {
-          const title = (c.querySelector('.pantry-title') && c.querySelector('.pantry-title').textContent || '').toLowerCase();
-          return title.includes(q) || c.textContent.toLowerCase().includes(q);
+        const q = String(query || '').trim();
+        if (!q) return null;
+        let best = null;
+        document.querySelectorAll('#member-calendar-events-list .calendar-event-card').forEach(c => {
+          const title = (c.querySelector('.pantry-title') && c.querySelector('.pantry-title').textContent || '').trim();
+          const s = scoreTitleMatch(q, title, (c.dataset.keywords || '') + ' ' + (c.textContent || ''));
+          if (s > 0 && (!best || s > best.score)) best = { card: c, score: s };
         });
+        return best ? best.card : null;
       }
 
       async function executeAction(action, signal) {
@@ -1562,21 +2315,65 @@
             return { summary: 'Searched Free Store for "' + action.query + '".' };
           }
 
+          case 'reset_filters': {
+            const targetTab = action.tab || state.activeMemberTab;
+            if (targetTab === 1) {
+              const allPill = document.querySelector('#member-cat-bar .cat-pill[data-category="all"]');
+              if (typeof window.filterCategory === 'function') window.filterCategory('all', allPill);
+              return { summary: 'Reset Free Store filters — showing all 19 categories.' };
+            }
+            if (targetTab === 3) {
+              if (typeof window.resetMemberOrgFilters === 'function') window.resetMemberOrgFilters();
+              return { summary: 'Reset Collectives filters — showing all 24 categories.' };
+            }
+            if (targetTab === 6) {
+              const s = document.getElementById('calendar-search-input');
+              if (s) s.value = '';
+              ['calendar-date-select', 'calendar-org-select', 'calendar-topic-select'].forEach(id => {
+                const sel = document.getElementById(id);
+                if (sel) sel.value = 'all';
+              });
+              if (typeof window.filterMemberCalendar === 'function') window.filterMemberCalendar();
+              return { summary: 'Reset Calendar filters — showing all events.' };
+            }
+            return { summary: 'No active filters to reset on this tab.' };
+          }
+
           case 'add_to_basket': {
+            const qty = Math.max(1, Math.min(10, parseInt(action.qty || 1, 10) || 1));
             const card = findFreeStoreCard(action.query);
             if (card) {
               const title = (card.querySelector('.item-title') && card.querySelector('.item-title').textContent || action.query).trim();
-              const btn = card.querySelector('button.olive-badge');
-              if (btn && btn.textContent.includes('+')) {
-                btn.click();
-              } else if (typeof window.addItemToBasket === 'function') {
-                window.addItemToBasket(null, title, 'Free Store Share', card.dataset.hubSlug || '', card.dataset.serviceItemId || '');
+              const stepperPlus = card.querySelector('.stepper-pill span:last-child');
+              if (stepperPlus) {
+                for (let q = 0; q < qty; q++) stepperPlus.click();
+              } else {
+                const btn = card.querySelector('button.olive-badge');
+                if (btn && btn.textContent.includes('+')) {
+                  for (let q = 0; q < qty; q++) btn.click();
+                } else if (typeof window.addItemToBasket === 'function') {
+                  for (let q = 0; q < qty; q++) {
+                    window.addItemToBasket(null, title, card.dataset.hubLabel || 'Free Store Share', card.dataset.hubSlug || '', card.dataset.serviceItemId || '');
+                  }
+                }
               }
-              return { summary: 'Added "' + title + '" to your Care Basket.', cards: [{ title: 'Open Basket', badge: 'Tab', run: 'open basket' }] };
+              state.lastContext.item = { title, hubSlug: card.dataset.hubSlug || '' };
+              const navLbl = (document.getElementById('nav-basket-label') && document.getElementById('nav-basket-label').textContent) || 'Basket';
+              return {
+                summary: 'Added ' + qty + '× "' + title + '" to your Care Basket (' + navLbl + ').',
+                cards: [
+                  { title: 'Open ' + navLbl, badge: 'Tab 2', run: 'open basket' },
+                  { title: 'Dispatch Courier', badge: 'Deliver', run: 'dispatch delivery' }
+                ]
+              };
             }
             if (typeof window.addItemToBasket === 'function') {
-              window.addItemToBasket(null, action.query, 'East Oakland Commons');
-              return { summary: 'Added "' + action.query + '" to your Care Basket.', cards: [{ title: 'Open Basket', badge: 'Tab', run: 'open basket' }] };
+              for (let q = 0; q < qty; q++) window.addItemToBasket(null, action.query, 'East Oakland Commons');
+              const navLbl2 = (document.getElementById('nav-basket-label') && document.getElementById('nav-basket-label').textContent) || 'Basket';
+              return {
+                summary: 'Added ' + qty + '× "' + action.query + '" to your Care Basket (' + navLbl2 + ').',
+                cards: [{ title: 'Open ' + navLbl2, badge: 'Tab 2', run: 'open basket' }]
+              };
             }
             throw new Error('Could not add item to Care Basket.');
           }
@@ -1584,12 +2381,23 @@
           case 'view_basket': {
             navigateToTab(2, true);
             const rows = Array.from(document.querySelectorAll('#dynamic-basket-items-list .basket-item-row'));
-            const cards = rows.map(r => ({
-              title: r.dataset.itemName || 'Basket Item',
-              subtitle: 'Qty ' + (r.dataset.qty || 1),
-              badge: 'Basket'
+            const totalQty = rows.reduce((sum, r) => sum + (parseInt(r.dataset.qty || '1', 10) || 1), 0);
+            const bullets = rows.map(r => ({
+              label: (r.dataset.qty || 1) + '× ' + (r.dataset.itemName || 'Basket Item'),
+              text: r.dataset.hubLabel || 'Local Hub'
             }));
-            return { summary: rows.length > 0 ? rows.length + ' item(s) in your Care Basket.' : 'Your Care Basket is empty.', cards };
+            const cards = rows.map(r => ({
+              title: 'Remove ' + (r.dataset.itemName || 'item').split(' ').slice(0, 3).join(' '),
+              subtitle: 'Qty ' + (r.dataset.qty || 1),
+              badge: 'Basket',
+              run: 'remove ' + (r.dataset.itemName || '') + ' from basket'
+            }));
+            if (rows.length > 0) cards.unshift({ title: 'Dispatch Courier', badge: 'Deliver', run: 'dispatch delivery' });
+            return {
+              summary: rows.length > 0 ? 'Your Care Basket has ' + totalQty + ' item(s) across ' + rows.length + ' line(s):' : 'Your Care Basket is currently empty.',
+              bullets,
+              cards
+            };
           }
 
           case 'adjust_basket_qty': {
@@ -1608,7 +2416,7 @@
             const id = action.flag === 'steps' ? 'chk-steps' : 'chk-wait';
             const chk = document.getElementById(id);
             if (!chk) throw new Error('Handoff checkbox not found.');
-            chk.checked = !chk.checked;
+            chk.checked = (typeof action.desired === 'boolean') ? action.desired : !chk.checked;
             if (typeof window.syncHandoffNotes === 'function') window.syncHandoffNotes();
             return { summary: (chk.checked ? 'Enabled' : 'Disabled') + ' "' + (action.flag === 'steps' ? 'Bring up porch steps' : 'Wait 60s at door') + '".' };
           }
@@ -1620,12 +2428,12 @@
 
           case 'remove_basket_item': {
             navigateToTab(2, true);
-            const q = action.query.toLowerCase();
-            const row = Array.from(document.querySelectorAll('#dynamic-basket-items-list .basket-item-row')).find(r => (r.dataset.itemName || '').toLowerCase().includes(q));
+            const row = findBasketRow(action.query);
             const btn = row && row.querySelector('.basket-remove-btn');
             if (!btn) throw new Error('No basket item matching "' + action.query + '".');
+            const name = row.dataset.itemName || action.query;
             btn.click();
-            return { summary: 'Removed "' + (row.dataset.itemName || action.query) + '" from your Care Basket.' };
+            return { summary: 'Removed "' + name + '" from your Care Basket.' };
           }
 
           case 'clear_basket': {
@@ -1665,6 +2473,7 @@
           case 'open_collective': {
             const org = findOrgByQuery(action.query);
             if (!org) throw new Error('No Collective matching "' + action.query + '".');
+            state.lastContext.collective = org;
             navigateToTab(3, true);
             if (typeof window.openOrganizationDetail === 'function') window.openOrganizationDetail(org.slug, action.modalTab || 'goods');
             return { summary: 'Opened ' + org.title + ' (' + (action.modalTab || 'goods') + ').' };
@@ -1673,13 +2482,14 @@
           case 'rate_collective': {
             const org = findOrgByQuery(action.query);
             if (!org) throw new Error('No Collective matching "' + action.query + '".');
+            state.lastContext.collective = org;
             navigateToTab(3, true);
             if (typeof window.openOrganizationDetail === 'function') window.openOrganizationDetail(org.slug, 'reviews');
             if (typeof window.selectOrgStarRating === 'function') window.selectOrgStarRating(action.score);
             const commentEl = document.getElementById('org-rating-comment-input');
             if (commentEl && action.comment) commentEl.value = action.comment;
             if (typeof window.submitOrganizationRating === 'function') window.submitOrganizationRating();
-            return { summary: 'Submitted ' + action.score + '/5 rating for ' + org.short_name + '.' };
+            return { summary: 'Submitted ' + action.score + '/5 rating for ' + (org.short_name || org.title) + '.' };
           }
 
           case 'switch_calendar_view':
@@ -1729,6 +2539,7 @@
             const rsvps = typeof getStoredEventRsvps === 'function' ? Object.values(getStoredEventRsvps()) : [];
             return {
               summary: rsvps.length > 0 ? 'You have ' + rsvps.length + ' confirmed event RSVP(s).' : 'No event RSVPs confirmed yet.',
+              bullets: rsvps.slice(0, 6).map(r => ({ label: r.eventTitle || 'RSVP', text: (r.partySize || 1) + ' spot(s) · Pass ' + (r.passCode || '') })),
               cards: rsvps.slice(0, 5).map(r => ({ title: r.eventTitle || 'RSVP', subtitle: r.passCode || '', badge: 'Pass' }))
             };
           }
@@ -1737,9 +2548,33 @@
             navigateToTab(6, true);
             const card = findEventCard(action.query);
             if (!card) throw new Error('No Calendar event matching "' + action.query + '".');
-            const btn = card.querySelector('button.olive-badge');
-            if (btn) btn.click();
-            return { summary: 'Opened RSVP pass modal for "' + action.query + '". Confirm details to finalize.' };
+            const title = (card.querySelector('.pantry-title') && card.querySelector('.pantry-title').textContent || action.query).trim();
+            const eventId = typeof getEventCardId === 'function' ? getEventCardId(card) : '';
+            if (eventId && typeof window.openEventRsvpById === 'function') {
+              window.openEventRsvpById(eventId);
+            } else {
+              const btn = card.querySelector('button.olive-badge');
+              if (btn) btn.click();
+            }
+            const sizeEl = document.getElementById('rsvp-party-size-val');
+            if (sizeEl && action.partySize) sizeEl.textContent = String(Math.min(10, Math.max(1, action.partySize)));
+            const chkChild = document.getElementById('rsvp-chk-childcare');
+            if (chkChild) chkChild.checked = !!action.childcare;
+            const chkAda = document.getElementById('rsvp-chk-ada');
+            if (chkAda) chkAda.checked = !!action.ada;
+            const chkInterp = document.getElementById('rsvp-chk-interp');
+            if (chkInterp) chkInterp.checked = !!action.interp;
+            if (action.notes) {
+              const nEl = document.getElementById('rsvp-notes-input');
+              if (nEl) nEl.value = action.notes;
+            }
+            if (typeof window.submitEventRsvpForm === 'function') window.submitEventRsvpForm();
+            const extras = [];
+            if (action.childcare) extras.push('childcare');
+            if (action.ada) extras.push('ADA seating');
+            if (action.interp) extras.push('interpretation');
+            const suffix = extras.length ? ' with ' + extras.join(', ') : '';
+            return { summary: 'Confirmed RSVP for "' + title + '" (' + (action.partySize || 1) + ' spot' + ((action.partySize || 1) === 1 ? '' : 's') + suffix + ').' };
           }
 
           case 'cancel_event_rsvp': {
@@ -1775,22 +2610,54 @@
             if (panel) panel.classList.remove('hidden');
             const sel = document.getElementById('ai-form-template');
             if (sel && action.query) {
-              const kw = action.query.toLowerCase().split(' ')[0];
+              const kw = action.query.toLowerCase();
+              const targetKey = /evict|ud-?105|legal|tenant|record/.test(kw) ? 'legal'
+                : (/rent|housing|liheap|utility|pg&e/.test(kw) ? 'housing'
+                  : (/city|municipal|paratransit|public/.test(kw) ? 'public'
+                    : (/va\b|veteran|dd-?214|disab/.test(kw) ? 'veteran' : 'calfresh')));
               for (let i = 0; i < sel.options.length; i++) {
-                if (sel.options[i].value.toLowerCase().includes(kw)) {
+                if (sel.options[i].value.toLowerCase().includes(targetKey)) {
                   sel.selectedIndex = i;
                   break;
                 }
               }
             }
+            const filled = [];
+            if (action.householdSize) {
+              const hh = document.getElementById('ai-form-household');
+              if (hh) hh.value = 'Household Size: ' + action.householdSize;
+              filled.push('household size ' + action.householdSize);
+            }
+            if (action.language) {
+              const lg = document.getElementById('ai-form-lang');
+              if (lg) lg.value = 'Language: ' + action.language;
+              filled.push('language ' + action.language);
+            }
+            if (action.situation) {
+              const sit = document.getElementById('ai-form-situation');
+              if (sit) sit.value = action.situation;
+            }
             if (typeof window.updatePaperworkPreview === 'function') window.updatePaperworkPreview();
             if (panel) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            return { summary: 'Opened Encrypted Local Paperwork Auto-Filler for "' + (sel ? sel.value : action.query) + '".' };
+            const chosen = sel ? sel.value : action.query;
+            return {
+              summary: 'Prepared "' + chosen + '"' + (filled.length ? ' (' + filled.join(', ') + ')' : '') + ' locally in your encrypted node vault.',
+              bullets: [
+                { label: 'Template', text: chosen },
+                { label: 'Privacy', text: 'Encrypted on ' + NODE_CODE + ' (0 external bytes sent)' }
+              ],
+              cards: [
+                { title: 'Save Encrypted PDF', badge: 'Vault', run: 'save encrypted pdf' },
+                { title: 'Add Packet to Basket', badge: 'Courier', run: 'add packet to basket' }
+              ]
+            };
           }
 
           case 'fill_paperwork': {
             const hh = document.getElementById('ai-form-household');
-            if (hh && /household\s*(\d+)/i.test(action.raw)) hh.value = 'Household Size: ' + RegExp.$1;
+            if (hh && /household(?:\s+of|\s+size)?\s*(\d+)/i.test(action.raw)) hh.value = 'Household Size: ' + RegExp.$1;
+            const lg = document.getElementById('ai-form-lang');
+            if (lg && /\bin\s+(spanish|español|english|cantonese|vietnamese|arabic|tagalog|mam)/i.test(action.raw)) lg.value = 'Language: ' + RegExp.$1;
             const sit = document.getElementById('ai-form-situation');
             if (sit) sit.value = action.raw;
             if (typeof window.updatePaperworkPreview === 'function') window.updatePaperworkPreview();
@@ -1938,6 +2805,7 @@
           engine: 'local',
           status: 'running',
           summary: '',
+          bullets: [],
           steps: [],
           cards: []
         };
@@ -1945,21 +2813,48 @@
         syncUiChrome();
 
         try {
-          const parts = splitCommandChain(utterance);
+          const snapshot = getLiveMemberSnapshot();
+          const cleanedUtterance = stripConversationalPrefix(utterance);
+          const parts = splitCommandChain(cleanedUtterance);
           let actions = [];
           let allParsed = parts.length > 0;
           let plannedTab = state.activeMemberTab;
+
           for (const part of parts) {
-            const act = parseSingleAction(part, plannedTab);
-            if (!act) { allParsed = false; break; }
-            actions.push(act);
-            if (act.type === 'navigate_tab') plannedTab = act.tab;
-            else if (['filter_collectives_category', 'search_collectives', 'sort_collectives', 'open_collective'].includes(act.type)) plannedTab = 3;
-            else if (['filter_store_category', 'search_free_store'].includes(act.type)) plannedTab = 1;
-            else if (['filter_calendar', 'search_calendar'].includes(act.type)) plannedTab = 6;
-            else if (act.type === 'view_basket') plannedTab = 2;
-            else if (act.type === 'list_ballots') plannedTab = 4;
-            else if (act.type === 'open_paperwork') plannedTab = 5;
+            const partActions = parseSegmentToActions(part, plannedTab, snapshot);
+            if (!partActions || partActions.length === 0) { allParsed = false; break; }
+            for (const act of partActions) {
+              actions.push(act);
+              if (act.type === 'navigate_tab') plannedTab = act.tab;
+              else if (['filter_collectives_category', 'search_collectives', 'sort_collectives', 'open_collective'].includes(act.type)) plannedTab = 3;
+              else if (['filter_store_category', 'search_free_store'].includes(act.type)) plannedTab = 1;
+              else if (['filter_calendar', 'search_calendar'].includes(act.type)) plannedTab = 6;
+              else if (act.type === 'view_basket') plannedTab = 2;
+              else if (act.type === 'list_ballots') plannedTab = 4;
+              else if (act.type === 'open_paperwork') plannedTab = 5;
+            }
+          }
+
+          // Route genuine questions to direct Q&A first, while letting polite single- or multi-step commands execute.
+          const rawTrim = utterance.trim();
+          const isPolitePrefix = /^(?:can|could|would|will)\s+you\b|^(?:please|pls)\b/i.test(rawTrim);
+          const questionLeadRe = /^(?:what\b|which\b|who\b|where\b|when\b|why\b|how\b|is\s+|are\s+|do\s+|does\s+|did\s+|any\b|tell\s+me\b|explain\b|hi\b|hello\b|hey\b|got\s+an?\s+|i\s+got\s+|my\s+landlord\b)/i;
+          const treatAsQuestionFirst = questionLeadRe.test(rawTrim) ||
+            questionLeadRe.test(cleanedUtterance) ||
+            (/\?$/.test(rawTrim) && !(isPolitePrefix && allParsed && actions.length > 0));
+
+          if (treatAsQuestionFirst && state.settings.aiMode !== 'custom_server') {
+            const qa = answerDirectQuestion(utterance, snapshot);
+            if (qa) {
+              traceEntry.engine = qa.engine || 'local_qa';
+              traceEntry.status = 'done';
+              traceEntry.durationMs = Math.round(performance.now() - t0);
+              traceEntry.summary = qa.summary;
+              traceEntry.bullets = qa.bullets || [];
+              traceEntry.steps = qa.steps || [{ label: 'Answered directly from live Member PWA data', status: 'done' }];
+              traceEntry.cards = qa.cards || [];
+              return;
+            }
           }
 
           if (!allParsed || actions.length === 0) {
@@ -1972,32 +2867,40 @@
               if (actions.length === 0) {
                 throw new Error('Local server returned no allowed Member PWA actions.');
               }
-            } else if (isQuestionLike(utterance) && docs.length > 0) {
-              traceEntry.engine = 'local_docs';
-              traceEntry.status = 'done';
-              traceEntry.durationMs = Math.round(performance.now() - t0);
-              traceEntry.summary = docs[0].content;
-              traceEntry.steps = [{ label: 'Matched ' + docs.length + ' offline guide doc(s)', status: 'done', detail: docs[0].title }];
-              traceEntry.cards = docs.map(d => ({ title: d.actionLabel || d.title, subtitle: d.category, badge: 'Guide', run: d.run }));
-              return;
             } else {
+              const qa = answerDirectQuestion(utterance, snapshot);
+              if (qa) {
+                traceEntry.engine = qa.engine || 'local_qa';
+                traceEntry.status = 'done';
+                traceEntry.durationMs = Math.round(performance.now() - t0);
+                traceEntry.summary = qa.summary;
+                traceEntry.bullets = qa.bullets || [];
+                traceEntry.steps = qa.steps || [{ label: 'Matched local knowledge & live data', status: 'done' }];
+                traceEntry.cards = qa.cards || [];
+                return;
+              }
               const sRes = searchAllMemberApp(utterance, 'all', 8);
               if (sRes.hits.length > 0) {
                 traceEntry.engine = 'local_search';
                 traceEntry.status = 'done';
                 traceEntry.durationMs = Math.round(performance.now() - t0);
                 traceEntry.summary = sRes.summary;
-                traceEntry.steps = [{ label: 'Universal local search across Member PWA', status: 'done', detail: sRes.totalHits + ' match(es)' }];
+                traceEntry.bullets = sRes.bullets || [];
+                traceEntry.steps = [{ label: 'Searched live Member PWA items, collectives, events & guides', status: 'done', detail: sRes.totalHits + ' match(es)' }];
                 traceEntry.cards = sRes.cards;
                 return;
               }
               traceEntry.status = 'done';
               traceEntry.durationMs = Math.round(performance.now() - t0);
-              traceEntry.summary = 'No exact command or search match for "' + utterance + '". Try "show numbers", "open free store; filter food", or "find tenants union".';
+              traceEntry.summary = 'I did not find an exact match inside the Member PWA for "' + utterance + '". Here are a few things I can do or answer right now:';
+              traceEntry.bullets = [
+                { label: 'Commands', text: '"add sourdough bread and garden seeds to my basket", "take me to collectives and sort by nearest", "fill out CalFresh paperwork for a household of 4 in Spanish"' },
+                { label: 'Questions', text: '"what is in my basket?", "which collective is highest rated?", "are there any events with childcare?", "what should I do about an eviction notice?"' }
+              ];
               traceEntry.cards = [
-                { title: 'show numbers', subtitle: 'Label visible controls', run: 'show numbers' },
-                { title: 'open free store; filter food', subtitle: 'Browse free groceries', run: 'open free store; filter food' },
-                { title: 'find tenants union', subtitle: 'Search collectives & services', run: 'find tenants union' }
+                { title: 'What can you do?', subtitle: 'Full local capabilities', run: 'what can you do?' },
+                { title: 'Open Free Store', subtitle: 'Browse all 19 categories', run: 'open free store' },
+                { title: 'Open Collectives', subtitle: 'Browse 24 collective categories', run: 'open collectives' }
               ];
               return;
             }
@@ -2046,10 +2949,17 @@
             const out = await executeAction(action, ctrl.signal);
             traceEntry.steps.push({ label, status: 'done', detail: out.summary });
             traceEntry.summary = out.summary;
+            if (Array.isArray(out.bullets) && out.bullets.length > 0) {
+              traceEntry.bullets = out.bullets;
+            }
             if (Array.isArray(out.cards) && out.cards.length > 0) {
               traceEntry.cards = traceEntry.cards.concat(out.cards);
             }
             syncUiChrome();
+          }
+
+          if (actions.length > 1 && traceEntry.steps.length === actions.length && traceEntry.steps.every(s => s.status === 'done')) {
+            traceEntry.summary = 'Completed ' + actions.length + ' steps: ' + traceEntry.steps.map(s => s.detail || s.label).join(' ');
           }
 
           traceEntry.status = 'done';
@@ -2311,6 +3221,7 @@
         stop();
         clearOverlay();
         state.trace = [];
+        state.lastContext = { collective: null, item: null, event: null, list: [] };
         state.subTab = 'agent';
         const chatLog = document.getElementById('local-ai-chat-log');
         if (chatLog) {

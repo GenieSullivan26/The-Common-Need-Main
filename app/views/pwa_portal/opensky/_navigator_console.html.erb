@@ -245,7 +245,7 @@
     <div class="opensky-mode-option-list">
       <button type="button" class="opensky-mode-option" data-opensky-ai-mode="local_only" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.setAiMode('local_only')">
         <strong>Local Only (Instant &amp; Offline)</strong>
-        <span>4-tier deterministic commands, Social-Service guide Q&amp;A, and universal fuzzy search. Works offline &amp; on GitHub Pages.</span>
+        <span>Natural-language commands, direct live-data Q&amp;A, Social-Service navigation &amp; fuzzy search. Works offline &amp; on GitHub Pages.</span>
       </button>
       <button type="button" class="opensky-mode-option" data-opensky-ai-mode="custom_server" onclick="window.CommonNeedOpensky && window.CommonNeedOpensky.setAiMode('custom_server')">
         <strong>Custom Local Server (Ollama / localhost only)</strong>
@@ -318,7 +318,7 @@
     <input type="text"
            id="local-ai-user-input"
            data-paperwork-copilot-target="userInput"
-           placeholder="Ask Opensky or type a command…"
+           placeholder="Ask a question or give a command (e.g. 'add masks to basket')…"
            autocomplete="off"
            onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendLocalAiMessage(); }"
            style="background:transparent; border:none; color:var(--text-white); font-size:14px; flex:1; min-width:0; outline:none; margin:0; padding:6px 0;">
