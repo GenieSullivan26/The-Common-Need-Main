@@ -79,6 +79,7 @@ RSpec.describe "Kin App-Scoped Navigator", type: :request do
     expect(response.body).to include("Want me to go ahead and do this?")
     expect(response.body).to include("cn_kin_local_history_v1")
     expect(response.body).to include("cn_kin_local_context_v1")
+    expect(response.body).to include("pendingContextFiles")
     expect(response.body).to include("getElementById('role-view-member')")
     expect(response.body).to include('[data-kin-ui="true"]')
     expect(response.body).to include("127.0.0.1")

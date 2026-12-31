@@ -222,6 +222,7 @@
         history: loadHistory(),
         historyFilter: 'all',
         historySearch: '',
+        pendingContextFiles: [],
         localContextFiles: loadLocalContext(),
         contextTrayOpen: false,
         subTab: 'agent',
@@ -1459,7 +1460,7 @@
         const files = Array.from(fileList);
         const added = [];
         for (const f of files) {
-          if (state.localContextFiles.length + added.length >= MAX_LOCAL_CONTEXT_FILES) {
+          if (state.pendingContextFiles.length + added.length >= MAX_LOCAL_CONTEXT_FILES) {
             notify('Max ' + MAX_LOCAL_CONTEXT_FILES + ' local files attached. Remove one to add more.');
             break;
           }
@@ -1467,13 +1468,11 @@
           added.push(ctx);
         }
         if (added.length === 0) return;
-        state.localContextFiles = state.localContextFiles.concat(added);
-        persistLocalContext();
+        state.pendingContextFiles = state.pendingContextFiles.concat(added);
         state.contextTrayOpen = false;
         renderAttachedContextBar();
-        renderPrivacyStats();
         syncUiChrome();
-        notify('Added ' + added.length + ' local file' + (added.length === 1 ? '' : 's') + ' privately on this device.');
+        notify('Attached ' + added.length + ' local file' + (added.length === 1 ? '' : 's') + ' for your next prompt (device only).');
       }
 
       function addManualContextNote() {
@@ -1484,14 +1483,14 @@
           notify('Paste or type note text first.');
           return;
         }
-        if (state.localContextFiles.length >= MAX_LOCAL_CONTEXT_FILES) {
+        if (state.pendingContextFiles.length >= MAX_LOCAL_CONTEXT_FILES) {
           notify('Max ' + MAX_LOCAL_CONTEXT_FILES + ' local files/notes attached.');
           return;
         }
-        const title = (titleEl && titleEl.value || '').trim() || ('Local Note ' + (state.localContextFiles.length + 1));
+        const title = (titleEl && titleEl.value || '').trim() || ('Local Note ' + (state.pendingContextFiles.length + 1));
         const capped = body.slice(0, MAX_CONTEXT_FILE_CHARS);
         const size = new Blob([capped]).size;
-        state.localContextFiles.push({
+        state.pendingContextFiles.push({
           id: uid('note'),
           name: title,
           kind: 'note',
@@ -1506,15 +1505,14 @@
         });
         if (titleEl) titleEl.value = '';
         if (bodyEl) bodyEl.value = '';
-        persistLocalContext();
         state.contextTrayOpen = false;
         renderAttachedContextBar();
-        renderPrivacyStats();
         syncUiChrome();
-        notify('Added "' + title + '" privately on this device.');
+        notify('Attached "' + title + '" for your next prompt (device only).');
       }
 
       function removeLocalContextFile(id) {
+        state.pendingContextFiles = state.pendingContextFiles.filter(f => f.id !== id);
         state.localContextFiles = state.localContextFiles.filter(f => f.id !== id);
         persistLocalContext();
         renderAttachedContextBar();
@@ -1523,6 +1521,7 @@
       }
 
       function clearLocalContextFiles() {
+        state.pendingContextFiles = [];
         state.localContextFiles = [];
         try { localStorage.removeItem(CONTEXT_KEY); } catch (e) {}
         renderAttachedContextBar();
@@ -1556,7 +1555,7 @@
       }
 
       function inspectLocalContextFile(id) {
-        const f = state.localContextFiles.find(x => x.id === id);
+        const f = state.pendingContextFiles.find(x => x.id === id) || state.localContextFiles.find(x => x.id === id);
         if (!f) return;
         const insights = extractFileInsights(f);
         const excerpt = (f.extractedText || '').replace(/\s+/g, ' ').trim().slice(0, 420);
@@ -1591,7 +1590,8 @@
       function renderAttachedContextBar() {
         const bar = document.getElementById('kin-attached-files-bar');
         const badge = document.getElementById('kin-context-count-badge');
-        const count = state.localContextFiles.length;
+        const files = state.pendingContextFiles;
+        const count = files.length;
         if (badge) {
           badge.textContent = String(count);
           badge.classList.toggle('hidden', count === 0);
@@ -1603,7 +1603,7 @@
           return;
         }
         bar.classList.remove('hidden');
-        const chips = state.localContextFiles.map(f => {
+        const chips = files.map(f => {
           const thumbHtml = f.thumbnailDataUrl
             ? '<img src="' + esc(f.thumbnailDataUrl) + '" alt="" class="kin-file-thumb">'
             : '<span aria-hidden="true">' + fileKindIcon(f.kind) + '</span>';
@@ -2040,7 +2040,13 @@
           expanded: !!(deliveryBody && !deliveryBody.classList.contains('hidden'))
         };
 
-        return { storeItems, collectives, events, rsvps: Object.values(rsvpMap), basket: { rows: basketRows, totalQty, porchSteps, wait60s }, delivery, ballots, profile, localContext: state.localContextFiles.slice() };
+        const seenCtxIds = new Set();
+        const combinedContext = state.pendingContextFiles.concat(state.localContextFiles).filter(f => {
+          if (!f || seenCtxIds.has(f.id)) return false;
+          seenCtxIds.add(f.id);
+          return true;
+        });
+        return { storeItems, collectives, events, rsvps: Object.values(rsvpMap), basket: { rows: basketRows, totalQty, porchSteps, wait60s }, delivery, ballots, profile, localContext: combinedContext };
       }
 
       function shortLabel(text, maxWords) {
@@ -4255,7 +4261,7 @@
             }
             if (action.op === 'remove') {
               const q = String(action.query || '').toLowerCase().trim();
-              const hit = state.localContextFiles.find(f => f.name.toLowerCase().includes(q));
+              const hit = state.pendingContextFiles.concat(state.localContextFiles).find(f => f.name.toLowerCase().includes(q));
               if (!hit) throw new Error('No attached local file matching "' + action.query + '".');
               removeLocalContextFile(hit.id);
               return { summary: 'Removed local context file "' + hit.name + '".' };
@@ -4417,6 +4423,18 @@
         state.running = true;
         state.floatingDismissedResult = false;
 
+        const attachedForPrompt = (!source || source === 'text' || source === 'voice')
+          ? state.pendingContextFiles.slice()
+          : [];
+        if (attachedForPrompt.length > 0) {
+          state.pendingContextFiles = [];
+          const newIds = new Set(attachedForPrompt.map(f => f.id));
+          state.localContextFiles = attachedForPrompt
+            .concat(state.localContextFiles.filter(f => !newIds.has(f.id)))
+            .slice(0, MAX_LOCAL_CONTEXT_FILES);
+          persistLocalContext();
+        }
+
         const t0 = performance.now();
         const traceEntry = {
           id: uid('tr'),
@@ -4428,7 +4446,7 @@
           bullets: [],
           steps: [],
           cards: [],
-          contextFiles: state.localContextFiles.map(f => f.name)
+          contextFiles: attachedForPrompt.map(f => f.name)
         };
         state.trace = [traceEntry].concat(state.trace.slice(0, 24));
         syncUiChrome();
@@ -4812,9 +4830,12 @@
 
       function submitFloatingInput() {
         const el = document.getElementById('local-ai-user-input');
-        const txt = (el && el.value || '').trim();
+        let txt = (el && el.value || '').trim();
+        if (!txt && state.pendingContextFiles.length > 0) {
+          txt = 'summarize my attached files';
+        }
         if (!txt) return;
-        el.value = '';
+        if (el) el.value = '';
         state.contextTrayOpen = false;
         runCommand(txt, 'text');
       }
@@ -4849,6 +4870,7 @@
         const hadEntries = state.trace.length > 0;
         archiveCurrentSessionIfNeeded();
         state.trace = [];
+        state.pendingContextFiles = [];
         state.contextTrayOpen = false;
         state.lastContext = { collective: null, item: null, event: null, list: [] };
         state.subTab = 'agent';
