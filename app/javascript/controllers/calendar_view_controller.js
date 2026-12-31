@@ -51,8 +51,8 @@ export default class extends Controller {
     if (this.hasGridBannerTarget) {
       this.gridBannerTarget.textContent =
         day === "all"
-          ? "Showing all November 2026 partner events below • Tap a date cell to filter"
-          : `Filtered to ${day} • Showing matching partner events below`
+          ? "Showing all November 2026 events below • Tap any day to filter"
+          : `Showing events for ${day}`
     }
   }
 

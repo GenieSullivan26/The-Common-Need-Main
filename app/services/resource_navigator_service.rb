@@ -19,53 +19,53 @@ class ResourceNavigatorService
   SOCIAL_SERVICE_DOMAINS = [
     {
       key: :food_and_calfresh,
-      title: "Food Sovereignty, CalFresh (SNAP) & WIC",
+      title: "Free Food, Food Stamps (CalFresh) & WIC",
       keywords: %w[food hungry groceries meal meals pantry produce calfresh snap ebt wic grain collard bread sourdough garden seed pet kibble],
       categories: %w[food garden co_ops mutual_aid pets social_services],
       tips: [
-        "3-Day Expedited CalFresh: Households with <$150 monthly income and <$100 cash (or rent+utilities > monthly income) qualify for emergency EBT within 3 days.",
-        "Zero Asset Test & Public Charge Safe: Checking/savings balances do not disqualify CalFresh applicants, and SNAP/Medi-Cal do not affect immigration Public Charge.",
-        "Zero-Means-Testing Mutual Aid: Add any free pantry box, worker co-op loaf, garden start, or pet kibble share directly to your Care Basket at $0."
+        "Fast 3-Day Food Stamps: If your home has under $150 coming in this month and under $100 in cash (or rent and bills cost more than your pay), you may get EBT food help in 3 days.",
+        "No Bank Account Limit: Having money in checking or savings does not block CalFresh, and CalFresh or Medi-Cal does not hurt immigration status.",
+        "Free for Everyone: Add any food box, fresh bread, garden kit, or pet food right to your basket for $0—no income check needed."
       ],
-      forms: ["Social Services: CalFresh / SNAP, Medi-Cal & LIHEAP Packet"]
+      forms: ["Social Services: Food Stamps (CalFresh), Medi-Cal & Utility Help"]
     },
     {
       key: :housing_and_legal,
-      title: "Eviction Defense, Rent Relief & Tenant Legal Aid",
+      title: "Eviction Help, Rent Aid & Free Legal Support",
       keywords: %w[eviction landlord rent housing notice ud-105 lease mold repair utility pg&e liheap legal court expungement immigration municipal id transit paratransit],
       categories: %w[legal_aid housing social_services public_sector],
       tips: [
-        "Urgent 10-Business-Day Rule: If served an Unlawful Detainer summons, file an Answer (UD-105) within 10 court business days to prevent default lockout.",
-        "Emergency Rent & LIHEAP Relief: Combine Alameda County / local back-rent grants with LIHEAP utility shutoff protection.",
-        "No-Cost Municipal ID & Paratransit: Fruitvale Civic Hub issues fee-waived City IDs and Clipper START / East Bay Paratransit cards."
+        "10-Day Rule: If you get court eviction papers, turn in an Answer form (UD-105) within 10 court business days so you don't lose by default.",
+        "Rent & Bill Help: Pair back-rent help with utility bill programs so your lights and heat stay on.",
+        "Free City ID & Rides: Fruitvale Hub helps neighbors get a free City ID and discount bus or door-to-door ride cards."
       ],
       forms: [
-        "Legal Aid: Eviction Defense & Record Expungement Intake",
-        "Housing: Emergency Rent Relief & Habitability Packet",
-        "Public Sector: Municipal ID & Paratransit Fee Waiver"
+        "Legal Aid: Eviction Help & Clearing Old Court Records",
+        "Housing: Emergency Rent Help & Safe Home Repairs",
+        "Public Sector: Free City ID & Discount Transit / Rides"
       ]
     },
     {
       key: :health_and_safety,
-      title: "Full-Scope Medi-Cal, Medical Equipment & Harm Reduction",
+      title: "Health Care (Medi-Cal), Medical Gear & Safety Supplies",
       keywords: %w[health medical medi-cal ihss doctor nurse mask n95 filter walker mobility blood pressure mental therapy counseling trauma safety narcan escort],
       categories: %w[health medical mental_health public_safety],
       tips: [
-        "Full-Scope Medi-Cal & IHSS: Open to income-eligible California residents of all ages regardless of immigration status, with zero asset limit.",
-        "ADA Durable Medical Equipment: West County Sanctuary lends sanitized walkers, blood pressure cuffs, N95 respirators, and Narcan with home courier delivery."
+        "Medi-Cal & Paid Home Care: California residents with lower incomes can get Medi-Cal at any age, no matter their immigration status. IHSS can also pay a family member or friend to help care for a senior or disabled neighbor at home.",
+        "Free Medical Loans: West County Hub lends clean walkers, blood pressure cuffs, N95 masks, and Narcan kits with free home delivery."
       ],
-      forms: ["Social Services: CalFresh / SNAP, Medi-Cal & LIHEAP Packet"]
+      forms: ["Social Services: Food Stamps (CalFresh), Medi-Cal & Utility Help"]
     },
     {
       key: :veterans_youth_and_workers,
-      title: "Veterans VA Benefits, Youth Care & Worker Solidarity",
+      title: "Veteran VA Help, Kids & Family Gear, and Jobs",
       keywords: %w[veteran va dd-214 disability employment job union boot osha laptop computer education ged esl youth diaper formula backpack art screenprint soccer park],
       categories: %w[veteran_services employment education youth_services arts recreation],
       tips: [
-        "$0 VA Intent to File (Form 21-0966): Locks in up to 12 months of retroactive VA disability back-pay while accredited peer advocates assemble your DD-214 claim.",
-        "Youth & Worker Mutual Aid: Request refurbished Linux laptops, OSHA-10 steel-toe boots, infant diapers/formula, and union apprenticeship referrals."
+        "Free VA Form 21-0966: Sending this in saves your spot for up to 1 year of back-pay while a local veteran helper tracks down your DD-214 papers.",
+        "Kids & Work Gear: Ask for free laptops, work boots, diapers, formula, school backpacks, and help finding union trade jobs."
       ],
-      forms: ["Veteran Services: VA Disability Claim & DD-214 Support Packet"]
+      forms: ["Veteran Services: VA Disability Help & DD-214 Records"]
     }
   ].freeze
 
@@ -178,7 +178,7 @@ class ResourceNavigatorService
       hub_title: hub_title,
       short_hub: hub_title.split(" ").first(3).join(" "),
       distance_miles: "1.2",
-      tags_summary: (raw[:tags_summary] || raw["tags_summary"] || "Fresh Partner Surplus • Zero Means-Testing").to_s,
+      tags_summary: (raw[:tags_summary] || raw["tags_summary"] || "Fresh from Neighbors • Free").to_s,
       yield_summary: "Live Surplus: #{qty} left on #{node_code}",
       stock_quantity: qty,
       action_type: :add_share,
@@ -226,13 +226,13 @@ class ResourceNavigatorService
 
   def render_reply_html(matched_items:, matched_events:, matched_domains:, expert_tips:, recommended_forms:, catalog_count:, overview: false)
     domain_heading = if overview
-                       "Live Free Goods, Surplus & Services Index (#{catalog_count} Active on #{node_code})"
+                       "Free Items & Help Ready Now (#{catalog_count} in #{node_code})"
                      else
                        matched_domains.map { |d| d[:title] }.join(" + ")
                      end
 
     items_html = matched_items.map do |item|
-      surplus_badge = item[:live_surplus] ? '<span style="color:#120924; background:var(--lime-bright); padding:1px 5px; border-radius:4px; font-size:9.5px; font-weight:800; margin-right:4px;">LIVE SURPLUS</span>' : ""
+      surplus_badge = item[:live_surplus] ? '<span style="color:#120924; background:var(--lime-bright); padding:1px 5px; border-radius:4px; font-size:9.5px; font-weight:800; margin-right:4px;">JUST IN</span>' : ""
       "• #{surplus_badge}<strong>#{escape_html(item[:title])}</strong> — #{escape_html(item[:hub_title])} (#{escape_html(item[:yield_summary])})"
     end.join("<br>")
 
@@ -240,17 +240,17 @@ class ResourceNavigatorService
 
     events_html = if matched_events.any?
                     ev_lines = matched_events.map { |ev| "• <strong>#{escape_html(ev[:title])}</strong> (#{escape_html(ev[:date_time_badge])})" }.join("<br>")
-                    "<div style=\"margin-top:8px;\"><strong>📅 Matching Local Clinics & Pop-Ups:</strong><br>#{ev_lines}</div>"
+                    "<div style=\"margin-top:8px;\"><strong>📅 Upcoming Local Events:</strong><br>#{ev_lines}</div>"
                   else
                     ""
                   end
 
     <<~HTML.strip
       <div><strong>#{escape_html(domain_heading)}</strong></div>
-      <div style="margin-top:6px;"><strong>📦 Live Free Goods & Services Matched on #{escape_html(node_code)}:</strong><br>#{items_html}</div>
-      <div style="margin-top:8px;"><strong>🧭 Resource Navigation & Eligibility Guidance:</strong><br>#{tips_html}</div>
+      <div style="margin-top:6px;"><strong>📦 Free Items &amp; Help Near You (#{escape_html(node_code)}):</strong><br>#{items_html}</div>
+      <div style="margin-top:8px;"><strong>🧭 Helpful Next Steps:</strong><br>#{tips_html}</div>
       #{events_html}
-      <div style="margin-top:6px; font-size:11px; opacity:0.88;">Recommended Encrypted Form: <strong>#{escape_html(recommended_forms.first)}</strong></div>
+      <div style="margin-top:6px; font-size:11px; opacity:0.88;">Suggested Private Form: <strong>#{escape_html(recommended_forms.first)}</strong></div>
     HTML
   end
 

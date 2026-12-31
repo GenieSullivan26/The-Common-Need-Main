@@ -10,7 +10,7 @@
   <div class="org-card-top-row">
     <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
       <span class="cat-tag-chip" style="margin:0;"><%= org.badge_label %></span>
-      <span class="mono-sub" style="margin:0; font-size:10px; color:var(--lime-bright);">✓ Verified • <%= org.node_code %></span>
+      <span class="mono-sub" style="margin:0; font-size:10px; color:var(--lime-bright);">✓ Trusted Group • <%= org.node_code %></span>
     </div>
     <button type="button"
             class="olive-badge org-rating-pill-btn"
@@ -32,7 +32,7 @@
   </div>
 
   <div class="org-stat-row">
-    <span>📦 <%= org.offerings_count %> Goods &amp; Services</span>
+    <span>📦 <%= org.offerings_count %> Free Items &amp; Services</span>
     <span>📅 <%= org.events_count %> Upcoming <%= org.events_count == 1 ? "Event" : "Events" %></span>
     <span>🗣️ <%= org.languages_spoken.first(2).join(", ") %></span>
   </div>
@@ -41,12 +41,12 @@
     <button type="button"
             class="cta-lime-btn org-view-btn"
             onclick="openOrganizationDetail('<%= j org.slug %>', 'goods')">
-      View Collective →
+      See Details →
     </button>
     <button type="button"
             class="olive-badge org-rate-btn"
             onclick="openOrganizationDetail('<%= j org.slug %>', 'reviews')">
-      ★ Rate
+      ★ Review
     </button>
   </div>
 </div>

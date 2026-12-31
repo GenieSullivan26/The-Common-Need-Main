@@ -1,11 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 
 export const PAPERWORK_TEMPLATES = [
-  "Social Services: CalFresh / SNAP, Medi-Cal & LIHEAP Packet",
-  "Legal Aid: Eviction Defense & Record Expungement Intake",
-  "Housing: Emergency Rent Relief & Habitability Packet",
-  "Public Sector: Municipal ID & Paratransit Fee Waiver",
-  "Veteran Services: VA Disability Claim & DD-214 Support Packet"
+  "Social Services: Food Stamps (CalFresh), Medi-Cal & Utility Help",
+  "Legal Aid: Eviction Help & Clearing Old Court Records",
+  "Housing: Emergency Rent Help & Safe Home Repairs",
+  "Public Sector: Free City ID & Discount Transit / Rides",
+  "Veteran Services: VA Disability Help & DD-214 Records"
 ]
 
 export default class extends Controller {
@@ -107,7 +107,7 @@ export default class extends Controller {
       "background:rgba(27,15,51,0.95); border:1px solid rgba(197,255,41,0.22); border-radius:18px 18px 18px 4px; padding:12px 14px; font-size:12.5px; line-height:1.5;"
     navBubble.innerHTML = `
       <div style="font-family:monospace; font-size:10px; color:var(--lime-bright); font-weight:700; margin-bottom:5px;">
-        🧭 COMMON NEED RESOURCE NAVIGATOR • ${this.nodeCodeValue} (${liveItems.length} LIVE ITEMS)
+        ✨ Kin • ${this.nodeCodeValue} (${liveItems.length} free items nearby)
       </div>
       ${replyHtml}
     `
@@ -132,20 +132,20 @@ export default class extends Controller {
       ? this.templateSelectTarget.value
       : PAPERWORK_TEMPLATES[0]
     const hh = this.hasHouseholdInputTarget
-      ? this.householdInputTarget.value || "Household Size: 3"
-      : "Household Size: 3"
+      ? this.householdInputTarget.value || "People at home: 3"
+      : "People at home: 3"
     const lang = this.hasLanguageInputTarget
       ? this.languageInputTarget.value || "Language: English"
       : "Language: English"
     const sit = this.hasSituationInputTarget
-      ? this.situationInputTarget.value || "Standard expedited filing"
-      : "Standard expedited filing"
+      ? this.situationInputTarget.value || "Standard fast-track help"
+      : "Standard fast-track help"
 
     this.previewTextTarget.innerHTML = `
       • Form: <strong>${this.escapeHtml(formName)}</strong><br>
-      • Local Vault: 1400 Block of 62nd Ave (${this.escapeHtml(hh)} • ${this.escapeHtml(lang)})<br>
+      • Area: 1400 Block of 62nd Ave (${this.escapeHtml(hh)} • ${this.escapeHtml(lang)})<br>
       • Notes: ${this.escapeHtml(sit)}<br>
-      • Privacy: Encrypted on ${this.nodeCodeValue} Local Server (0 Bytes sent externally) ✓
+      • Privacy: Saved privately on your device — never sent outside ✓
     `
   }
 
@@ -157,10 +157,10 @@ export default class extends Controller {
 
     if (mode === "pdf") {
       if (typeof window.showToast === "function") {
-        window.showToast(`Generated encrypted PDF for "${formName}" in your local ${this.nodeCodeValue} vault!`)
+        window.showToast(`Saved a private PDF of "${formName}" right on your device!`)
       }
     } else if (typeof window.addItemToBasket === "function") {
-      window.addItemToBasket(null, formName, "Resource Navigator • Fruitvale Hub")
+      window.addItemToBasket(null, formName, "Printed Forms • Fruitvale Hub")
     }
   }
 
@@ -181,35 +181,35 @@ export default class extends Controller {
       .slice(0, 4)
 
     const itemsList = matched.length > 0
-      ? matched.map((m) => `• ${m.isSurplus ? "<strong>[NEW LIVE SURPLUS]</strong> " : ""}<strong>${this.escapeHtml(m.title)}</strong>`).join("<br>")
+      ? matched.map((m) => `• ${m.isSurplus ? "<strong>[JUST IN]</strong> " : ""}<strong>${this.escapeHtml(m.title)}</strong>`).join("<br>")
       : "• <strong>Organic Collard Greens &amp; 25lb Grain Box</strong><br>• <strong>Urban Garden Seed/Starts &amp; 20lb Pet Kibble</strong>"
 
     if (lower.includes("veteran") || lower.includes("va ") || lower.includes("calfresh") || lower.includes("social")) {
       return `
-        <div><strong>Social Services, CalFresh (SNAP) &amp; Veterans Navigation</strong></div>
-        <div>• <strong>3-Day Expedited CalFresh:</strong> &lt;$150 monthly income &amp; &lt;$100 cash (or rent+utilities &gt; income) qualifies for 3-day emergency EBT; no asset test and Public Charge safe.</div>
-        <div>• <strong>$0 VA Intent to File:</strong> Locks in up to 1 year of retroactive disability back-pay.</div>
+        <div><strong>Food Stamps (CalFresh) &amp; Veterans Help</strong></div>
+        <div>• <strong>3-Day Emergency Food Stamps:</strong> If you have under $150 coming in this month and under $100 on hand (or rent + bills cost more than your pay), you can get an EBT card in 3 days. No savings check, and safe for immigration rules.</div>
+        <div>• <strong>Free VA "Intent to File":</strong> Saving your start date locks in up to 1 full year of back pay while you gather papers.</div>
         <div style="margin-top:6px;">${itemsList}</div>
       `
     }
     if (lower.includes("legal") || lower.includes("housing") || lower.includes("public sector") || lower.includes("eviction")) {
       return `
-        <div><strong>Housing Stability, Eviction Defense &amp; Municipal ID Navigation</strong></div>
-        <div>• <strong>Urgent 10-Business-Day Rule:</strong> File an Answer (<code>UD-105</code>) within 10 court business days of an Unlawful Detainer summons to prevent default lockout.</div>
-        <div>• <strong>Rent &amp; LIHEAP Relief:</strong> Pair emergency back-rent grants with LIHEAP utility shutoff protection.</div>
+        <div><strong>Staying in Your Home, Eviction Help &amp; City ID</strong></div>
+        <div>• <strong>10-Day Clock:</strong> If you get court eviction papers, file an Answer form (<code>UD-105</code>) within 10 court weekdays so you don't lose automatically.</div>
+        <div>• <strong>Rent &amp; Bill Help:</strong> Ask for emergency back-rent help and LIHEAP power-bill help at the same time to keep the lights on.</div>
         <div style="margin-top:6px;">${itemsList}</div>
       `
     }
     if (lower.includes("mental") || lower.includes("medical") || lower.includes("youth") || lower.includes("art")) {
       return `
-        <div><strong>Full-Scope Medi-Cal, Medical Equipment &amp; Youth Care</strong></div>
-        <div>• <strong>Full-Scope Medi-Cal &amp; IHSS:</strong> Open to income-eligible CA residents of all ages regardless of immigration status (zero asset test).</div>
+        <div><strong>Free Health Care (Medi-Cal), Gear &amp; Kids Support</strong></div>
+        <div>• <strong>Medi-Cal &amp; In-Home Care (IHSS):</strong> Open to California residents of any age who meet income rules—no matter your immigration status, with no savings limit.</div>
         <div style="margin-top:6px;">${itemsList}</div>
       `
     }
     return `
-      <div><strong>Live Community Nourishment &amp; Social Service Navigation</strong></div>
-      <div>• All free goods, partner surplus shares, and clinics on this PWA require $0 and zero means-testing.</div>
+      <div><strong>Free Items &amp; Help Near You</strong></div>
+      <div>• Everything on this app is 100% free—no income check, no paperwork walls.</div>
       <div style="margin-top:6px;">${itemsList}</div>
     `
   }

@@ -63,19 +63,19 @@ module CommonNeed
   ].freeze
 
   ORGANIZATION_RATING_TAGS = [
-    "Zero Means-Testing",
-    "Welcoming & Respectful",
-    "Accessible Space",
-    "Reliable Goods/Services",
-    "Strong Organizing"
+    "Free & No Income Check",
+    "Warm & Welcoming",
+    "Easy to Access",
+    "Great Free Items & Help",
+    "Neighbors Look Out for Each Other"
   ].freeze
 
   PAPERWORK_TEMPLATES = [
-    "Social Services: CalFresh / SNAP, Medi-Cal & LIHEAP Packet",
-    "Legal Aid: Eviction Defense & Record Expungement Intake",
-    "Housing: Emergency Rent Relief & Habitability Packet",
-    "Public Sector: Municipal ID & Paratransit Fee Waiver",
-    "Veteran Services: VA Disability Claim & DD-214 Support Packet"
+    "Social Services: Food Stamps (CalFresh), Medi-Cal & Utility Help",
+    "Legal Aid: Eviction Help & Clearing Old Court Records",
+    "Housing: Emergency Rent Help & Safe Home Repairs",
+    "Public Sector: Free City ID & Discount Transit / Rides",
+    "Veteran Services: VA Disability Help & DD-214 Records"
   ].freeze
 
   ORGANIZING_PILLARS = {

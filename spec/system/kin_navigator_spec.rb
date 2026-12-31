@@ -141,4 +141,28 @@ RSpec.describe "Kin App-Scoped Navigator", type: :request do
     expect(indices).to eq(indices.sort)
     expect(response.body).not_to include("width:13px; background:rgba(244,247,232,0.85)")
   end
+
+  it "uses warm plain-language copy across the Member PWA without removed technical jargon" do
+    get "/"
+    expect(response).to have_http_status(:ok)
+
+    member_modals_and_view = [
+      response.body[/id="pwa-profile-modal".*?id="role-view-volunteer"/m],
+      response.body[%r{id="kin-app-overlay".*?</section>}m]
+    ].compact.join("\n")
+
+    expect(member_modals_and_view).to include("Your Care Basket")
+    expect(member_modals_and_view).to include("Request Free Volunteer Delivery")
+    expect(member_modals_and_view).to include("Ask Before Acting")
+    expect(member_modals_and_view).to include("Your Private Files")
+    expect(member_modals_and_view).to include("Fill Out Benefits &amp; Aid Forms")
+      .or include("Fill Out Benefits & Aid Forms")
+
+    member_only_html = response.body[/id="pwa-profile-modal".*?id="role-view-volunteer"/m]
+    expect(member_only_html).to be_present
+    expect(member_only_html).not_to include("WEB SPEECH API")
+    expect(member_only_html).not_to include("LOOPBACK ONLY")
+    expect(member_only_html).not_to include("LOW-DATA DYNAMIC WINDOW")
+    expect(member_only_html).not_to include("ZERO MEANS-TEST")
+  end
 end

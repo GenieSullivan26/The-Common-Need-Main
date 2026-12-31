@@ -849,8 +849,8 @@
       <div class="dark-card" style="background:#1B0F33; border:1.5px solid rgba(197,255,41,0.4); border-radius:22px; padding:20px 18px; box-shadow:0 16px 40px rgba(0,0,0,0.6);">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
           <div>
-            <span class="olive-badge" id="pwa-profile-role-badge" style="font-size:10px; padding:3px 9px; border-radius:999px;">🛍️ MEMBER PROFILE</span>
-            <h2 class="pantry-title" style="font-family:inherit; font-size:19px; margin:6px 0 0;">Account & Local Instance</h2>
+            <span class="olive-badge" id="pwa-profile-role-badge" style="font-size:10px; padding:3px 9px; border-radius:999px;">🛍️ YOUR PROFILE</span>
+            <h2 class="pantry-title" style="font-family:inherit; font-size:19px; margin:6px 0 0;">Your Account &amp; Neighborhood</h2>
           </div>
           <button type="button" onclick="closeProfileModal()" style="background:rgba(255,255,255,0.08); color:var(--text-white); border:1px solid rgba(255,255,255,0.15); border-radius:999px; width:30px; height:30px; font-size:14px; font-weight:700; cursor:pointer;">✕</button>
         </div>
@@ -861,16 +861,16 @@
         </div>
 
         <label style="font-size:12px; font-weight:600; color:var(--text-cream); display:block; margin-bottom:5px;">
-          Address or ZIP Code
+          Street Address or ZIP Code
         </label>
-        <input type="text" id="pwa-profile-address-input" class="dark-input" value="1420 62nd Ave, Oakland, CA 94621" placeholder="Enter street address or ZIP code" oninput="updateProfileInstancePreview(this.value)" style="margin:0 0 8px 0; padding:10px 12px; font-size:13px; border-radius:12px;">
+        <input type="text" id="pwa-profile-address-input" class="dark-input" value="1420 62nd Ave, Oakland, CA 94621" placeholder="Type your street address or ZIP code" oninput="updateProfileInstancePreview(this.value)" style="margin:0 0 8px 0; padding:10px 12px; font-size:13px; border-radius:12px;">
 
         <div id="pwa-profile-instance-preview" style="background:#0D061A; color:var(--lime-bright); border:1px solid rgba(197,255,41,0.3); font-family:ui-monospace, SFMono-Regular, monospace; font-size:10.5px; padding:7px 10px; border-radius:10px; margin-bottom:16px;">
-          📍 Linked Instance: East Oakland Local Node (#OAK-01)
+          📍 Your Neighborhood: East Oakland Local Node (#OAK-01)
         </div>
 
         <button type="button" id="pwa-profile-save-btn" class="cta-lime-btn" style="width:100%; font-size:13.5px; padding:12px; border-radius:14px; margin-top:0;" onclick="saveProfileAddressUpdate()">
-          Save Address & Update Instance →
+          Save My Address →
         </button>
 
         <button type="button" id="pwa-profile-signout-btn" onclick="signOutDecidim()" style="width:100%; margin-top:10px; background:rgba(255,255,255,0.06); color:var(--text-cream); border:1px solid rgba(255,255,255,0.16); border-radius:14px; padding:11px; font-size:13px; font-weight:700; cursor:pointer;">
@@ -884,8 +884,8 @@
       <div class="dark-card" style="width:100%; max-width:430px; background:#1B0F33; border:1.5px solid rgba(197,255,41,0.45); border-radius:22px; padding:18px; box-shadow:0 18px 44px rgba(0,0,0,0.75);">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;">
           <div style="min-width:0;">
-            <span class="olive-badge" id="rsvp-modal-status-pill" style="font-size:10px; padding:3px 9px; border-radius:999px;">📅 PARTNER EVENT RSVP</span>
-            <h2 class="pantry-title" id="rsvp-modal-event-title" style="font-family:inherit; font-size:17px; margin:6px 0 2px; line-height:1.25;">Partner Event</h2>
+            <span class="olive-badge" id="rsvp-modal-status-pill" style="font-size:10px; padding:3px 9px; border-radius:999px;">📅 SAVE YOUR SPOT</span>
+            <h2 class="pantry-title" id="rsvp-modal-event-title" style="font-family:inherit; font-size:17px; margin:6px 0 2px; line-height:1.25;">Neighborhood Event</h2>
             <div id="rsvp-modal-event-when" style="font-size:11.5px; color:var(--lime-bright); font-weight:700;"></div>
             <div id="rsvp-modal-event-where" class="mono-sub" style="margin:2px 0 0; font-size:11px;"></div>
           </div>
@@ -896,7 +896,7 @@
         <div id="rsvp-modal-pass-section" class="hidden" style="background:rgba(197,255,41,0.08); border:1px solid rgba(197,255,41,0.38); border-radius:16px; padding:12px; margin-bottom:12px; display:flex; align-items:center; gap:12px;">
           <div id="rsvp-modal-qr-box" style="flex-shrink:0; background:var(--lime-bright); border-radius:10px; padding:6px; display:flex; align-items:center; justify-content:center;"></div>
           <div style="min-width:0; flex:1;">
-            <div style="font-size:10px; font-weight:800; letter-spacing:0.5px; color:var(--lime-bright);">✓ CONFIRMED CHECK-IN PASS</div>
+            <div style="font-size:10px; font-weight:800; letter-spacing:0.5px; color:var(--lime-bright);">✓ YOUR CHECK-IN PASS</div>
             <div id="rsvp-modal-pass-code" style="font-family:ui-monospace, SFMono-Regular, monospace; font-size:14px; font-weight:800; color:var(--text-white); margin:2px 0;">RSVP-OAK-0000</div>
             <div id="rsvp-modal-pass-summary" style="font-size:11.5px; color:rgba(244,247,232,0.85);"></div>
           </div>
@@ -904,11 +904,11 @@
 
         <div style="display:grid; grid-template-columns:1fr auto; gap:10px; align-items:end; margin-bottom:10px;">
           <div>
-            <label style="font-size:11.5px; font-weight:600; color:var(--text-cream); display:block; margin-bottom:4px;">Your Name or Alias</label>
-            <input type="text" id="rsvp-attendee-name" class="dark-input" value="Rosa Morales" placeholder="First name or alias" style="margin:0; padding:9px 11px; font-size:13px;">
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-cream); display:block; margin-bottom:4px;">Your Name (or Nickname)</label>
+            <input type="text" id="rsvp-attendee-name" class="dark-input" value="Rosa Morales" placeholder="First name or nickname" style="margin:0; padding:9px 11px; font-size:13px;">
           </div>
           <div>
-            <label style="font-size:11.5px; font-weight:600; color:var(--text-cream); display:block; margin-bottom:4px;">Spots</label>
+            <label style="font-size:11.5px; font-weight:600; color:var(--text-cream); display:block; margin-bottom:4px;">How Many People?</label>
             <div class="stepper-pill" style="height:38px; padding:0 10px; gap:10px;">
               <span onclick="adjustRsvpPartySize(-1)" style="cursor:pointer; user-select:none;">−</span>
               <span id="rsvp-party-size-val" style="min-width:14px; text-align:center;">1</span>
@@ -918,32 +918,32 @@
         </div>
 
         <div style="background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:8px 12px; margin-bottom:10px;">
-          <div style="font-size:11px; font-weight:700; color:rgba(244,247,232,0.72); margin-bottom:4px;">Support &amp; Accessibility Options (Optional)</div>
+          <div style="font-size:11px; font-weight:700; color:rgba(244,247,232,0.72); margin-bottom:4px;">How can we make this easier for you? (Optional)</div>
           <label class="check-row" style="padding:4px 0; font-size:12px;">
-            <span>🧒 Childcare space needed</span>
+            <span>🧒 I'm bringing kids (need play space)</span>
             <input type="checkbox" id="rsvp-chk-childcare">
           </label>
           <label class="check-row" style="padding:4px 0; font-size:12px;">
-            <span>♿ Mobility / ADA seating</span>
+            <span>♿ Save a wheelchair or easy-access seat</span>
             <input type="checkbox" id="rsvp-chk-ada">
           </label>
           <label class="check-row" style="padding:4px 0; font-size:12px; border-bottom:none;">
-            <span>🗣️ Language interpretation</span>
+            <span>🗣️ Help in another language</span>
             <input type="checkbox" id="rsvp-chk-interp">
           </label>
         </div>
 
-        <input type="text" id="rsvp-notes-input" class="dark-input" placeholder="Dietary needs, language, or note for partner host (optional)" style="margin:0 0 12px 0; padding:9px 11px; font-size:12px;">
+        <input type="text" id="rsvp-notes-input" class="dark-input" placeholder="Food needs, language, or a quick note for us (optional)" style="margin:0 0 12px 0; padding:9px 11px; font-size:12px;">
 
         <button type="button" id="rsvp-confirm-btn" class="cta-olive-btn" style="padding:12px; font-size:13.5px; margin-top:0;" onclick="submitEventRsvpForm()">
-          Confirm RSVP →
+          Save My Spot →
         </button>
         <div id="rsvp-existing-actions" class="hidden" style="display:flex; gap:8px; margin-top:8px;">
           <button type="button" onclick="closeEventRsvpModal()" style="flex:1; background:rgba(255,255,255,0.08); color:var(--text-white); border:1px solid rgba(255,255,255,0.18); border-radius:14px; padding:10px; font-size:12.5px; font-weight:700; cursor:pointer;">
             Done
           </button>
           <button type="button" id="rsvp-cancel-btn" onclick="cancelActiveModalRsvp()" style="flex:1; background:rgba(255,107,107,0.12); color:#ff9b9b; border:1px solid rgba(255,107,107,0.4); border-radius:14px; padding:10px; font-size:12.5px; font-weight:700; cursor:pointer;">
-            Cancel RSVP
+            Cancel My Spot
           </button>
         </div>
       </div>
@@ -955,14 +955,14 @@
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
           <div style="min-width:0;">
             <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-              <span class="cat-tag-chip" id="org-modal-badge" style="margin:0;">COLLECTIVE</span>
-              <span class="mono-sub" id="org-modal-verified-node" style="margin:0; font-size:10px; color:var(--lime-bright);">✓ Verified • #OAK-01</span>
+              <span class="cat-tag-chip" id="org-modal-badge" style="margin:0;">LOCAL GROUP</span>
+              <span class="mono-sub" id="org-modal-verified-node" style="margin:0; font-size:10px; color:var(--lime-bright);">✓ Trusted Group • #OAK-01</span>
             </div>
-            <h2 class="pantry-title" id="org-modal-title" style="font-family:inherit; font-size:17px; margin:6px 0 3px; line-height:1.25;">Collective Name</h2>
+            <h2 class="pantry-title" id="org-modal-title" style="font-family:inherit; font-size:17px; margin:6px 0 3px; line-height:1.25;">Group Name</h2>
             <div id="org-modal-address" class="mono-sub" style="margin:0; font-size:11px;"></div>
             <div id="org-modal-hours" class="mono-sub" style="margin:2px 0 0; font-size:11px;"></div>
           </div>
-          <button type="button" aria-label="Close collective details" onclick="closeOrganizationDetail()" style="background:rgba(255,255,255,0.08); color:var(--text-white); border:1px solid rgba(255,255,255,0.15); border-radius:999px; width:30px; height:30px; font-size:14px; font-weight:700; cursor:pointer; flex-shrink:0;">✕</button>
+          <button type="button" aria-label="Close group details" onclick="closeOrganizationDetail()" style="background:rgba(255,255,255,0.08); color:var(--text-white); border:1px solid rgba(255,255,255,0.15); border-radius:999px; width:30px; height:30px; font-size:14px; font-weight:700; cursor:pointer; flex-shrink:0;">✕</button>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap;">
@@ -971,31 +971,31 @@
         </div>
 
         <div class="org-detail-tabs">
-          <button type="button" class="org-detail-tab-btn active" id="org-modal-tab-btn-goods" onclick="switchOrgModalTab('goods')">📦 Goods &amp; Services</button>
+          <button type="button" class="org-detail-tab-btn active" id="org-modal-tab-btn-goods" onclick="switchOrgModalTab('goods')">📦 Free Stuff &amp; Help</button>
           <button type="button" class="org-detail-tab-btn" id="org-modal-tab-btn-events" onclick="switchOrgModalTab('events')">📅 Events</button>
-          <button type="button" class="org-detail-tab-btn" id="org-modal-tab-btn-reviews" onclick="switchOrgModalTab('reviews')">★ Rate &amp; Reviews</button>
+          <button type="button" class="org-detail-tab-btn" id="org-modal-tab-btn-reviews" onclick="switchOrgModalTab('reviews')">★ Reviews</button>
           <button type="button" class="org-detail-tab-btn" id="org-modal-tab-btn-about" onclick="switchOrgModalTab('about')">ℹ️ About</button>
         </div>
 
         <div id="org-modal-panel-goods" style="display:flex; flex-direction:column; gap:8px;">
-          <div style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright);">OFFERED GOODS &amp; CATALOG SHARES</div>
+          <div style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright);">FREE ITEMS YOU CAN GET</div>
           <div id="org-modal-goods-list" style="display:flex; flex-direction:column; gap:8px;"></div>
-          <div style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright); margin-top:6px;">ONGOING COMMUNITY SERVICES</div>
+          <div style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright); margin-top:6px;">FREE SERVICES &amp; SUPPORT</div>
           <div id="org-modal-services-list" style="display:flex; flex-direction:column; gap:6px;"></div>
         </div>
 
         <div id="org-modal-panel-events" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright);">UPCOMING COLLECTIVE EVENTS</span>
-            <button type="button" class="olive-badge" style="cursor:pointer; font-size:10px; padding:4px 8px;" onclick="closeOrganizationDetail(); switchMemberTab(6);">View Full Calendar →</button>
+            <span style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright);">COMING UP SOON</span>
+            <button type="button" class="olive-badge" style="cursor:pointer; font-size:10px; padding:4px 8px;" onclick="closeOrganizationDetail(); switchMemberTab(6);">See All Events →</button>
           </div>
           <div id="org-modal-events-list" style="display:flex; flex-direction:column; gap:8px;"></div>
         </div>
 
         <div id="org-modal-panel-reviews" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
           <div style="background:rgba(255,255,255,0.035); border:1px solid rgba(197,255,41,0.25); border-radius:14px; padding:12px;">
-            <div style="font-size:12px; font-weight:800; color:var(--lime-bright);">Rate This Collective (Member Audit)</div>
-            <div style="font-size:11px; color:rgba(244,247,232,0.72); margin-top:2px;">Share grounded feedback with neighbors in your local node.</div>
+            <div style="font-size:12px; font-weight:800; color:var(--lime-bright);">Share a Review</div>
+            <div style="font-size:11px; color:rgba(244,247,232,0.72); margin-top:2px;">Let neighbors know what your visit was like!</div>
             <div class="org-star-picker" id="org-rating-star-picker" role="radiogroup" aria-label="Star rating">
               <button type="button" class="org-star-btn active" data-star-val="1" aria-label="1 star" onclick="selectOrgStarRating(1)">★</button>
               <button type="button" class="org-star-btn active" data-star-val="2" aria-label="2 stars" onclick="selectOrgStarRating(2)">★</button>
@@ -1011,16 +1011,16 @@
               <% end %>
             </div>
 
-            <input type="text" id="org-rating-alias-input" class="dark-input" placeholder="Your name or alias (e.g., Rosa Morales)" style="margin:0 0 6px 0; padding:8px 11px; font-size:12px;">
-            <textarea id="org-rating-comment-input" class="dark-input" rows="2" placeholder="How was your experience with goods, services, organizing, or accessibility?" style="margin:0 0 8px 0; padding:8px 11px; font-size:12px; resize:vertical;"></textarea>
+            <input type="text" id="org-rating-alias-input" class="dark-input" placeholder="Your name or nickname (e.g., Rosa M.)" style="margin:0 0 6px 0; padding:8px 11px; font-size:12px;">
+            <textarea id="org-rating-comment-input" class="dark-input" rows="2" placeholder="How did they treat you? Was it easy to get what you needed?" style="margin:0 0 8px 0; padding:8px 11px; font-size:12px; resize:vertical;"></textarea>
 
             <button type="button" id="org-rating-submit-btn" class="cta-olive-btn" style="padding:10px; font-size:12.5px; margin-top:0;" onclick="submitOrganizationRating()">
-              Submit Rating →
+              Post My Review →
             </button>
           </div>
 
           <div>
-            <div style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright); margin-bottom:6px;">RECENT MEMBER AUDIT REVIEWS</div>
+            <div style="font-size:11px; font-weight:700; letter-spacing:0.4px; color:var(--lime-bright); margin-bottom:6px;">WHAT NEIGHBORS SAY</div>
             <div id="org-modal-reviews-list" style="display:flex; flex-direction:column; gap:8px;"></div>
           </div>
         </div>
@@ -1028,7 +1028,7 @@
         <div id="org-modal-panel-about" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
           <div id="org-modal-about-content" style="display:flex; flex-direction:column; gap:8px;"></div>
           <button type="button" class="cta-lime-btn" style="padding:10px; font-size:12.5px; margin-top:4px;" onclick="browseCollectiveItems()">
-            View in Free Store →
+            See Their Items in Free Store →
           </button>
         </div>
       </div>
@@ -1123,7 +1123,7 @@
       <!-- TOP-LEFT DROPDOWN MENU (Links to Navigator, Free Store, Basket, Collectives, Calendar, and Votes) -->
       <div id="member-nav-dropdown" class="hidden" style="position:absolute; top:56px; left:16px; width:240px; background:rgba(24,13,46,0.98); backdrop-filter:blur(16px); border:1px solid rgba(197,255,41,0.32); border-radius:20px; padding:8px; box-shadow:0 20px 48px rgba(0,0,0,0.8); z-index:860; display:flex; flex-direction:column; gap:4px;">
         <div style="font-size:10px; font-weight:700; letter-spacing:0.6px; color:rgba(244,247,232,0.45); padding:6px 12px 2px;">
-          COMMON NEED MEMBER PORTAL
+          NEIGHBOR MENU
         </div>
         <button type="button" class="nav-tab active" id="m-nav-5" onclick="switchMemberTab(5)" style="flex-direction:row; justify-content:flex-start; gap:10px; padding:10px 12px; font-size:13px; border-radius:12px; width:100%;">
           <span>🧭</span>
@@ -1163,7 +1163,7 @@
                  id="member-catalog-search"
                  class="dark-input"
                  style="margin:0; flex:1;"
-                 placeholder="🔍 Search food, health, legal, housing..."
+                 placeholder="🔍 What are you looking for? (food, rent, masks...)"
                  data-catalog-filter-target="searchInput"
                  data-action="input->catalog-filter#search"
                  oninput="searchMemberCatalog(this.value)">
@@ -1201,7 +1201,7 @@
                  id="member-orgs-search"
                  class="dark-input"
                  style="margin:0; flex:1;"
-                 placeholder="🔍 Search collectives, goods, services, events..."
+                 placeholder="🔍 Search local groups, free stuff, help, or events..."
                  data-organizations-directory-target="searchInput"
                  data-action="input->organizations-directory#search"
                  oninput="searchMemberOrganizations(this.value)">
@@ -1235,24 +1235,24 @@
         <div class="lime-dashed-banner" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <div style="min-width:0;">
             <div style="font-weight:800; font-size:12px;">
-              📍 Collectives in <span id="member-orgs-instance-label">East Oakland Local Node (<%= current_local_node_code %>)</span>
+              📍 Local Groups in <span id="member-orgs-instance-label">East Oakland Local Node (<%= current_local_node_code %>)</span>
             </div>
-            <div style="font-size:11px; opacity:0.85;">Search, inspect goods/services &amp; events, and rate verified collectives</div>
+            <div style="font-size:11px; opacity:0.85;">Find trusted neighbors, see free items &amp; events, and leave reviews</div>
           </div>
           <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
             <span class="olive-badge" id="member-orgs-count" data-organizations-directory-target="countLabel" style="padding:4px 9px; font-size:10.5px;">
               <%= (@organizations || []).size %> <%= (@organizations || []).size == 1 ? "Collective" : "Collectives" %>
             </span>
             <select id="member-orgs-sort"
-                    aria-label="Sort collectives"
+                    aria-label="Sort local groups"
                     data-organizations-directory-target="sortSelect"
                     data-action="change->organizations-directory#sort"
                     onchange="sortMemberOrganizations(this.value)"
                     class="dark-input"
                     style="margin:0; width:auto; padding:5px 8px; font-size:11px; border-radius:999px;">
               <option value="featured">Featured</option>
-              <option value="rating">Highest Rated ★</option>
-              <option value="distance">Nearest</option>
+              <option value="rating">Best Reviews ★</option>
+              <option value="distance">Closest First</option>
               <option value="events">Most Events</option>
             </select>
           </div>
@@ -1267,9 +1267,9 @@
         </turbo-frame>
 
         <div id="member-orgs-empty" class="dark-card hidden" data-organizations-directory-target="emptyState" style="text-align:center; padding:20px;">
-          <div class="pantry-title" style="font-size:14.5px;">No matching collectives found</div>
-          <div class="mono-sub" style="margin:6px 0 12px;">Try clearing your search or choosing another category pill above.</div>
-          <button type="button" class="olive-badge" style="cursor:pointer;" onclick="resetMemberOrgFilters()">Reset Filters</button>
+          <div class="pantry-title" style="font-size:14.5px;">No groups matched that search</div>
+          <div class="mono-sub" style="margin:6px 0 12px;">Try clearing your search or tapping another topic above.</div>
+          <button type="button" class="olive-badge" style="cursor:pointer;" onclick="resetMemberOrgFilters()">Show All Groups</button>
         </div>
       </div>
 
@@ -1281,7 +1281,7 @@
           <div class="dark-card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
               <span class="pantry-title" style="margin:0; font-size:15px;">
-                Mutual-Aid Basket
+                Your Care Basket
               </span>
               <span class="mono-sub" style="margin:0; cursor:pointer;" onclick="switchMemberTab(1)">+ Add More</span>
             </div>
@@ -1294,44 +1294,44 @@
                   <div class="mono-sub" style="margin:4px 0 0;">Food • East Oakland Collective Pantry</div>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                  <span class="olive-badge">28 lbs / 39 Meals</span>
+                  <span class="olive-badge">~39 Meals (28 lbs)</span>
                   <button type="button" class="basket-remove-btn" title="Remove from basket" aria-label="Remove item" onclick="removeBasketItem(this)">✕</button>
                 </div>
               </div>
 
-              <div class="basket-item-row" data-stepper-id="masks" data-qty="1" data-hub-slug="west-county" data-hub-label="Health • West County Health Sanctuary" data-item-name="N95 Particulate Respirator Masks (20-Pack)" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+              <div class="basket-item-row" data-stepper-id="masks" data-qty="1" data-hub-slug="west-county" data-hub-label="Health • West County Health Sanctuary" data-item-name="N95 Face Masks (20-Pack)" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
                 <div style="min-width:0;">
-                  <div style="font-size:13px; font-weight:700;"><span class="basket-row-qty">1</span>x N95 Particulate Respirator Masks (20-Pack)</div>
+                  <div style="font-size:13px; font-weight:700;"><span class="basket-row-qty">1</span>x N95 Face Masks (20-Pack)</div>
                   <div class="mono-sub" style="margin:4px 0 0;">Health • West County Health Sanctuary</div>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                  <span class="olive-badge">20 N95s / Air</span>
+                  <span class="olive-badge">20 Masks</span>
                   <button type="button" class="basket-remove-btn" title="Remove from basket" aria-label="Remove item" onclick="removeBasketItem(this)">✕</button>
                 </div>
               </div>
             </div>
 
             <div id="basket-empty-state" class="hidden" style="text-align:center; padding:12px 6px; color:rgba(244,247,232,0.68); font-size:12.5px;">
-              Your basket is empty. Tap <strong style="color:var(--lime-bright); cursor:pointer;" onclick="switchMemberTab(1)">+ Add More</strong> to explore the Free Store.
+              Your basket is empty right now. Tap <strong style="color:var(--lime-bright); cursor:pointer;" onclick="switchMemberTab(1)">+ Add More</strong> to browse free items!
             </div>
           </div>
 
           <div class="dark-card">
             <div style="font-family:monospace; font-size:12px; font-weight:700; margin-bottom:8px;">
-              MOBILITY & ACCESSIBILITY HANDOFF
+              DROP-OFF NOTES FOR YOUR DRIVER
             </div>
             <label class="check-row">
-              <span>Bring up porch steps to door</span>
+              <span>Please bring bags up my porch steps to the door</span>
               <input type="checkbox" id="chk-steps" checked onchange="syncHandoffNotes()">
             </label>
             <label class="check-row">
-              <span>Wait 60s at door (Mobility Aid / Senior)</span>
+              <span>Please wait 1 minute at the door (extra time helps!)</span>
               <input type="checkbox" id="chk-wait" checked onchange="syncHandoffNotes()">
             </label>
           </div>
 
           <button class="cta-olive-btn" onclick="submitFreeDelivery()">
-            DISPATCH VOLUNTEER CARE COURIER →
+            Request Free Volunteer Delivery →
           </button>
         </turbo-frame>
       </div>
@@ -1340,22 +1340,22 @@
       <div class="pwa-body hidden" id="member-tab-4">
         <div class="lime-dashed-banner" style="display:flex; justify-content:space-between; align-items:center;">
           <div>
-            <div style="font-weight:800;">1 MEMBER = 1 VOTE</div>
-            <div style="font-size:11px;">Democratic Control of Local Node & Network Policy</div>
+            <div style="font-weight:800;">1 PERSON = 1 VOTE</div>
+            <div style="font-size:11px;">Neighbors decide together how our local group works</div>
           </div>
           <span class="olive-badge">COMMON NEED</span>
         </div>
 
         <div class="dark-card">
           <span class="mono-sub" style="border:1px solid var(--olive-border);">COMMON NEED PROPOSALS • #206</span>
-          <div class="pantry-title" style="font-size:15px; margin-top:4px;">East Oakland Local Node Routing Standard</div>
+          <div class="pantry-title" style="font-size:15px; margin-top:4px;">Keep East Oakland Member Info Private &amp; Local</div>
           <div class="item-lime-card" style="font-size:12px; line-height:1.45; margin:8px 0;">
-            Maintain local data sovereignty on East Oakland server instance while federating aggregate nourishment impact up to The Common Need network.
+            Keep all neighbor info private right here in East Oakland. Only share simple totals—like how many free meals we shared—with the wider Common Need network.
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span class="mono-sub" style="margin:0;">Quorum: 96% Met</span>
-            <button class="olive-badge" style="cursor:pointer;" onclick="this.textContent = 'Voted Support ✓'">
-              Voted Support ✓
+            <span class="mono-sub" style="margin:0;">96% of neighbors voted (enough to pass!)</span>
+            <button class="olive-badge" style="cursor:pointer;" onclick="this.textContent = 'I Support This ✓'">
+              I Support This ✓
             </button>
           </div>
         </div>
@@ -1396,20 +1396,20 @@
                  data-action="input->calendar-view#filterEvents"
                  class="dark-input"
                  style="margin:0 0 8px 0; padding:8px 10px; font-size:12px;"
-                 placeholder="🔍 Search events, partner orgs, or categories..."
+                 placeholder="🔍 Search dinners, clinics, groups, or topics..."
                  oninput="filterMemberCalendar()">
 
           <!-- Dropdown Filter Selects (Date, Partner, Topic) -->
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:4px;">
             <div>
-              <label style="font-size:10px; color:var(--lime-bright); font-family:monospace; font-weight:700;">📅 DATE FILTER:</label>
+              <label style="font-size:10px; color:var(--lime-bright); font-family:monospace; font-weight:700;">📅 PICK A DAY:</label>
               <select id="calendar-date-select"
                       data-calendar-view-target="dateSelect"
                       data-action="change->calendar-view#filterEvents"
                       class="dark-input"
                       style="margin-top:2px; font-size:11.5px; padding:6px;"
                       onchange="filterMemberCalendar()">
-                <option value="all">All Dates (<span id="cal-total-count" data-calendar-view-target="totalCount">9</span>)</option>
+                <option value="all">All Days (<span id="cal-total-count" data-calendar-view-target="totalCount">9</span>)</option>
                 <option value="Tue Nov 3">Tue Nov 3</option>
                 <option value="Wed Nov 4">Wed Nov 4</option>
                 <option value="Thu Nov 5">Thu Nov 5</option>
@@ -1419,14 +1419,14 @@
               </select>
             </div>
             <div>
-              <label style="font-size:10px; color:var(--lime-bright); font-family:monospace; font-weight:700;">🏢 PARTNER HUB:</label>
+              <label style="font-size:10px; color:var(--lime-bright); font-family:monospace; font-weight:700;">🏢 HOSTED BY:</label>
               <select id="calendar-org-select"
                       data-calendar-view-target="orgSelect"
                       data-action="change->calendar-view#filterEvents"
                       class="dark-input"
                       style="margin-top:2px; font-size:11.5px; padding:6px;"
                       onchange="filterMemberCalendar()">
-                <option value="all">All Partners</option>
+                <option value="all">All Groups</option>
                 <option value="east_oakland">🥬 East Oakland Pantry</option>
                 <option value="west_county">🩺 West County Sanctuary</option>
                 <option value="fruitvale">⚖️ Fruitvale Legal Hub</option>
@@ -1439,21 +1439,21 @@
           </div>
 
           <div style="margin-top:4px;">
-            <label style="font-size:10px; color:var(--lime-bright); font-family:monospace; font-weight:700;">🏷️ TOPIC / CATEGORY FILTER:</label>
+            <label style="font-size:10px; color:var(--lime-bright); font-family:monospace; font-weight:700;">🏷️ TOPIC:</label>
             <select id="calendar-topic-select"
                     data-calendar-view-target="topicSelect"
                     data-action="change->calendar-view#filterEvents"
                     class="dark-input"
                     style="margin-top:2px; font-size:11.5px; padding:6px;"
                     onchange="filterMemberCalendar()">
-              <option value="all">All Topics & Categories</option>
-              <option value="food">🍎 Food & Garden</option>
-              <option value="legal">⚖️ Legal Aid & Housing</option>
-              <option value="health">🩺 Medical & Mental Health</option>
-              <option value="youth">🎒 Youth, Arts & Education</option>
+              <option value="all">All Topics</option>
+              <option value="food">🍎 Food &amp; Garden</option>
+              <option value="legal">⚖️ Legal Help &amp; Housing</option>
+              <option value="health">🩺 Health &amp; Wellness</option>
+              <option value="youth">🎒 Kids, Arts &amp; Learning</option>
               <option value="political_education">📖 Political Education</option>
-              <option value="labor">⚒️ Labor &amp; Advocacy</option>
-              <option value="faith">🕊️ Faith &amp; Sanctuary</option>
+              <option value="labor">⚒️ Worker Rights &amp; Speaking Up</option>
+              <option value="faith">🕊️ Faith &amp; Safe Space</option>
             </select>
           </div>
         </div>
@@ -1462,9 +1462,9 @@
         <div class="dark-card hidden" id="member-my-rsvps-card" style="padding:12px; border-color:rgba(197,255,41,0.45);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <span class="pantry-title" style="margin:0; font-size:14px; color:var(--lime-bright);">
-              🎟️ My Event RSVPs (<span id="member-my-rsvps-count">0</span>)
+              🎟️ Events I'm Going To (<span id="member-my-rsvps-count">0</span>)
             </span>
-            <span class="mono-sub" style="margin:0; font-size:10.5px;">Tap Pass for QR Check-In</span>
+            <span class="mono-sub" style="margin:0; font-size:10.5px;">Tap to see your check-in pass</span>
           </div>
           <div id="member-my-rsvps-list" style="display:flex; flex-direction:column; gap:8px;"></div>
         </div>
@@ -1473,15 +1473,15 @@
         <div class="dark-card hidden" id="calendar-grid-view-container" data-calendar-view-target="gridContainer" style="padding:12px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
             <div>
-              <span class="mono-sub" style="margin:0;">NOVEMBER 2026 • <%= current_local_node_code %> LOCAL NODE</span>
-              <div style="font-size:13.5px; font-weight:800; margin-top:2px;">Tap a Highlighted Day to Filter Events</div>
+              <span class="mono-sub" style="margin:0;">NOVEMBER 2026 • <%= current_local_node_code %></span>
+              <div style="font-size:13.5px; font-weight:800; margin-top:2px;">Tap any lit-up day to see what's happening</div>
             </div>
             <button class="olive-badge"
                     style="cursor:pointer; font-size:10px; padding:4px 8px;"
                     data-grid-day="all"
                     data-action="click->calendar-view#selectDayFromGrid"
                     onclick="selectCalendarDayFromGrid('all')">
-              Show Full Month
+              Show All Days
             </button>
           </div>
 
@@ -1541,7 +1541,7 @@
           </div>
 
           <div class="mono-sub" id="calendar-grid-selection-banner" data-calendar-view-target="gridBanner" style="margin:10px 0 0; width:100%; text-align:center;">
-            Showing all November 2026 partner events below • Tap a date cell to filter
+            Showing all November 2026 events below • Tap any lit-up day to filter
           </div>
         </div>
 
@@ -2612,8 +2612,8 @@
       const banner = document.getElementById('calendar-grid-selection-banner');
       if (banner) {
         banner.textContent = day === 'all'
-          ? 'Showing all November 2026 partner events below • Tap a date cell to filter'
-          : `Filtered to ${day} • Showing matching partner events below`;
+          ? 'Showing all November 2026 events below • Tap any lit-up day to filter'
+          : `Showing events for ${day} below`;
       }
     }
 
@@ -2766,11 +2766,11 @@
 
     function buildEventCareSummaryStrip(ev, capacity) {
       const parts = [];
-      if (ev.childcare !== false) parts.push('✓ Childcare Space');
-      if (ev.ada !== false) parts.push('✓ ADA Accessible');
-      if (ev.interp) parts.push('✓ Bilingual Interp');
-      if (parts.length === 0) parts.push('✓ Live Partner Event');
-      parts.push(`0 / ${capacity} Spots Registered`);
+      if (ev.childcare !== false) parts.push('✓ Kids Welcome');
+      if (ev.ada !== false) parts.push('✓ Wheelchair Friendly');
+      if (ev.interp) parts.push('✓ Help in Other Languages');
+      if (parts.length === 0) parts.push('✓ Open to All Neighbors');
+      parts.push(`0 of ${capacity} Spots Taken`);
       return parts.join(' • ');
     }
 
@@ -2783,7 +2783,7 @@
       const jsTitle = escapeJsArg(ev.title);
       const loc = ev.location || '7800 MacArthur Blvd';
       const capacity = Math.max(1, parseInt(ev.capacity || '40', 10) || 40);
-      const desc = ev.desc || 'Newly posted partner community event on the local node calendar. Open to all neighbors with zero means-testing.';
+      const desc = ev.desc || 'A new neighborhood event! Free for everyone—no income check or paperwork needed.';
       const hostName = ev.hostName || 'East Oakland Collective Pantry';
       const stripText = buildEventCareSummaryStrip(ev, capacity);
       const card = document.createElement('div');
@@ -2810,10 +2810,10 @@
         </div>
         <div style="display:flex; gap:6px; margin-top:6px;">
           <button class="olive-badge" style="flex:1; cursor:pointer; padding:8px; text-align:center; border-color:var(--lime-bright);" onclick="rsvpPartnerEvent(this, '${jsTitle}')">
-            + RSVP on Local Node
+            + Save My Spot
           </button>
           <button class="olive-badge" style="flex:1; cursor:pointer; padding:8px; text-align:center; background:var(--bg-outer);" onclick="addItemToBasket(this, '${jsTitle} Care Pack', 'Calendar Event • ${escapeJsArg(hostName)}')">
-            🚚 Request Event Kit Delivery
+            🚚 Ask for Free Delivery
           </button>
         </div>
       `;
@@ -2833,10 +2833,10 @@
       const whenEl = document.getElementById('rsvp-modal-event-when');
       const whereEl = document.getElementById('rsvp-modal-event-where');
       const pillEl = document.getElementById('rsvp-modal-status-pill');
-      if (titleEl) titleEl.textContent = context.title || 'Partner Event';
+      if (titleEl) titleEl.textContent = context.title || 'Neighborhood Event';
       if (whenEl) whenEl.textContent = context.when || '';
       if (whereEl) whereEl.textContent = context.where || '';
-      if (pillEl) pillEl.textContent = existing ? '✓ CONFIRMED EVENT RSVP' : '📅 PARTNER EVENT RSVP';
+      if (pillEl) pillEl.textContent = existing ? "✓ YOU'RE GOING!" : '📅 SAVE YOUR SPOT';
 
       const nameInput = document.getElementById('rsvp-attendee-name');
       const qtySpan = document.getElementById('rsvp-party-size-val');
@@ -2870,21 +2870,21 @@
         if (qrBox) qrBox.innerHTML = buildQrPassSvg(existing.passCode);
         if (codeEl) codeEl.textContent = existing.passCode;
         const tags = [];
-        if (existing.childcare) tags.push('🧒 Childcare');
-        if (existing.ada) tags.push('♿ ADA');
-        if (existing.interp) tags.push('🗣️ Interp');
+        if (existing.childcare) tags.push('🧒 Kids Care');
+        if (existing.ada) tags.push('♿ Wheelchair Seat');
+        if (existing.interp) tags.push('🗣️ Language Help');
         const tagText = tags.length > 0 ? ` • ${tags.join(', ')}` : '';
         if (summaryEl) {
-          summaryEl.textContent = `${existing.partySize} ${existing.partySize === 1 ? 'Spot' : 'Spots'} for ${existing.attendeeName}${tagText}`;
+          summaryEl.textContent = `${existing.partySize} ${existing.partySize === 1 ? 'person' : 'people'} — ${existing.attendeeName}${tagText}`;
         }
-        if (confirmBtn) confirmBtn.textContent = '✓ Save RSVP Changes';
+        if (confirmBtn) confirmBtn.textContent = '✓ Update My Spot';
         if (existingActions) existingActions.classList.remove('hidden');
-        if (pillEl) pillEl.textContent = '✓ CONFIRMED EVENT RSVP';
+        if (pillEl) pillEl.textContent = "✓ YOU'RE GOING!";
       } else {
         if (passSection) passSection.classList.add('hidden');
-        if (confirmBtn) confirmBtn.textContent = 'Confirm RSVP →';
+        if (confirmBtn) confirmBtn.textContent = 'Save My Spot →';
         if (existingActions) existingActions.classList.add('hidden');
-        if (pillEl) pillEl.textContent = '📅 PARTNER EVENT RSVP';
+        if (pillEl) pillEl.textContent = '📅 SAVE YOUR SPOT';
       }
     }
 
@@ -2903,7 +2903,7 @@
     function rsvpPartnerEvent(btn, eventTitle) {
       const card = btn ? btn.closest('.calendar-event-card') : null;
       const eventId = card ? getEventCardId(card) : slugifyEventId(eventTitle);
-      const title = (card?.querySelector('.pantry-title')?.textContent || eventTitle || 'Partner Event').trim();
+      const title = (card?.querySelector('.pantry-title')?.textContent || eventTitle || 'Neighborhood Event').trim();
       const when = (card?.querySelector('.olive-badge')?.textContent || '').trim();
       const where = (card?.querySelector('.mono-sub')?.textContent || 'East Oakland Local Node').trim();
 
@@ -2917,7 +2917,7 @@
         .find(c => getEventCardId(c) === eventId);
       openEventRsvpModal({
         eventId,
-        title: rec?.eventTitle || card?.querySelector('.pantry-title')?.textContent?.trim() || 'Partner Event',
+        title: rec?.eventTitle || card?.querySelector('.pantry-title')?.textContent?.trim() || 'Neighborhood Event',
         when: rec?.eventWhen || card?.querySelector('.olive-badge')?.textContent?.trim() || '',
         where: rec?.eventWhere || card?.querySelector('.mono-sub')?.textContent?.trim() || ''
       });
@@ -2928,7 +2928,7 @@
       const rsvps = getStoredEventRsvps();
       const prev = rsvps[activeRsvpModalContext.eventId];
 
-      const attendeeName = (document.getElementById('rsvp-attendee-name')?.value || '').trim() || 'Community Member';
+      const attendeeName = (document.getElementById('rsvp-attendee-name')?.value || '').trim() || 'Neighbor';
       const partySize = Math.min(10, Math.max(1, parseInt(document.getElementById('rsvp-party-size-val')?.textContent || '1', 10) || 1));
       const childcare = !!document.getElementById('rsvp-chk-childcare')?.checked;
       const ada = !!document.getElementById('rsvp-chk-ada')?.checked;
@@ -2955,7 +2955,7 @@
       saveStoredEventRsvps(rsvps);
       renderRsvpModalPassState(record);
       syncAllEventRsvpStates();
-      showToast(`RSVP confirmed for "${record.eventTitle}" (${partySize} ${partySize === 1 ? 'spot' : 'spots'}) — Pass ${passCode}!`);
+      showToast(`See you there! Saved ${partySize} ${partySize === 1 ? 'spot' : 'spots'} for "${record.eventTitle}" — Pass ${passCode}.`);
     }
 
     function cancelEventRsvpById(eventId) {
@@ -2965,7 +2965,7 @@
       delete rsvps[eventId];
       saveStoredEventRsvps(rsvps);
       syncAllEventRsvpStates();
-      showToast(`Canceled RSVP for "${removed.eventTitle}".`);
+      showToast(`Canceled your spot for "${removed.eventTitle}".`);
     }
 
     function cancelActiveModalRsvp() {
@@ -2992,12 +2992,12 @@
         const rec = rsvps[eventId];
         if (rsvpBtn) {
           if (rec) {
-            rsvpBtn.textContent = `✓ RSVPed (${rec.partySize}) • Pass`;
+            rsvpBtn.textContent = `✓ Going (${rec.partySize}) • Show Pass`;
             rsvpBtn.style.backgroundColor = '#120924';
             rsvpBtn.style.color = 'var(--lime-bright)';
             rsvpBtn.style.borderColor = 'var(--lime-bright)';
           } else {
-            rsvpBtn.textContent = rsvpBtn.dataset.origRsvpLabel || '+ RSVP on Local Node';
+            rsvpBtn.textContent = rsvpBtn.dataset.origRsvpLabel || '+ Save My Spot';
             rsvpBtn.style.backgroundColor = '';
             rsvpBtn.style.color = '';
           }
@@ -3006,12 +3006,12 @@
         if (statusStrip && statusStrip.dataset.origStatusText) {
           const orig = statusStrip.dataset.origStatusText;
           if (rec) {
-            if (/(\d+)\s*\/\s*(\d+)\s*Spots\s*Registered/i.test(orig)) {
-              statusStrip.textContent = orig.replace(/(\d+)(\s*\/\s*\d+\s*Spots\s*Registered)/i, (_m, n, rest) => `${parseInt(n, 10) + rec.partySize}${rest}`);
-            } else if (/(\d+)\s*\/\s*(\d+)\s*Slots\s*Open/i.test(orig)) {
-              statusStrip.textContent = orig.replace(/(\d+)(\s*\/\s*\d+\s*Slots\s*Open)/i, (_m, n, rest) => `${Math.max(0, parseInt(n, 10) - rec.partySize)}${rest}`);
+            if (/(\d+)\s*(?:\/|of)\s*(\d+)\s*Spots\s*(?:Registered|Taken)/i.test(orig)) {
+              statusStrip.textContent = orig.replace(/(\d+)(\s*(?:\/|of)\s*\d+\s*Spots\s*(?:Registered|Taken))/i, (_m, n, rest) => `${parseInt(n, 10) + rec.partySize}${rest}`);
+            } else if (/(\d+)\s*(?:\/|of)\s*(\d+)\s*(?:Slots|Spots)\s*Open/i.test(orig)) {
+              statusStrip.textContent = orig.replace(/(\d+)(\s*(?:\/|of)\s*\d+\s*(?:Slots|Spots)\s*Open)/i, (_m, n, rest) => `${Math.max(0, parseInt(n, 10) - rec.partySize)}${rest}`);
             } else {
-              statusStrip.textContent = `${orig} • ✓ ${rec.partySize} RSVPed`;
+              statusStrip.textContent = `${orig} • ✓ ${rec.partySize} saved`;
             }
           } else {
             statusStrip.textContent = orig;
@@ -3019,7 +3019,7 @@
         }
       });
 
-      // Update Member "My Event RSVPs" summary card
+      // Update Member "Events I'm Going To" summary card
       const myCard = document.getElementById('member-my-rsvps-card');
       const myCount = document.getElementById('member-my-rsvps-count');
       const myList = document.getElementById('member-my-rsvps-list');
@@ -3031,19 +3031,19 @@
         myList.innerHTML = rsvpRecords.map(rec => {
           const jsId = escapeJsArg(rec.eventId);
           const flags = [];
-          if (rec.childcare) flags.push('🧒 Childcare');
-          if (rec.ada) flags.push('♿ ADA');
-          if (rec.interp) flags.push('🗣️ Interp');
+          if (rec.childcare) flags.push('🧒 Kids Care');
+          if (rec.ada) flags.push('♿ Wheelchair Seat');
+          if (rec.interp) flags.push('🗣️ Language Help');
           const flagSuffix = flags.length ? ` • ${flags.join(' ')}` : '';
           return `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.09); border-radius:12px; padding:9px 11px;">
               <div style="min-width:0;">
                 <div style="font-size:12.5px; font-weight:700; color:var(--text-white); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeNavHtml(rec.eventTitle)}</div>
-                <div class="mono-sub" style="margin:2px 0 0; font-size:11px;">${escapeNavHtml(rec.eventWhen || 'Upcoming')} • ${rec.partySize} ${rec.partySize === 1 ? 'spot' : 'spots'} • <strong style="color:var(--lime-bright);">${escapeNavHtml(rec.passCode)}</strong>${flagSuffix}</div>
+                <div class="mono-sub" style="margin:2px 0 0; font-size:11px;">${escapeNavHtml(rec.eventWhen || 'Coming up')} • ${rec.partySize} ${rec.partySize === 1 ? 'spot' : 'spots'} • <strong style="color:var(--lime-bright);">${escapeNavHtml(rec.passCode)}</strong>${flagSuffix}</div>
               </div>
               <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                <button type="button" class="olive-badge" style="cursor:pointer; font-size:10.5px; padding:5px 9px; border-color:var(--lime-bright);" onclick="openEventRsvpById('${jsId}')">🎟️ Pass</button>
-                <button type="button" class="basket-remove-btn" title="Cancel RSVP" aria-label="Cancel RSVP" onclick="cancelEventRsvpById('${jsId}')">✕</button>
+                <button type="button" class="olive-badge" style="cursor:pointer; font-size:10.5px; padding:5px 9px; border-color:var(--lime-bright);" onclick="openEventRsvpById('${jsId}')">🎟️ Show Pass</button>
+                <button type="button" class="basket-remove-btn" title="Cancel my spot" aria-label="Cancel my spot" onclick="cancelEventRsvpById('${jsId}')">✕</button>
               </div>
             </div>
           `;
@@ -3272,7 +3272,7 @@
       const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isCurrentlyHidden;
 
       bodyEl.classList.toggle('hidden', !shouldOpen);
-      btnEl.textContent = shouldOpen ? '▲ Collapse' : '▼ Details';
+      btnEl.textContent = shouldOpen ? '▲ Hide' : '▼ Details';
     }
 
     function updateHubCardVisibility() {
@@ -3447,12 +3447,12 @@
           return `
             <div class="item-lime-card" data-category="${cat}" data-live-surplus="true" data-surplus-id="${escapeNavHtml(item.id)}" style="border-color:rgba(197,255,41,0.42); background:rgba(197,255,41,0.06);">
               <div>
-                <span class="cat-tag-chip" style="background:rgba(197,255,41,0.2); color:var(--lime-bright);">🆕 LIVE PARTNER SURPLUS</span>
+                <span class="cat-tag-chip" style="background:rgba(197,255,41,0.2); color:var(--lime-bright);">🆕 JUST DROPPED OFF</span>
                 <div class="item-title">${safeTitle}</div>
-                <div class="mono-sub" style="margin:0;">Fresh Partner Surplus • Zero Means-Testing • ${escapeNavHtml(item.instanceCode || '<%= current_local_node_code %>')}</div>
-                <div style="font-size:11px; color:#F4F7E8; margin-top:2px;">Yield: ${escapeNavHtml(item.qty)} Live Shares Available Now • Free Courier Delivery</div>
+                <div class="mono-sub" style="margin:0;">Fresh drop-off • Free for everyone • ${escapeNavHtml(item.instanceCode || '<%= current_local_node_code %>')}</div>
+                <div style="font-size:11px; color:#F4F7E8; margin-top:2px;">${escapeNavHtml(item.qty)} available now • Free home delivery</div>
               </div>
-              <button class="olive-badge" style="cursor:pointer; border-color:var(--lime-bright);" onclick="addItemToBasket(this, '${jsTitle}', 'Live Partner Surplus • East Oakland Hub')">+ Add Share</button>
+              <button class="olive-badge" style="cursor:pointer; border-color:var(--lime-bright);" onclick="addItemToBasket(this, '${jsTitle}', 'Fresh Drop-Off • East Oakland Hub')">+ Add to Basket</button>
             </div>
           `;
         }).join('');
@@ -3495,17 +3495,17 @@
 
     function updatePaperworkPreview() {
       const formName = document.getElementById('ai-form-template').value;
-      const hh = document.getElementById('ai-form-household').value || 'Household Size: 3';
+      const hh = document.getElementById('ai-form-household').value || 'People at home: 3';
       const lang = document.getElementById('ai-form-lang').value || 'Language: English';
-      const sit = document.getElementById('ai-form-situation').value || 'Standard expedited filing';
+      const sit = document.getElementById('ai-form-situation').value || 'Standard fast-track help';
 
       const preview = document.getElementById('ai-form-preview-text');
       if (preview) {
         preview.innerHTML = `
           • Form: <strong>${formName}</strong><br>
-          • Local Vault: 1400 Block of 62nd Ave (${hh} • ${lang})<br>
+          • Area: 1400 Block of 62nd Ave (${hh} • ${lang})<br>
           • Notes: ${sit}<br>
-          • Privacy: Encrypted on #OAK-01 Local Server (0 Bytes sent externally) ✓
+          • Privacy: Saved privately on your device — never sent outside ✓
         `;
       }
     }
@@ -3513,9 +3513,9 @@
     function completeAiPaperwork(mode) {
       const formName = document.getElementById('ai-form-template').value;
       if (mode === 'pdf') {
-        showToast(`Generated encrypted PDF for "${formName}" in your local #OAK-01 vault!`);
+        showToast(`Saved a private PDF of "${formName}" right on your device!`);
       } else {
-        addItemToBasket(null, formName, 'Resource Navigator • Fruitvale Hub');
+        addItemToBasket(null, formName, 'Printed Forms • Fruitvale Hub');
       }
     }
 
@@ -3617,13 +3617,13 @@
         name: 'Organic Collard Greens, Kale & Grain Box',
         hub: 'Food • East Oakland Collective Pantry',
         hubSlug: 'east-oakland',
-        badge: '28 lbs / 39 Meals'
+        badge: '~39 Meals (28 lbs)'
       },
       masks: {
-        name: 'N95 Particulate Respirator Masks (20-Pack)',
+        name: 'N95 Face Masks (20-Pack)',
         hub: 'Health • West County Health Sanctuary',
         hubSlug: 'west-county',
-        badge: '20 N95s / Air'
+        badge: '20 Masks'
       }
     };
 
@@ -3632,14 +3632,14 @@
       row.className = 'basket-item-row';
       if (stepperId) row.dataset.stepperId = stepperId;
       row.dataset.qty = String(qty);
-      row.dataset.itemName = itemName || 'Community Share';
-      row.dataset.hubLabel = hubLabel || 'Local Community Hub';
+      row.dataset.itemName = itemName || 'Free Share';
+      row.dataset.hubLabel = hubLabel || 'Neighborhood Hub';
       row.dataset.hubSlug = hubSlug || CommonNeedMesh.inferHubSlug(hubLabel, itemName);
       if (serviceItemId) row.dataset.serviceItemId = String(serviceItemId);
       row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:10px;';
-      const safeName = escapeNavHtml(itemName || 'Community Share');
-      const safeHub = escapeNavHtml(hubLabel || 'Local Community Hub');
-      const safeBadge = escapeNavHtml(badgeLabel || 'Solidarity Share');
+      const safeName = escapeNavHtml(itemName || 'Free Share');
+      const safeHub = escapeNavHtml(hubLabel || 'Neighborhood Hub');
+      const safeBadge = escapeNavHtml(badgeLabel || 'Free Share');
       row.innerHTML = `
         <div style="min-width:0;">
           <div style="font-size:13px; font-weight:700;"><span class="basket-row-qty">${qty}</span>x ${safeName}</div>
@@ -3696,10 +3696,10 @@
       if (listEl && itemName) {
         const row = createBasketRowElement({
           itemName,
-          hubLabel: hubLabel || 'Local Community Hub',
+          hubLabel: hubLabel || 'Neighborhood Hub',
           hubSlug: resolvedSlug,
           serviceItemId: resolvedSvcId,
-          badgeLabel: 'Solidarity Share',
+          badgeLabel: 'Free Share',
           qty: 1
         });
         if (btn) {
@@ -3711,7 +3711,7 @@
         basketCount += 1;
       }
       updateBasketLabels();
-      showToast(`Added "${itemName || 'Community Share'}" to your Mutual-Aid Basket!`);
+      showToast(`Added "${itemName || 'Free Share'}" to your Care Basket!`);
     }
 
     function removeBasketItem(btn) {
@@ -3728,7 +3728,7 @@
       }
       row.remove();
       updateBasketLabels();
-      showToast(`Removed "${itemName}" from your Mutual-Aid Basket.`);
+      showToast(`Removed "${itemName}" from your Care Basket.`);
     }
 
     function updateBasketLabels() {
@@ -3751,10 +3751,10 @@
       const wait = document.getElementById('chk-wait').checked;
       const parts = [];
       if (steps) parts.push('Walk up 4 porch steps');
-      if (wait) parts.push('wait 60s');
+      if (wait) parts.push('wait 1 minute at the door');
       const noteEl = document.getElementById('live-handoff-note');
       if (noteEl) {
-        noteEl.textContent = parts.length ? 'Handoff: ' + parts.join(' & ') : 'Handoff: Standard door dropoff';
+        noteEl.textContent = parts.length ? 'Drop-off note: ' + parts.join(' & ') : 'Drop-off note: Leave at the front door';
       }
     }
 
@@ -3765,13 +3765,13 @@
         const subEl = row.querySelector('.mono-sub');
         const badgeEl = row.querySelector('.olive-badge');
         const hubLabel = row.dataset.hubLabel || (subEl ? subEl.textContent.trim() : 'East Oakland Hub');
-        const itemName = row.dataset.itemName || 'Community Share';
+        const itemName = row.dataset.itemName || 'Free Share';
         return {
           itemName,
           hubLabel,
           hubSlug: row.dataset.hubSlug || CommonNeedMesh.inferHubSlug(hubLabel, itemName),
           serviceItemId: row.dataset.serviceItemId || '',
-          badgeLabel: badgeEl ? badgeEl.textContent.trim() : 'Solidarity Share',
+          badgeLabel: badgeEl ? badgeEl.textContent.trim() : 'Free Share',
           qty: Math.max(1, parseInt(row.dataset.qty || '1', 10) || 1)
         };
       });
@@ -3780,7 +3780,7 @@
     function submitFreeDelivery() {
       const items = collectBasketItemsForOrder();
       if (!items.length || basketCount === 0) {
-        showToast('Your Mutual-Aid Basket is empty — tap "+ Add More" to select items first.');
+        showToast('Your Care Basket is empty — tap "+ Add More" to pick free items first!');
         return;
       }
       syncHandoffNotes();
@@ -3794,7 +3794,7 @@
         if (basketTab) basketTab.scrollTop = 0;
         if (delivery) {
           const partnerLabels = (delivery.stops || []).filter(s => s.stop_type === 'pickup').map(s => s.title).join(' & ');
-          showToast(`${delivery.batch_code} sent to ${partnerLabels}! Volunteer ${delivery.assigned_volunteer_name} (${delivery.shift_code}) matched.`);
+          showToast(`Got it! We asked ${partnerLabels} to pack your bags. Neighbor driver ${delivery.assigned_volunteer_name} is matched!`);
         }
       });
     }
@@ -4746,13 +4746,13 @@
         instanceCode: inst.code,
         instanceName: inst.name
       };
-      const roleBadges = { member: '🛍️ MEMBER PROFILE', volunteer: '🚚 VOLUNTEER PROFILE', nonprofit: '🏢 PARTNER PROFILE' };
+      const roleBadges = { member: '🛍️ YOUR PROFILE', volunteer: '🚚 VOLUNTEER PROFILE', nonprofit: '🏢 PARTNER PROFILE' };
       const badgeEl = document.getElementById('pwa-profile-role-badge');
       const nameEl = document.getElementById('pwa-profile-name-display');
       const emailEl = document.getElementById('pwa-profile-email-display');
       const addrInputEl = document.getElementById('pwa-profile-address-input');
       const modalEl = document.getElementById('pwa-profile-modal');
-      if (badgeEl) badgeEl.textContent = roleBadges[cur.userType] || '🛍️ MEMBER PROFILE';
+      if (badgeEl) badgeEl.textContent = roleBadges[cur.userType] || '🛍️ YOUR PROFILE';
       if (nameEl) nameEl.textContent = cur.name;
       if (emailEl) emailEl.textContent = cur.email;
       if (addrInputEl) {
@@ -4772,11 +4772,11 @@
       if (!previewEl) return;
       const trimmed = (rawAddress || '').trim();
       if (!trimmed) {
-        previewEl.textContent = '📍 Enter your street address or ZIP code to link your local instance';
+        previewEl.textContent = '📍 Type your street address or ZIP code to find your neighborhood group';
         return;
       }
       const inst = resolveDecidimInstanceFromAddress(trimmed);
-      previewEl.textContent = `📍 Linked Instance: ${inst.name} (${inst.code}) • ${inst.host}`;
+      previewEl.textContent = `📍 Your Neighborhood: ${inst.name} (${inst.code})`;
     }
 
     function saveProfileAddressUpdate() {
@@ -4816,7 +4816,7 @@
       if (typeof syncMemberOrganizationsInstanceBanner === 'function') syncMemberOrganizationsInstanceBanner(updated);
       renderCollectiveCharterPreview();
       closeProfileModal();
-      showToast(`✓ Profile address updated — Linked to ${inst.name} (${inst.code})`);
+      showToast(`✓ Saved! You're now connected to ${inst.name} (${inst.code}).`);
     }
 
     function openDecidimSignOn(defaultType) {
@@ -5620,10 +5620,10 @@
 
         const step = Number(delivery.milestone_step) || 1;
         const milestoneConfigs = [
-          { id: 'milestone-step-1', num: 1, doneText: '1. Order Routed ✓', waitText: '1. Order Routed' },
-          { id: 'milestone-step-2', num: 2, doneText: '2. Crates Staged ✓', waitText: '2. Partner Staging' },
-          { id: 'milestone-step-3', num: 3, doneText: '3. Next Stop ✓', waitText: '3. Next Stop' },
-          { id: 'milestone-step-4', num: 4, doneText: '4. Delivered ✓', waitText: '4. Delivered' }
+          { id: 'milestone-step-1', num: 1, doneText: '1. Driver Matched ✓', waitText: '1. Matching Driver' },
+          { id: 'milestone-step-2', num: 2, doneText: '2. Bags Ready ✓', waitText: '2. Packing Bags' },
+          { id: 'milestone-step-3', num: 3, doneText: '3. Heading Over ✓', waitText: '3. Up Next' },
+          { id: 'milestone-step-4', num: 4, doneText: '4. Dropped Off ✓', waitText: '4. Dropped Off' }
         ];
         milestoneConfigs.forEach(cfg => {
           const el = document.getElementById(cfg.id);
@@ -5660,10 +5660,10 @@
                 <div style="background:var(--olive-badge); padding:8px; border-radius:8px; border:1.5px solid var(--lime-bright);">
                   <div style="display:flex; justify-content:space-between; font-weight:800;">
                     <span>${s.state === 'completed' ? '✓' : '●'} Stop ${s.stop_number}: ${escapeNavHtml(s.title)}</span>
-                    <span id="member-stop-3-window" style="color:var(--lime-bright); font-family:monospace;">${escapeNavHtml(s.state === 'completed' ? 'DELIVERED ✓' : (s.scheduled_window || '2:35–2:50 PM'))}</span>
+                    <span id="member-stop-3-window" style="color:var(--lime-bright); font-family:monospace;">${escapeNavHtml(s.state === 'completed' ? 'DROPPED OFF ✓' : (s.scheduled_window || '2:35–2:50 PM'))}</span>
                   </div>
                   <div id="live-handoff-note" style="font-size:10.5px; color:var(--lime-bright); font-family:monospace; margin-top:2px;">
-                    ${escapeNavHtml(delivery.handoff_instructions || s.handoff_note || 'Handoff: Walk up 4 porch steps & wait 60s')}
+                    ${escapeNavHtml(delivery.handoff_instructions || s.handoff_note || 'Drop-off note: Walk up 4 porch steps & wait 1 minute')}
                   </div>
                 </div>
               `;
@@ -5673,8 +5673,8 @@
             const icon = pickedUp ? '✓' : (staged ? '🟢' : '⏳');
             const statusText = pickedUp
               ? `Picked up by ${delivery.assigned_volunteer_name}`
-              : (staged ? `Crates staged at ramp • ${delivery.assigned_volunteer_name} en route` : `Order sent to ${s.partner_name || s.title} — awaiting staging`);
-            const timeLabel = pickedUp ? (s.scheduled_window || 'Picked Up') : (staged ? 'STAGED ✓' : 'PENDING');
+              : (staged ? `Bags ready by the door • ${delivery.assigned_volunteer_name} is on the way` : `Sent to ${s.partner_name || s.title} — packing your bags soon`);
+            const timeLabel = pickedUp ? (s.scheduled_window || 'Picked Up') : (staged ? 'READY ✓' : 'PACKING');
             return `
               <div style="background:var(--bg-outer); padding:8px; border-radius:8px; border:1px solid ${pickedUp || staged ? 'var(--lime-bright)' : 'rgba(255,255,255,0.22)'};">
                 <div style="display:flex; justify-content:space-between; font-weight:700; gap:6px;">
@@ -6208,14 +6208,14 @@
           if (inferred === org.slug) {
             items.unshift({
               id: liveItem.id,
-              category_chip: '🆕 LIVE SURPLUS',
+              category_chip: '🆕 JUST DROPPED OFF',
               title: liveItem.title,
-              tags_summary: `${liveItem.hubName || org.short_name} • Live Partner Post`,
-              yield_summary: `${liveItem.qty || 1} units available`,
+              tags_summary: `${liveItem.hubName || org.short_name} • Fresh Drop-Off`,
+              yield_summary: `${liveItem.qty || 1} left`,
               action_type: 'add_share',
-              button_label: '+ Add Share',
+              button_label: '+ Add to Basket',
               basket_item_name: liveItem.title,
-              basket_hub_label: `${liveItem.category || 'Surplus'} • ${org.short_name}`,
+              basket_hub_label: `${liveItem.category || 'Free Items'} • ${org.short_name}`,
               hub_slug: org.slug
             });
           }
@@ -6226,12 +6226,12 @@
         goodsEl.innerHTML = items.length
           ? items.map(item => {
               const actionHtml = item.action_type === 'ai_paperwork'
-                ? `<button type="button" class="olive-badge" style="cursor:pointer; border-color:var(--lime-bright);" onclick="closeOrganizationDetail(); openAiPaperworkFor('${escapeJsArg(item.paperwork_template || item.title)}')">${escapeNavHtml(item.button_label || '🧭 Open Form')}</button>`
-                : `<button type="button" class="olive-badge" style="cursor:pointer;" onclick="addItemToBasket(this, '${escapeJsArg(item.basket_item_name || item.title)}', '${escapeJsArg(item.basket_hub_label || org.short_name)}', '${escapeJsArg(org.slug)}', '${escapeJsArg(item.id || '')}')">${escapeNavHtml(item.button_label || '+ Add Share')}</button>`;
+                ? `<button type="button" class="olive-badge" style="cursor:pointer; border-color:var(--lime-bright);" onclick="closeOrganizationDetail(); openAiPaperworkFor('${escapeJsArg(item.paperwork_template || item.title)}')">${escapeNavHtml(item.button_label || '🧭 Fill Out Form')}</button>`
+                : `<button type="button" class="olive-badge" style="cursor:pointer;" onclick="addItemToBasket(this, '${escapeJsArg(item.basket_item_name || item.title)}', '${escapeJsArg(item.basket_hub_label || org.short_name)}', '${escapeJsArg(org.slug)}', '${escapeJsArg(item.id || '')}')">${escapeNavHtml(item.button_label || '+ Add to Basket')}</button>`;
               return `
                 <div class="item-lime-card" style="margin-top:0;">
                   <div style="min-width:0;">
-                    <span class="cat-tag-chip">${escapeNavHtml(item.category_chip || 'SOLIDARITY')}</span>
+                    <span class="cat-tag-chip">${escapeNavHtml(item.category_chip || 'FREE SHARE')}</span>
                     <div class="item-title">${escapeNavHtml(item.title)}</div>
                     <div class="mono-sub" style="margin:0;">${escapeNavHtml(item.tags_summary || '')}</div>
                     <div style="font-size:10.5px; color:rgba(244,247,232,0.75); margin-top:2px;">${escapeNavHtml(item.yield_summary || '')}</div>
@@ -6240,14 +6240,14 @@
                 </div>
               `;
             }).join('')
-          : `<div class="mono-sub" style="margin:0;">No catalog goods currently listed for this collective.</div>`;
+          : `<div class="mono-sub" style="margin:0;">No free items listed right now for this group.</div>`;
       }
 
       if (servicesEl) {
         const services = Array.isArray(org.community_services) ? org.community_services : [];
         servicesEl.innerHTML = services.length
           ? services.map(svc => `<div class="org-review-card" style="padding:8px 11px; font-size:12px;">✓ ${escapeNavHtml(svc)}</div>`).join('')
-          : `<div class="mono-sub" style="margin:0;">Community services posted at the desk.</div>`;
+          : `<div class="mono-sub" style="margin:0;">Ask at the front desk about extra ways we can help.</div>`;
       }
     }
 
@@ -6261,12 +6261,12 @@
           if (liveEv.orgCode === org.calendar_org_slug || (liveEv.hostName || '').toLowerCase().includes(org.short_name.toLowerCase())) {
             events.unshift({
               id: liveEv.id,
-              category_chip: liveEv.catLabel || '🤝 COLLECTIVE EVENT',
-              date_time_badge: liveEv.dayLabel || liveEv.dayVal || 'Upcoming',
+              category_chip: liveEv.catLabel || '🤝 GROUP EVENT',
+              date_time_badge: liveEv.dayLabel || liveEv.dayVal || 'Coming Up',
               title: liveEv.title,
               host_sub: `Hosted by: ${liveEv.hostName || org.title} • 📍 ${liveEv.location || org.address}`,
               description: liveEv.desc || '',
-              accessibility_badge: '✓ Live Partner Event',
+              accessibility_badge: '✓ Open to All Neighbors',
               rsvp_title: liveEv.title,
               location: liveEv.location || org.address
             });
@@ -6293,12 +6293,12 @@
                         class="olive-badge"
                         style="cursor:pointer; text-align:center; border-color:var(--lime-bright); width:100%; margin-top:2px;"
                         onclick="openEventRsvpModal({ eventId: '${escapeJsArg(evId)}', title: '${escapeJsArg(rsvpTitle)}', when: '${escapeJsArg(whenLabel)}', where: '${escapeJsArg(whereLabel)}' })">
-                  + RSVP on Local Node
+                  + Save My Spot
                 </button>
               </div>
             `;
           }).join('')
-        : `<div class="org-review-card" style="font-size:12px; color:rgba(244,247,232,0.75);">No upcoming events posted yet. Check the full Calendar for neighborhood gatherings.</div>`;
+        : `<div class="org-review-card" style="font-size:12px; color:rgba(244,247,232,0.75);">No events listed right now. Check the Calendar for what's coming up around the neighborhood!</div>`;
     }
 
     function renderOrgModalReviews(org) {
@@ -6314,7 +6314,7 @@
             return `
               <div class="org-review-card">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                  <span style="font-size:12px; font-weight:700; color:var(--text-white);">${escapeNavHtml(r.reviewer_alias || 'Community Neighbor')}</span>
+                  <span style="font-size:12px; font-weight:700; color:var(--text-white);">${escapeNavHtml(r.reviewer_alias || 'Local Neighbor')}</span>
                   <span style="font-size:12px; color:var(--lime-bright); letter-spacing:1px;">${stars}</span>
                 </div>
                 ${r.comment ? `<div style="font-size:11.5px; color:rgba(244,247,232,0.85); line-height:1.4;">${escapeNavHtml(r.comment)}</div>` : ''}
@@ -6322,7 +6322,7 @@
               </div>
             `;
           }).join('')
-        : `<div class="org-review-card" style="font-size:12px; color:rgba(244,247,232,0.72);">Be the first neighbor in ${escapeNavHtml(org.node_code)} to rate this collective.</div>`;
+        : `<div class="org-review-card" style="font-size:12px; color:rgba(244,247,232,0.72);">Be the first neighbor to leave a review for this group!</div>`;
     }
 
     function renderOrgModalAbout(org) {
@@ -6331,11 +6331,11 @@
       const accessHtml = (org.accessibility_features || []).map(f => `<span class="org-cat-chip">✓ ${escapeNavHtml(f)}</span>`).join('');
       const langHtml = (org.languages_spoken || []).map(l => `<span class="org-cat-chip">🗣️ ${escapeNavHtml(l)}</span>`).join('');
       aboutEl.innerHTML = `
-        <div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">MISSION</div><div style="font-size:12px; line-height:1.45;">${escapeNavHtml(org.description || '')}</div></div>
-        <div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">GOVERNANCE &amp; VERIFICATION</div><div style="font-size:12px;">${escapeNavHtml(org.governance_model || 'Community-Governed Collective')} • EIN: ${escapeNavHtml(org.ein_number || 'Verified Local Collective')} • Node ${escapeNavHtml(org.node_code)}</div></div>
-        <div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">HOURS, ADDRESS &amp; CONTACT</div><div style="font-size:12px;">🕒 ${escapeNavHtml(org.hours_summary || '')}<br>📍 ${escapeNavHtml(org.address || '')} (${escapeNavHtml(org.formatted_distance_miles || '')} mi)<br>✉️ ${escapeNavHtml(org.contact_channel || '')}</div></div>
+        <div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">WHO THEY ARE</div><div style="font-size:12px; line-height:1.45;">${escapeNavHtml(org.description || '')}</div></div>
+        <div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">RUN BY NEIGHBORS</div><div style="font-size:12px;">${escapeNavHtml(org.governance_model || 'Neighbor-Led Local Group')} • Trusted in ${escapeNavHtml(org.node_code)}</div></div>
+        <div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">HOURS, ADDRESS &amp; HOW TO REACH THEM</div><div style="font-size:12px;">🕒 ${escapeNavHtml(org.hours_summary || '')}<br>📍 ${escapeNavHtml(org.address || '')} (${escapeNavHtml(org.formatted_distance_miles || '')} mi away)<br>✉️ ${escapeNavHtml(org.contact_channel || '')}</div></div>
         <div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">LANGUAGES SPOKEN</div><div class="org-chip-list" style="margin:2px 0 0;">${langHtml}</div></div>
-        ${accessHtml ? `<div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">ACCESSIBILITY</div><div class="org-chip-list" style="margin:2px 0 0;">${accessHtml}</div></div>` : ''}
+        ${accessHtml ? `<div class="org-review-card"><div style="font-size:10px; font-weight:700; color:var(--lime-bright);">EASY ACCESS</div><div class="org-chip-list" style="margin:2px 0 0;">${accessHtml}</div></div>` : ''}
       `;
     }
 
@@ -6348,8 +6348,8 @@
         const el = document.getElementById(id);
         if (el) el.textContent = text;
       };
-      setText('org-modal-badge', org.badge_label || 'COLLECTIVE');
-      setText('org-modal-verified-node', `✓ Verified • ${org.node_code}`);
+      setText('org-modal-badge', org.badge_label || 'LOCAL GROUP');
+      setText('org-modal-verified-node', `✓ Trusted Group • ${org.node_code}`);
       setText('org-modal-title', org.title);
       setText('org-modal-address', `📍 ${org.address} (${org.formatted_distance_miles} mi away)`);
       setText('org-modal-hours', `🕒 ${org.hours_summary}`);
@@ -6417,7 +6417,7 @@
       const tags = Array.from(document.querySelectorAll('#org-rating-tags-bar .partner-toggle-chip.active'))
         .map(btn => btn.dataset.ratingTag || btn.textContent.trim())
         .filter(Boolean);
-      const reviewerAlias = (document.getElementById('org-rating-alias-input')?.value || '').trim() || 'Community Neighbor';
+      const reviewerAlias = (document.getElementById('org-rating-alias-input')?.value || '').trim() || 'Local Neighbor';
       const comment = (document.getElementById('org-rating-comment-input')?.value || '').trim();
 
       const localEntry = {
@@ -6450,7 +6450,7 @@
       const commentEl = document.getElementById('org-rating-comment-input');
       if (commentEl) commentEl.value = '';
       document.querySelectorAll('#org-rating-tags-bar .partner-toggle-chip').forEach(btn => btn.classList.remove('active'));
-      showToast(`★ Rated ${org.short_name} ${score}/5 — Updated collective audit score to ${org.formatted_audit_score}!`);
+      showToast(`Thanks for reviewing ${org.short_name} (${score}/5)! Their score is now ${org.formatted_audit_score}.`);
 
       try {
         if (orgBroadcastChannel) {
@@ -6497,7 +6497,7 @@
         card.style.display = (card.dataset.hubSlug === org.slug) ? 'flex' : 'none';
       });
       if (typeof updateHubCardVisibility === 'function') updateHubCardVisibility();
-      showToast(`Showing Free Store items from ${org.short_name}`);
+      showToast(`Showing free items from ${org.short_name}`);
     }
 
     if (orgBroadcastChannel) {

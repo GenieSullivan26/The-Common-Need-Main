@@ -10,7 +10,7 @@
       </div>
     </div>
     <button class="olive-badge" id="delivery-banner-toggle-btn" style="cursor:pointer; border-color:var(--lime-bright);">
-      <%= banner.expanded_by_default? ? "▲ Collapse" : "▼ Details" %>
+      <%= banner.expanded_by_default? ? "▲ Hide" : "▼ Details" %>
     </button>
   </div>
 
@@ -18,7 +18,7 @@
   <div id="basket-delivery-updates-body" class="<%= "hidden" unless banner.expanded_by_default? %>" style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(197,255,41,0.35);">
     <div class="item-lime-card" style="flex-direction:column; align-items:flex-start; padding:10px; margin:0 0 10px 0;">
       <div style="font-family:monospace; font-size:10px; color:var(--bg-outer); background:var(--lime-bright); padding:2px 6px; border-radius:4px; font-weight:800;">
-        LOW-DATA DYNAMIC WINDOW • ZERO MAP TILES
+        LIVE DELIVERY TIME • SAVES PHONE DATA
       </div>
       <div style="font-size:14px; font-weight:800; margin-top:6px; color:var(--text-white);" id="expanded-window-title">
         <%= banner.expanded_window_title %>
@@ -30,14 +30,14 @@
 
     <!-- 4-Step Milestone Progress Bar -->
     <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px; font-family:monospace; font-size:9.5px; text-align:center; margin-bottom:10px;">
-      <div id="milestone-step-1" style="background:var(--lime-primary); color:var(--bg-outer); padding:4px 2px; border-radius:4px; font-weight:800;">1. Shift Claimed ✓</div>
-      <div id="milestone-step-2" style="background:var(--lime-primary); color:var(--bg-outer); padding:4px 2px; border-radius:4px; font-weight:800;">2. Hubs Loaded ✓</div>
+      <div id="milestone-step-1" style="background:var(--lime-primary); color:var(--bg-outer); padding:4px 2px; border-radius:4px; font-weight:800;">1. Driver Matched ✓</div>
+      <div id="milestone-step-2" style="background:var(--lime-primary); color:var(--bg-outer); padding:4px 2px; border-radius:4px; font-weight:800;">2. Bags Ready ✓</div>
       <% if banner.narrowed? %>
-        <div id="milestone-step-3" style="background:var(--lime-primary); color:var(--bg-outer); padding:4px 2px; border-radius:4px; font-weight:800;">3. Next Stop ✓</div>
+        <div id="milestone-step-3" style="background:var(--lime-primary); color:var(--bg-outer); padding:4px 2px; border-radius:4px; font-weight:800;">3. Heading Over ✓</div>
       <% else %>
-        <div id="milestone-step-3" style="background:var(--olive-badge); color:var(--text-white); padding:4px 2px; border-radius:4px; border:1px solid var(--lime-bright);">3. Next Stop</div>
+        <div id="milestone-step-3" style="background:var(--olive-badge); color:var(--text-white); padding:4px 2px; border-radius:4px; border:1px solid var(--lime-bright);">3. Up Next</div>
       <% end %>
-      <div id="milestone-step-4" style="background:var(--bg-outer); color:var(--text-cream); padding:4px 2px; border-radius:4px; opacity:0.7;">4. Delivered</div>
+      <div id="milestone-step-4" style="background:var(--bg-outer); color:var(--text-cream); padding:4px 2px; border-radius:4px; opacity:0.7;">4. Dropped Off</div>
     </div>
 
     <!-- Chronological Bulk Route Stop Confirmations -->
@@ -47,7 +47,7 @@
           <span>✓ Stop 1: East Oakland Collective</span>
           <span style="color:var(--lime-bright); font-family:monospace;">2:12 PM</span>
         </div>
-        <div style="font-size:10.5px; color:var(--text-cream); margin-top:2px;">Crates loaded • Window set to 2:35–2:50 PM</div>
+        <div style="font-size:10.5px; color:var(--text-cream); margin-top:2px;">Bags packed • Drop-off set for 2:35–2:50 PM</div>
       </div>
 
       <div id="member-stop-2-row" style="background:var(--bg-outer); padding:8px; border-radius:8px; border:1px solid var(--olive-border);">
@@ -56,13 +56,13 @@
           <span id="member-stop-2-time" style="color:<%= banner.narrowed? ? "var(--lime-bright)" : "var(--olive-border)" %>; font-family:monospace;"><%= banner.narrowed? ? "2:26 PM" : "EST. 2:26 PM" %></span>
         </div>
         <div id="member-stop-2-desc" style="font-size:10.5px; color:var(--text-cream); margin-top:2px;">
-          <%= banner.narrowed? ? "N95 masks consolidated • Window narrowed to 2:38–2:45 PM" : "Consolidating N95 masks • Confirmation narrows your window" %>
+          <%= banner.narrowed? ? "N95 masks picked up • Drop-off updated to 2:38–2:45 PM" : "Picking up N95 masks • Your arrival time will get more exact once picked up" %>
         </div>
       </div>
 
       <div style="background:var(--olive-badge); padding:8px; border-radius:8px; border:1.5px solid var(--lime-bright);">
         <div style="display:flex; justify-content:space-between; font-weight:800;">
-          <span>● Stop 3: Your Household (62nd Ave)</span>
+          <span>● Stop 3: Your Home (62nd Ave)</span>
           <span id="member-stop-3-window" style="color:var(--lime-bright); font-family:monospace;"><%= banner.household_window_range %></span>
         </div>
         <div id="live-handoff-note" style="font-size:10.5px; color:var(--lime-bright); font-family:monospace; margin-top:2px;">
@@ -72,7 +72,7 @@
     </div>
 
     <button class="olive-badge" style="width:100%; margin-top:8px; padding:8px; cursor:pointer; border-color:var(--lime-bright); text-align:center;" onclick="confirmVolunteerStop(2)">
-      ⚡ Simulate Volunteer Confirming Stop #2 (Recalculate Window)
+      ⚡ Test Update: See arrival time narrow after Stop #2
     </button>
   </div>
 </div>

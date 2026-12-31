@@ -28,23 +28,23 @@
     <!-- Unified Approval Card (All Member Tabs including Navigator) -->
     <div id="kin-floating-approval" class="kin-floating-approval hidden" data-kin-ui="true">
       <div class="kin-approval-kicker">
-        <span id="kin-float-approval-risk">Approval Required</span>
-        <span id="kin-float-approval-click-badge" class="kin-click-req-badge hidden">Click required</span>
+        <span id="kin-float-approval-risk">Check With You First</span>
+        <span id="kin-float-approval-click-badge" class="kin-click-req-badge hidden">Tap Yes to confirm</span>
       </div>
       <div id="kin-float-approval-title" class="kin-approval-title"></div>
       <div id="kin-float-approval-preview" class="kin-approval-preview"></div>
       <div class="kin-btn-row">
-        <button type="button" class="kin-btn-secondary" onclick="window.CommonNeedKin && window.CommonNeedKin.resolveApproval(false)">Deny</button>
-        <button type="button" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.resolveApproval(true)">Allow</button>
+        <button type="button" class="kin-btn-secondary" onclick="window.CommonNeedKin && window.CommonNeedKin.resolveApproval(false)">No, Cancel</button>
+        <button type="button" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.resolveApproval(true)">Yes, Go Ahead</button>
       </div>
     </div>
 
     <!-- Compact Last Result Drawer (shown on non-Navigator tabs) -->
     <div id="kin-floating-result" class="kin-floating-result hidden" data-kin-ui="true">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-        <span id="kin-float-result-meta" class="kin-engine-badge">Local</span>
+        <span id="kin-float-result-meta" class="kin-engine-badge">Kin</span>
         <button type="button"
-                aria-label="Dismiss result"
+                aria-label="Close"
                 onclick="window.CommonNeedKin && window.CommonNeedKin.hideFloatingResult()"
                 style="background:transparent; border:none; color:rgba(244,247,232,0.65); font-size:12px; cursor:pointer; padding:0;">
           ✕
@@ -58,11 +58,11 @@
     <!-- Local-Only Multi-File Context Tray (Toggled via "+" button) -->
     <div id="kin-context-tray" class="kin-context-tray hidden" data-kin-ui="true">
       <div class="kin-workflow-title">
-        <span>📎 Add Local File Context</span>
+        <span>📎 Share a File or Note with Kin</span>
         <span style="display:inline-flex; align-items:center; gap:6px;">
-          <span class="kin-privacy-pill">🔒 Device Only</span>
+          <span class="kin-privacy-pill">🔒 Stays on Your Device</span>
           <button type="button"
-                  aria-label="Close file context menu"
+                  aria-label="Close menu"
                   onclick="window.CommonNeedKin && window.CommonNeedKin.toggleContextTray(false)"
                   style="background:transparent; border:none; color:rgba(244,247,232,0.72); font-size:14px; font-weight:700; cursor:pointer; padding:0 2px;">
             ✕
@@ -81,10 +81,10 @@
                 id="kin-choose-files-btn"
                 class="kin-btn-primary"
                 onclick="window.CommonNeedKin && window.CommonNeedKin.triggerContextFilePicker()">
-          Choose Files from Device
+          Pick Files from Your Device
         </button>
         <div class="kin-dropzone-hint">
-          Or drag &amp; drop here — PDF, DOCX, TXT, MD, CSV, JSON, HTML, images, audio &amp; more
+          Or drop files here — letters, PDFs, Word docs, photos, notes &amp; more
         </div>
       </div>
 
@@ -92,27 +92,27 @@
         <input type="text"
                id="kin-context-note-title"
                class="dark-input kin-input-compact"
-               placeholder="Optional note title (e.g. Landlord letter)">
+               placeholder="Short title (like Landlord letter)">
         <textarea id="kin-context-note-body"
                   class="dark-input kin-input-compact"
                   rows="2"
-                  placeholder="Paste local text or note context…"></textarea>
+                  placeholder="Or paste a note or letter right here…"></textarea>
         <button type="button"
                 class="kin-btn-secondary"
                 style="align-self:flex-start;"
                 onclick="window.CommonNeedKin && window.CommonNeedKin.addManualContextNote()">
-          + Add Local Note
+          + Add Note
         </button>
       </div>
 
       <button type="button"
               class="kin-tray-shortcut"
               onclick="window.CommonNeedKin && window.CommonNeedKin.togglePaperworkPanel()">
-        📋 Auto-Fill Government &amp; Non-Profit Forms
+        📋 Fill Out Benefits &amp; Aid Forms
       </button>
 
       <div class="kin-tray-privacy">
-        Private on this device only — never uploaded to the federated instance or Common Need database.
+        Private on this device only — never uploaded or shared anywhere.
       </div>
     </div>
 
@@ -136,8 +136,8 @@
       <button type="button"
               id="kin-add-context-btn"
               class="kin-plus-btn"
-              title="Add local file context"
-              aria-label="Add local file context"
+              title="Add a file or note"
+              aria-label="Add a file or note"
               aria-expanded="false"
               onclick="window.CommonNeedKin && window.CommonNeedKin.toggleContextTray()">
         <span>+</span>
@@ -152,8 +152,8 @@
       <button type="button"
               id="kin-voice-btn"
               class="kin-icon-btn"
-              title="Voice command"
-              aria-label="Start voice command"
+              title="Speak to Kin"
+              aria-label="Speak to Kin"
               onclick="window.CommonNeedKin && window.CommonNeedKin.toggleListening()">
         🎙️
       </button>
@@ -167,8 +167,8 @@
       <button type="button"
               id="kin-stop-btn"
               class="kin-icon-btn is-stop hidden"
-              title="Stop Kin (Esc)"
-              aria-label="Stop Kin (Esc)"
+              title="Stop (Esc)"
+              aria-label="Stop (Esc)"
               onclick="window.CommonNeedKin && window.CommonNeedKin.stop()">
         ■
       </button>
