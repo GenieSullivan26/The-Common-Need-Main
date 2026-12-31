@@ -216,12 +216,16 @@
         { tab: 4, label: 'Votes', aliases: ['votes', 'vote', 'governance', 'ballots', 'proposals', 'polls'] }
       ];
 
+      const SUBTAB_KEYS = ['agent', 'new-convo', 'workflows', 'files', 'history', 'settings'];
+
       const state = {
         settings: loadSettings(),
         workflows: loadWorkflows(),
         history: loadHistory(),
         historyFilter: 'all',
         historySearch: '',
+        filesFilter: 'all',
+        filesSearch: '',
         pendingContextFiles: [],
         localContextFiles: loadLocalContext(),
         contextTrayOpen: false,
@@ -755,8 +759,8 @@
       function syncUiChrome() {
         const memberActive = isMemberRoleActive();
 
-        // Sub-tabs (Agent / Workflows / History / Settings)
-        ['agent', 'workflows', 'history', 'settings'].forEach(key => {
+        // Sub-tabs (Kin / New Convo / Kin Routines / Files / History / Settings)
+        SUBTAB_KEYS.forEach(key => {
           const btn = document.getElementById('kin-subtab-' + key);
           const panel = document.getElementById('kin-panel-' + key);
           const active = state.subTab === key;
@@ -812,6 +816,8 @@
         renderTraceFeed();
         renderFloatingResult();
         renderAttachedContextBar();
+        if (state.subTab === 'new-convo') renderNewConvoPanel();
+        if (state.subTab === 'files') renderFilesPanel();
         if (state.subTab === 'history') renderHistoryPanel();
         if (state.subTab === 'settings') renderPrivacyStats();
       }
@@ -1516,6 +1522,7 @@
         state.localContextFiles = state.localContextFiles.filter(f => f.id !== id);
         persistLocalContext();
         renderAttachedContextBar();
+        renderFilesPanel();
         renderPrivacyStats();
         syncUiChrome();
       }
@@ -1525,9 +1532,215 @@
         state.localContextFiles = [];
         try { localStorage.removeItem(CONTEXT_KEY); } catch (e) {}
         renderAttachedContextBar();
+        renderFilesPanel();
         renderPrivacyStats();
         syncUiChrome();
         notify('Cleared all locally attached context files.');
+      }
+
+      function setFilesFilter(filter) {
+        state.filesFilter = ['all', 'docs', 'notes', 'media'].includes(filter) ? filter : 'all';
+        renderFilesPanel();
+      }
+
+      function setFilesSearch(query) {
+        state.filesSearch = String(query || '').trim();
+        renderFilesPanel();
+      }
+
+      function triggerFilesPanelPicker() {
+        const inp = document.getElementById('kin-files-panel-input');
+        if (inp) inp.click();
+      }
+
+      async function handleFilesPanelInput(fileList) {
+        if (!fileList || fileList.length === 0) return;
+        const files = Array.from(fileList);
+        const added = [];
+        for (const f of files) {
+          if (state.localContextFiles.length + added.length >= MAX_LOCAL_CONTEXT_FILES) {
+            notify('Max ' + MAX_LOCAL_CONTEXT_FILES + ' local files saved on device. Remove one to add more.');
+            break;
+          }
+          const ctx = await extractFileContext(f);
+          added.push(ctx);
+        }
+        if (added.length === 0) return;
+        const addedIds = new Set(added.map(f => f.id));
+        state.localContextFiles = added
+          .concat(state.localContextFiles.filter(f => !addedIds.has(f.id)))
+          .slice(0, MAX_LOCAL_CONTEXT_FILES);
+        persistLocalContext();
+        renderFilesPanel();
+        renderPrivacyStats();
+        syncUiChrome();
+        notify('Saved ' + added.length + ' local file' + (added.length === 1 ? '' : 's') + ' to this device only.');
+      }
+
+      function bindFilesPanelDropzone() {
+        const dz = document.getElementById('kin-files-dropzone');
+        if (!dz || dz.dataset.bound === 'true') return;
+        dz.dataset.bound = 'true';
+        ['dragenter', 'dragover'].forEach(evName => {
+          dz.addEventListener(evName, ev => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            dz.classList.add('is-dragover');
+          });
+        });
+        ['dragleave', 'drop'].forEach(evName => {
+          dz.addEventListener(evName, ev => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            dz.classList.remove('is-dragover');
+          });
+        });
+        dz.addEventListener('drop', ev => {
+          const files = ev.dataTransfer && ev.dataTransfer.files;
+          if (files && files.length > 0) handleFilesPanelInput(files);
+        });
+      }
+
+      function stageSavedContextFile(id) {
+        const file = state.localContextFiles.find(f => f.id === id);
+        if (!file) return;
+        if (state.pendingContextFiles.some(f => f.id === id)) {
+          notify('"' + file.name + '" is already attached to your next prompt.');
+          return;
+        }
+        if (state.pendingContextFiles.length >= MAX_LOCAL_CONTEXT_FILES) {
+          notify('Max ' + MAX_LOCAL_CONTEXT_FILES + ' local files attached to one prompt.');
+          return;
+        }
+        state.pendingContextFiles = state.pendingContextFiles.concat([file]);
+        renderAttachedContextBar();
+        renderFilesPanel();
+        syncUiChrome();
+        notify('Attached "' + file.name + '" to your next prompt.');
+      }
+
+      function unstagePendingContextFile(id) {
+        state.pendingContextFiles = state.pendingContextFiles.filter(f => f.id !== id);
+        renderAttachedContextBar();
+        renderFilesPanel();
+        syncUiChrome();
+      }
+
+      function clearPendingContextFiles() {
+        state.pendingContextFiles = [];
+        renderAttachedContextBar();
+        renderFilesPanel();
+        syncUiChrome();
+      }
+
+      function renderFilesPanel() {
+        const listEl = document.getElementById('kin-files-list');
+        if (!listEl) return;
+
+        document.querySelectorAll('[data-files-filter]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.filesFilter === state.filesFilter);
+        });
+
+        const searchEl = document.getElementById('kin-files-search');
+        if (searchEl && searchEl.value !== state.filesSearch && document.activeElement !== searchEl) {
+          searchEl.value = state.filesSearch;
+        }
+
+        const pendingIds = new Set(state.pendingContextFiles.map(f => f.id));
+        const seen = new Set();
+        const combined = [];
+        state.pendingContextFiles.concat(state.localContextFiles).forEach(f => {
+          if (!f || !f.id || seen.has(f.id)) return;
+          seen.add(f.id);
+          combined.push(f);
+        });
+
+        const q = state.filesSearch.toLowerCase();
+        const filt = state.filesFilter;
+        const docKinds = ['pdf', 'docx', 'text', 'data', 'code', 'markup', 'rtf'];
+        const mediaKinds = ['image', 'audio', 'video', 'file'];
+
+        const matching = combined.filter(f => {
+          if (filt === 'docs' && !docKinds.includes(f.kind)) return false;
+          if (filt === 'notes' && f.kind !== 'note') return false;
+          if (filt === 'media' && !mediaKinds.includes(f.kind)) return false;
+          if (!q) return true;
+          const ins = extractFileInsights(f);
+          const haystack = [f.name, f.kind, f.metaSummary, f.preview, f.extractedText, ins.topic].join(' ').toLowerCase();
+          return haystack.includes(q);
+        });
+
+        if (matching.length === 0) {
+          listEl.innerHTML = '<div class="kin-history-empty">'
+            + (combined.length === 0
+              ? 'No local files saved yet. Add PDFs, docs, images, or notes above—they stay privately on this device only.'
+              : 'No local files match this filter.')
+            + '</div>';
+          return;
+        }
+
+        listEl.innerHTML = matching.map(f => {
+          const isStaged = pendingIds.has(f.id);
+          const ins = extractFileInsights(f);
+          const thumbHtml = f.thumbnailDataUrl
+            ? '<img src="' + esc(f.thumbnailDataUrl) + '" alt="" class="kin-file-thumb-lg">'
+            : '<span aria-hidden="true" style="font-size:20px; line-height:1;">' + fileKindIcon(f.kind) + '</span>';
+          const previewText = (f.preview || String(f.extractedText || '').replace(/\s+/g, ' ').trim()).slice(0, 180);
+          const stageBtn = isStaged
+            ? '<button type="button" class="kin-btn-secondary" style="padding:4px 9px; font-size:10.5px;" onclick="window.CommonNeedKin && window.CommonNeedKin.unstagePendingContextFile(\'' + esc(f.id) + '\')">Unstage</button>'
+            : '<button type="button" class="kin-btn-primary" style="padding:4px 9px; font-size:10.5px;" onclick="window.CommonNeedKin && window.CommonNeedKin.stageSavedContextFile(\'' + esc(f.id) + '\')">📎 Attach to Prompt</button>';
+          const topicChip = ins.topic ? '<span class="kin-engine-badge">' + esc(ins.topic) + '</span>' : '';
+          const stagedChip = isStaged ? '<span class="kin-privacy-pill">Staged for next prompt</span>' : '';
+          const formBtn = ins.topic
+            ? '<button type="button" class="kin-btn-secondary" style="padding:4px 9px; font-size:10.5px;" onclick="window.CommonNeedKin && window.CommonNeedKin.runCommand(\'open paperwork for ' + esc(ins.topic) + '\', \'file\')">📋 Auto-Fill Form</button>'
+            : '';
+
+          return (
+            '<article class="kin-file-card" data-saved-file-id="' + esc(f.id) + '">'
+            + '<div class="kin-file-card-head">'
+            + '<div class="kin-file-card-identity">' + thumbHtml + '<span class="kin-trace-utterance">' + esc(f.name) + '</span></div>'
+            + '<button type="button" class="kin-link-btn" aria-label="Delete ' + esc(f.name) + '" onclick="window.CommonNeedKin && window.CommonNeedKin.removeLocalContextFile(\'' + esc(f.id) + '\')">✕</button>'
+            + '</div>'
+            + '<div class="kin-history-meta">'
+            + '<span class="kin-engine-badge">' + esc(String(f.kind || 'file').toUpperCase()) + '</span>'
+            + '<span class="kin-engine-badge is-source">' + esc(formatBytes(f.size || 0)) + '</span>'
+            + '<span class="kin-engine-badge">' + esc(formatRelativeTime(f.addedAt || f.lastModified || Date.now())) + '</span>'
+            + stagedChip
+            + topicChip
+            + '</div>'
+            + (previewText ? '<div class="kin-file-card-preview">' + esc(previewText) + (String(f.extractedText || '').length > 180 ? '…' : '') + '</div>' : '')
+            + '<div class="kin-btn-row" style="justify-content:flex-start;">'
+            + '<button type="button" class="kin-btn-secondary" style="padding:4px 9px; font-size:10.5px;" onclick="window.CommonNeedKin && window.CommonNeedKin.inspectLocalContextFile(\'' + esc(f.id) + '\')">Inspect</button>'
+            + stageBtn
+            + formBtn
+            + '</div>'
+            + '</article>'
+          );
+        }).join('');
+      }
+
+      function renderNewConvoPanel() {
+        const nameEl = document.getElementById('kin-new-convo-first-name');
+        const srcNameEl = document.getElementById('member-gemini-first-name');
+        if (nameEl) {
+          const srcName = (srcNameEl && srcNameEl.textContent || '').trim();
+          nameEl.textContent = srcName || 'Rosa';
+        }
+        const statusEl = document.getElementById('kin-new-convo-status');
+        if (statusEl) {
+          const count = state.trace.length;
+          if (count > 0) {
+            statusEl.textContent = 'Your current conversation has ' + count + ' message' + (count === 1 ? '' : 's') + '. Type below—or tap Start New Convo—to archive it safely to local History and start fresh.';
+          } else {
+            statusEl.textContent = 'Ready for a fresh conversation. Type or speak anything in the Kin bar below, or attach a local file.';
+          }
+        }
+      }
+
+      function startFreshConvo() {
+        resetSession();
+        const inp = document.getElementById('local-ai-user-input');
+        if (inp) inp.focus();
       }
 
       function toggleContextTray(force) {
@@ -1557,6 +1770,7 @@
       function inspectLocalContextFile(id) {
         const f = state.pendingContextFiles.find(x => x.id === id) || state.localContextFiles.find(x => x.id === id);
         if (!f) return;
+        if (state.activeMemberTab === 5 && state.subTab !== 'agent') state.subTab = 'agent';
         const insights = extractFileInsights(f);
         const excerpt = (f.extractedText || '').replace(/\s+/g, ' ').trim().slice(0, 420);
         const bullets = [{ label: 'Metadata', text: f.metaSummary || (f.kind.toUpperCase() + ' · ' + formatBytes(f.size)) }];
@@ -1612,12 +1826,12 @@
             + '<button type="button" class="kin-file-chip-label" style="background:transparent; border:none; color:inherit; padding:0; display:inline-flex; align-items:center; gap:5px; cursor:pointer; font:inherit;" onclick="window.CommonNeedKin && window.CommonNeedKin.inspectLocalContextFile(\'' + esc(f.id) + '\')">'
             + thumbHtml + '<span>' + esc(f.name) + '</span>'
             + '</button>'
-            + '<button type="button" aria-label="Remove ' + esc(f.name) + '" onclick="window.CommonNeedKin && window.CommonNeedKin.removeLocalContextFile(\'' + esc(f.id) + '\')">✕</button>'
+            + '<button type="button" aria-label="Remove ' + esc(f.name) + '" onclick="window.CommonNeedKin && window.CommonNeedKin.unstagePendingContextFile(\'' + esc(f.id) + '\')">✕</button>'
             + '</div>'
           );
         }).join('');
         const clearBtn = count > 1
-          ? '<button type="button" class="kin-link-btn" style="flex-shrink:0;" onclick="window.CommonNeedKin && window.CommonNeedKin.clearLocalContextFiles()">Clear all</button>'
+          ? '<button type="button" class="kin-link-btn" style="flex-shrink:0;" onclick="window.CommonNeedKin && window.CommonNeedKin.clearPendingContextFiles()">Clear all</button>'
           : '';
         bar.innerHTML = chips + clearBtn;
       }
@@ -2934,7 +3148,9 @@
 
         // Kin self-controls & local file context commands
         if (/^(?:open|show|go\s+to|view)\s+(?:kin\s+|my\s+|chat\s+|action\s+)?history$/.test(lower)) return { type: 'kin_control', subTab: 'history' };
-        if (/^(?:open|show|go\s+to)\s+(?:kin\s+)?workflows?$/.test(lower)) return { type: 'kin_control', subTab: 'workflows' };
+        if (/^(?:open|show|go\s+to|view)\s+(?:kin\s+)?(?:routines?|workflows?)$/.test(lower)) return { type: 'kin_control', subTab: 'workflows' };
+        if (/^(?:open|show|go\s+to|view)\s+(?:kin\s+|my\s+|local\s+)?files$/.test(lower)) return { type: 'kin_control', subTab: 'files' };
+        if (/^(?:open|show|go\s+to|view)\s+new\s+(?:convo|conversation)$/.test(lower)) return { type: 'kin_control', subTab: 'new-convo' };
         if (/^(?:open|show|go\s+to)\s+(?:kin\s+)?settings?$/.test(lower)) return { type: 'kin_control', subTab: 'settings' };
         if (/^(?:open|show|go\s+to)\s+(?:kin(?:\s+console|\s+tab)?|(?:kin\s+)?agent(?:\s+console|\s+tab)?)$/.test(lower)) return { type: 'kin_control', subTab: 'agent' };
         if (/^(?:attach|add|upload)\s+(?:a\s+)?(?:local\s+)?(?:file|files|context|document|doc|pdf|note)$|^open\s+(?:the\s+)?(?:file|context)\s+tray$/.test(lower)) return { type: 'context_action', op: 'open_tray' };
@@ -2957,7 +3173,7 @@
           const code = /span|espa|es-/.test(v) ? 'es-US' : (/chin|mand|zh-/.test(v) ? 'zh-CN' : (/viet|vi-/.test(v) ? 'vi-VN' : 'en-US'));
           return { type: 'kin_control', voiceLanguage: code };
         }
-        if (/^(?:new\s+session|reset\s+session|start\s+over)$/.test(lower)) return { type: 'kin_control', op: 'reset_session' };
+        if (/^(?:(?:start\s+(?:a\s+)?)?new\s+(?:convo|conversation)|new\s+session|reset\s+session|start\s+over)$/.test(lower)) return { type: 'kin_control', op: 'reset_session' };
         if (/^(?:clear\s+(?:all\s+|local\s+)?history|delete\s+(?:all\s+|local\s+)?history)$/.test(lower)) return { type: 'kin_control', op: 'clear_history' };
         if (/^(?:clear\s+chat|clear\s+activity)$/.test(lower)) return { type: 'kin_control', op: 'clear_trace' };
         if (/^(?:hide\s+kin|close\s+kin(?:\s+bar)?|hide\s+floating\s+bar)$/.test(lower)) return { type: 'kin_control', op: 'close_floating' };
@@ -3166,7 +3382,7 @@
             return { type: 'filter_collectives_category', category: extraCat, label: cleaned };
           }
           const storeCat = matchCategory(cleaned, FREE_STORE_CATS);
-          if (storeCat && (hasStoreHint || cleaned.split(/\s+/).length <= 2) && !/\b(?:events?|basket|profile|modal|menu|delivery|settings|workflows?)\b/i.test(cleaned)) {
+          if (storeCat && (hasStoreHint || cleaned.split(/\s+/).length <= 2) && !/\b(?:events?|basket|profile|modal|menu|delivery|settings|workflows?|routines?|files?)\b/i.test(cleaned)) {
             return { type: 'filter_store_category', category: storeCat, label: cleaned };
           }
         }
@@ -3299,7 +3515,10 @@
           case 'fill_paperwork': return 'Update Paperwork fields';
           case 'generate_paperwork': return 'Generate encrypted paperwork (' + a.mode + ')';
           case 'toggle_nav_menu': return (a.desired === true ? 'Open' : (a.desired === false ? 'Close' : 'Toggle')) + ' navigation menu';
-          case 'kin_control': return a.subTab ? 'Open Kin ' + a.subTab : (a.approvalMode ? 'Set approval mode to ' + a.approvalMode : (a.op === 'clear_history' ? 'Clear local Kin history' : 'Update Kin'));
+          case 'kin_control': {
+            const subLabels = { agent: 'Kin', 'new-convo': 'New Convo', workflows: 'Kin Routines', files: 'Files', history: 'History', settings: 'Settings' };
+            return a.subTab ? 'Open ' + (subLabels[a.subTab] || ('Kin ' + a.subTab)) : (a.approvalMode ? 'Set approval mode to ' + a.approvalMode : (a.op === 'clear_history' ? 'Clear local Kin history' : (a.op === 'reset_session' ? 'Start a new convo' : 'Update Kin')));
+          }
           case 'context_action': return a.op === 'open_tray' ? 'Open local file context tray' : (a.op === 'clear_all' ? 'Clear attached local files' : 'Remove local file "' + a.query + '"');
           case 'paperwork_from_context': return 'Auto-fill paperwork from attached local files';
           case 'open_profile': return 'Open Profile & Local Instance';
@@ -4216,9 +4435,10 @@
 
           case 'kin_control': {
             if (action.subTab) {
+              const subLabels = { agent: 'Kin', 'new-convo': 'New Convo', workflows: 'Kin Routines', files: 'Files', history: 'History', settings: 'Settings' };
               navigateToTab(5, true);
               switchSubTab(action.subTab);
-              return { summary: action.subTab === 'agent' ? 'Opened Kin view.' : 'Opened Kin ' + action.subTab + ' view.' };
+              return { summary: 'Opened ' + (subLabels[action.subTab] || ('Kin ' + action.subTab)) + ' view.' };
             }
             if (action.approvalMode) {
               setApprovalMode(action.approvalMode);
@@ -4233,7 +4453,7 @@
             }
             if (action.op === 'reset_session') {
               resetSession();
-              return { summary: 'Started a fresh Navigator session (prior session saved to local History).' };
+              return { summary: 'Started a new convo (previous chat saved to local History).' };
             }
             if (action.op === 'clear_history') {
               clearAllHistory();
@@ -4391,16 +4611,16 @@
           }
         }
 
-        const learnMatch = /^learn\s+workflow\s+(.+)$/i.exec(utterance);
+        const learnMatch = /^learn\s+(?:routine|workflow)\s+(.+)$/i.exec(utterance);
         if (learnMatch) {
           startLearningWorkflow(learnMatch[1]);
           return;
         }
-        if (/^review\s+workflow$/i.test(lower)) {
+        if (/^review\s+(?:routine|workflow)$/i.test(lower)) {
           finishLearningWorkflow();
           return;
         }
-        const runWfMatch = /^run\s+workflow\s+([a-z0-9_-]+)(?:\s+(.+))?$/i.exec(utterance);
+        const runWfMatch = /^run\s+(?:routine|workflow)\s+([a-z0-9_-]+)(?:\s+(.+))?$/i.exec(utterance);
         if (runWfMatch) {
           const wf = state.workflows.find(w => w.name.toLowerCase() === runWfMatch[1].toLowerCase());
           if (wf) {
@@ -4416,7 +4636,14 @@
           renderRecordingAndReview();
         }
 
-        if (state.subTab !== 'agent' && state.activeMemberTab === 5) switchSubTab('agent');
+        if (state.subTab === 'new-convo' && state.activeMemberTab === 5 && (!source || source === 'text' || source === 'voice')) {
+          archiveCurrentSessionIfNeeded();
+          state.trace = [];
+          state.lastContext = { collective: null, item: null, event: null, list: [] };
+          switchSubTab('agent');
+        } else if (state.subTab !== 'agent' && state.activeMemberTab === 5) {
+          switchSubTab('agent');
+        }
         if (state.abortController) state.abortController.abort();
         const ctrl = new AbortController();
         state.abortController = ctrl;
@@ -4632,21 +4859,21 @@
         }
       }
 
-      /* ---------------- WORKFLOWS, VOICE, LIFECYCLE ---------------- */
+      /* ---------------- KIN ROUTINES, VOICE, LIFECYCLE ---------------- */
       function startLearningWorkflow(rawName) {
-        const clean = String(rawName || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'custom-workflow';
+        const clean = String(rawName || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'custom-routine';
         state.recordingWorkflow = { name: clean, steps: [] };
         state.draftWorkflow = null;
         switchSubTab('agent');
         syncUiChrome();
-        notify('Recording workflow "' + clean + '". Run commands, then click Review Workflow.');
+        notify('Recording Kin routine "' + clean + '". Run commands, then click Review Routine.');
       }
 
       function startRecordingFromInput() {
         const el = document.getElementById('kin-new-workflow-name');
         const name = (el && el.value || '').trim();
         if (!name) {
-          notify('Enter a short workflow name first.');
+          notify('Enter a short routine name first.');
           return;
         }
         if (el) el.value = '';
@@ -4665,7 +4892,7 @@
         state.draftWorkflow = {
           id: uid('wf'),
           name: rec.name,
-          description: 'Recorded Member PWA workflow (' + rec.steps.length + ' step' + (rec.steps.length === 1 ? '' : 's') + ').',
+          description: 'Recorded Kin routine (' + rec.steps.length + ' step' + (rec.steps.length === 1 ? '' : 's') + ').',
           placeholder: rec.steps.some(s => s.includes('{input}')) ? 'value' : undefined,
           steps: rec.steps,
           builtIn: false
@@ -4684,13 +4911,13 @@
         state.draftWorkflow = null;
         renderWorkflowsPanel();
         syncUiChrome();
-        notify('Saved workflow "' + savedName + '"!');
+        notify('Saved Kin routine "' + savedName + '"!');
       }
 
       function discardDraftWorkflow() {
         state.draftWorkflow = null;
         syncUiChrome();
-        notify('Discarded workflow draft.');
+        notify('Discarded routine draft.');
       }
 
       function runWorkflowById(id) {
@@ -4706,7 +4933,7 @@
         state.workflows = state.workflows.filter(w => w.id !== id || w.builtIn);
         persistWorkflows();
         renderWorkflowsPanel();
-        notify('Workflow removed.');
+        notify('Kin routine removed.');
       }
 
       function stopListening() {
@@ -4780,8 +5007,13 @@
       }
 
       function switchSubTab(tab) {
-        state.subTab = ['agent', 'workflows', 'history', 'settings'].includes(tab) ? tab : 'agent';
+        const rawTab = String(tab || '').trim().toLowerCase();
+        const aliasMap = { new_convo: 'new-convo', routines: 'workflows', kin_routines: 'workflows', 'kin-routines': 'workflows' };
+        const norm = aliasMap[rawTab] || rawTab;
+        state.subTab = SUBTAB_KEYS.includes(norm) ? norm : 'agent';
+        if (state.subTab === 'new-convo') renderNewConvoPanel();
         if (state.subTab === 'workflows') renderWorkflowsPanel();
+        if (state.subTab === 'files') renderFilesPanel();
         if (state.subTab === 'history') renderHistoryPanel();
         if (state.subTab === 'settings') {
           const urlEl = document.getElementById('kin-custom-url');
@@ -4882,7 +5114,7 @@
         const inputEl = document.getElementById('local-ai-user-input');
         if (inputEl) inputEl.value = '';
         syncUiChrome();
-        if (hadEntries) notify('Started a new Navigator session (saved to local History).');
+        if (hadEntries) notify('Started a new convo (previous chat saved to local History).');
       }
 
       function executeCardAction(idx) {
@@ -4969,7 +5201,15 @@
         removeLocalContextFile,
         clearLocalContextFiles,
         togglePaperworkPanel,
-        inspectLocalContextFile
+        inspectLocalContextFile,
+        startFreshConvo,
+        setFilesFilter,
+        setFilesSearch,
+        triggerFilesPanelPicker,
+        handleFilesPanelInput,
+        stageSavedContextFile,
+        unstagePendingContextFile,
+        clearPendingContextFiles
       };
 
       // Legacy compatibility bridges used by existing buttons & Stimulus controllers
@@ -4988,10 +5228,13 @@
         resetSession();
       };
 
+      renderNewConvoPanel();
       renderWorkflowsPanel();
+      renderFilesPanel();
       renderHistoryPanel();
       renderAttachedContextBar();
       bindContextDropzone();
+      bindFilesPanelDropzone();
       renderReadinessCheck();
       syncUiChrome();
     })();

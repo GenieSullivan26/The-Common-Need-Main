@@ -7,7 +7,7 @@ RSpec.describe "Kin App-Scoped Navigator", type: :request do
     load Rails.root.join("db/seeds.rb")
   end
 
-  it "renders cleaned Navigator Console with Kin/Workflows/History/Settings and relocated new session button" do
+  it "renders cleaned Navigator Console with Kin/New Convo/Kin Routines/Files/History/Settings tabs" do
     get "/"
     expect(response).to have_http_status(:ok)
 
@@ -15,16 +15,33 @@ RSpec.describe "Kin App-Scoped Navigator", type: :request do
     expect(subtab_bar).to be_present
     ordered_tabs = [
       'id="kin-subtab-agent"',
+      'id="kin-subtab-new-convo"',
       'id="kin-subtab-workflows"',
+      'id="kin-subtab-files"',
       'id="kin-subtab-history"',
-      'id="kin-subtab-settings"',
-      'id="kin-new-session-btn"'
+      'id="kin-subtab-settings"'
     ]
     tab_indices = ordered_tabs.map { |id| subtab_bar.index(id) }
     expect(tab_indices).to all(be_present)
     expect(tab_indices).to eq(tab_indices.sort)
     expect(subtab_bar).to match(%r{id="kin-subtab-agent"[^>]*>\s*Kin\s*</button>}m)
+    expect(subtab_bar).to match(%r{id="kin-subtab-new-convo"[^>]*>\s*New Convo\s*</button>}m)
+    expect(subtab_bar).to match(%r{id="kin-subtab-workflows"[^>]*>\s*Kin Routines\s*</button>}m)
+    expect(subtab_bar).to match(%r{id="kin-subtab-files"[^>]*>\s*Files\s*</button>}m)
+    expect(subtab_bar).to match(%r{id="kin-subtab-history"[^>]*>\s*History\s*</button>}m)
+    expect(subtab_bar).to match(%r{id="kin-subtab-settings"[^>]*>\s*Settings\s*</button>}m)
+    expect(response.body).not_to include('id="kin-new-session-btn"')
+    expect(response.body).not_to include("New Navigator Session")
 
+    expect(response.body).to include('id="kin-panel-new-convo"')
+    expect(response.body).to include('id="kin-start-new-convo-btn"')
+    expect(response.body).to include('id="kin-panel-files"')
+    expect(response.body).to include('id="kin-files-panel-input"')
+    expect(response.body).to include('id="kin-files-dropzone"')
+    expect(response.body).to include('id="kin-files-search"')
+    expect(response.body).to include('id="kin-files-list"')
+    expect(response.body).to include('id="kin-clear-files-btn"')
+    expect(response.body).to include("Record New Kin Routine")
     expect(response.body).to include('id="kin-panel-history"')
     expect(response.body).to include('id="kin-history-search"')
     expect(response.body).to include('id="kin-history-list"')
@@ -80,6 +97,12 @@ RSpec.describe "Kin App-Scoped Navigator", type: :request do
     expect(response.body).to include("cn_kin_local_history_v1")
     expect(response.body).to include("cn_kin_local_context_v1")
     expect(response.body).to include("pendingContextFiles")
+    expect(response.body).to include("renderFilesPanel")
+    expect(response.body).to include("renderNewConvoPanel")
+    expect(response.body).to include("handleFilesPanelInput")
+    expect(response.body).to include("stageSavedContextFile")
+    expect(response.body).to include("unstagePendingContextFile")
+    expect(response.body).to include("startFreshConvo")
     expect(response.body).to include("getElementById('role-view-member')")
     expect(response.body).to include('[data-kin-ui="true"]')
     expect(response.body).to include("127.0.0.1")

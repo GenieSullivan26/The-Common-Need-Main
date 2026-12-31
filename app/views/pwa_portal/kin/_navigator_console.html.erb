@@ -2,7 +2,7 @@
   LOCAL NODE RESOURCE NAVIGATOR • KIN APP-SCOPED AGENT • ZERO EXTERNAL API • OFFLINE-CAPABLE
 </div>
 
-<!-- COMPACT SUB-TAB SWITCHER (Kin / Workflows / History / Settings + New Session) -->
+<!-- COMPACT SUB-TAB SWITCHER (Kin / New Convo / Kin Routines / Files / History / Settings) -->
 <div class="kin-subtab-bar" id="kin-subtab-bar" data-kin-ui="true">
   <div class="kin-subtab-group" role="tablist" aria-label="Kin Navigator Views">
     <button type="button"
@@ -16,10 +16,26 @@
     <button type="button"
             role="tab"
             aria-selected="false"
+            id="kin-subtab-new-convo"
+            class="kin-subtab-btn"
+            onclick="window.CommonNeedKin && window.CommonNeedKin.switchSubTab('new-convo')">
+      New Convo
+    </button>
+    <button type="button"
+            role="tab"
+            aria-selected="false"
             id="kin-subtab-workflows"
             class="kin-subtab-btn"
             onclick="window.CommonNeedKin && window.CommonNeedKin.switchSubTab('workflows')">
-      Workflows
+      Kin Routines
+    </button>
+    <button type="button"
+            role="tab"
+            aria-selected="false"
+            id="kin-subtab-files"
+            class="kin-subtab-btn"
+            onclick="window.CommonNeedKin && window.CommonNeedKin.switchSubTab('files')">
+      Files
     </button>
     <button type="button"
             role="tab"
@@ -38,16 +54,6 @@
       Settings
     </button>
   </div>
-
-  <button type="button"
-          id="kin-new-session-btn"
-          class="kin-new-session-btn"
-          data-kin-ui="true"
-          title="New Navigator Session"
-          aria-label="New Navigator Session"
-          onclick="resetMemberGeminiChat()">
-    ✎
-  </button>
 </div>
 
 <!-- SUB-VIEW 1: AGENT CONSOLE & PRESERVED PAPERWORK AUTO-FILLER -->
@@ -59,29 +65,29 @@
       </h1>
     </div>
 
-    <!-- INLINE WORKFLOW RECORDING BANNER -->
+    <!-- INLINE ROUTINE RECORDING BANNER -->
     <div id="kin-recording-banner" class="kin-recording-banner hidden" data-kin-ui="true">
       <div class="kin-recording-head">
-        <span><span class="kin-rec-dot"></span><span id="kin-recording-title">Recording workflow…</span></span>
-        <button type="button" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.finishLearningWorkflow()">Review Workflow</button>
+        <span><span class="kin-rec-dot"></span><span id="kin-recording-title">Recording routine…</span></span>
+        <button type="button" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.finishLearningWorkflow()">Review Routine</button>
       </div>
       <ol id="kin-recording-steps" class="kin-step-ol"></ol>
       <div id="kin-recording-hint" style="font-size:11px; color:rgba(255,194,200,0.88);">
-        Run one or more commands below, then click Review Workflow or type <code>review workflow</code>.
+        Run one or more commands below, then click Review Routine or type <code>review routine</code>.
       </div>
     </div>
 
-    <!-- INLINE WORKFLOW REVIEW DRAFT CARD -->
+    <!-- INLINE ROUTINE REVIEW DRAFT CARD -->
     <div id="kin-review-card" class="kin-review-card hidden" data-kin-ui="true">
       <div style="font-size:10px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:var(--lime-bright);">
-        Review Recorded Workflow
+        Review Recorded Routine
       </div>
-      <div id="kin-review-name" style="font-size:15px; font-weight:800; color:var(--text-white);">workflow-name</div>
+      <div id="kin-review-name" style="font-size:15px; font-weight:800; color:var(--text-white);">routine-name</div>
       <div id="kin-review-desc" style="font-size:11.5px; color:rgba(244,247,232,0.72);"></div>
       <ol id="kin-review-steps" class="kin-step-ol"></ol>
       <div class="kin-btn-row">
         <button type="button" class="kin-btn-secondary" onclick="window.CommonNeedKin && window.CommonNeedKin.discardDraftWorkflow()">Discard</button>
-        <button type="button" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.saveDraftWorkflow()">Save Workflow</button>
+        <button type="button" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.saveDraftWorkflow()">Save Routine</button>
       </div>
     </div>
 
@@ -168,15 +174,48 @@
   </div>
 </div>
 
-<!-- SUB-VIEW 2: SAVED & RECORDABLE WORKFLOWS -->
+<!-- SUB-VIEW 2: NEW CONVO -->
+<div id="kin-panel-new-convo" class="kin-panel hidden" data-kin-ui="true">
+  <div class="kin-new-convo-wrap">
+    <div class="kin-new-convo-card">
+      <span class="kin-privacy-pill">🔒 Device Only · Prior Chat Saved in History</span>
+      <h2 style="font-size:22px; font-weight:500; color:var(--text-white); letter-spacing:-0.4px; line-height:1.3; margin:0;">
+        Start a new convo, <span id="kin-new-convo-first-name" style="color:var(--lime-bright); font-weight:600;">Rosa</span>?
+      </h2>
+      <div id="kin-new-convo-status" class="kin-workflow-desc">
+        Ready for a fresh conversation. Type or speak anything in the Kin bar below, or attach a local file.
+      </div>
+      <div class="kin-btn-row" style="justify-content:center; margin-top:4px;">
+        <button type="button"
+                id="kin-start-new-convo-btn"
+                class="kin-btn-primary"
+                onclick="window.CommonNeedKin && window.CommonNeedKin.startFreshConvo()">
+          Start New Convo
+        </button>
+        <button type="button"
+                class="kin-btn-secondary"
+                onclick="window.CommonNeedKin && window.CommonNeedKin.toggleContextTray(true)">
+          📎 Add Local File
+        </button>
+        <button type="button"
+                class="kin-btn-secondary"
+                onclick="window.CommonNeedKin && window.CommonNeedKin.switchSubTab('history')">
+          🕓 View History
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SUB-VIEW 3: SAVED & RECORDABLE KIN ROUTINES -->
 <div id="kin-panel-workflows" class="kin-panel hidden" data-kin-ui="true">
   <div class="kin-workflow-card">
     <div class="kin-workflow-title">
-      <span>Record New Workflow</span>
-      <span class="kin-engine-badge">localStorage</span>
+      <span>Record New Kin Routine</span>
+      <span class="kin-privacy-pill">🔒 Device Only</span>
     </div>
     <div class="kin-workflow-desc">
-      Name a workflow, then run Kin commands inside the Member PWA. Quoted text becomes a reusable <code>{input}</code> slot.
+      Name a routine, then run Kin commands inside the Member PWA. Quoted text becomes a reusable <code>{input}</code> slot.
     </div>
     <div style="display:flex; gap:6px; align-items:center;">
       <input type="text"
@@ -195,7 +234,58 @@
   <div id="kin-workflows-list" style="display:flex; flex-direction:column; gap:8px;"></div>
 </div>
 
-<!-- SUB-VIEW 3: PRIVATE ON-DEVICE CHAT & ACTION HISTORY -->
+<!-- SUB-VIEW 4: PRIVATE ON-DEVICE FILES -->
+<div id="kin-panel-files" class="kin-panel hidden" data-kin-ui="true">
+  <div class="kin-history-card">
+    <div class="kin-workflow-title">
+      <span>Local Files</span>
+      <span class="kin-privacy-pill">🔒 Device Only · 0 Shared</span>
+    </div>
+    <div class="kin-workflow-desc">
+      Files and notes you share with Kin stay privately on this device only. Never uploaded to your federated instance or the Common Need database.
+    </div>
+    <input type="file"
+           id="kin-files-panel-input"
+           class="hidden"
+           multiple
+           onchange="window.CommonNeedKin && window.CommonNeedKin.handleFilesPanelInput(this.files); this.value='';">
+    <div id="kin-files-dropzone" class="kin-dropzone">
+      <button type="button"
+              id="kin-files-upload-btn"
+              class="kin-btn-primary"
+              onclick="window.CommonNeedKin && window.CommonNeedKin.triggerFilesPanelPicker()">
+        + Add Files to Device
+      </button>
+      <div class="kin-dropzone-hint">
+        Or drag &amp; drop PDF, DOCX, TXT, MD, CSV, JSON, HTML, images, audio &amp; more
+      </div>
+    </div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <input type="text"
+             id="kin-files-search"
+             class="dark-input kin-input-compact"
+             style="flex:1;"
+             placeholder="Search local files…"
+             oninput="window.CommonNeedKin && window.CommonNeedKin.setFilesSearch(this.value)">
+      <button type="button"
+              id="kin-clear-files-btn"
+              class="kin-btn-danger"
+              onclick="window.CommonNeedKin && window.CommonNeedKin.clearLocalContextFiles()">
+        Clear All
+      </button>
+    </div>
+    <div class="kin-history-filters" role="group" aria-label="Filter files">
+      <button type="button" class="kin-filter-pill active" data-files-filter="all" onclick="window.CommonNeedKin && window.CommonNeedKin.setFilesFilter('all')">All</button>
+      <button type="button" class="kin-filter-pill" data-files-filter="docs" onclick="window.CommonNeedKin && window.CommonNeedKin.setFilesFilter('docs')">Documents</button>
+      <button type="button" class="kin-filter-pill" data-files-filter="notes" onclick="window.CommonNeedKin && window.CommonNeedKin.setFilesFilter('notes')">Notes</button>
+      <button type="button" class="kin-filter-pill" data-files-filter="media" onclick="window.CommonNeedKin && window.CommonNeedKin.setFilesFilter('media')">Media</button>
+    </div>
+  </div>
+
+  <div id="kin-files-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+</div>
+
+<!-- SUB-VIEW 5: PRIVATE ON-DEVICE CHAT & ACTION HISTORY -->
 <div id="kin-panel-history" class="kin-panel hidden" data-kin-ui="true">
   <div class="kin-history-card">
     <div class="kin-workflow-title">
