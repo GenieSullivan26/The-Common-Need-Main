@@ -346,22 +346,23 @@
   <div class="kin-settings-card">
     <div class="kin-workflow-title">
       <span>Your Private Data</span>
-      <span class="kin-privacy-pill">Nothing Shared</span>
+      <span id="kin-data-privacy-pill" class="kin-privacy-pill">Nothing Shared</span>
     </div>
     <div class="kin-workflow-desc">
       Your past chats and saved files stay right here inside your browser on this device. Nothing is ever sent out or shared with anyone else.
     </div>
     <div id="kin-privacy-stats" class="kin-readiness-grid"></div>
-    <div class="kin-btn-row" style="justify-content:flex-start;">
+    <div class="kin-btn-row" style="justify-content:flex-start; flex-wrap:wrap;">
       <button type="button" class="kin-btn-danger" onclick="window.CommonNeedKin && window.CommonNeedKin.clearAllHistory()">Clear Past Chats</button>
       <button type="button" class="kin-btn-danger" onclick="window.CommonNeedKin && window.CommonNeedKin.clearLocalContextFiles()">Clear Saved Files</button>
+      <button type="button" id="kin-privacy-disconnect-cloud-btn" class="kin-btn-danger" onclick="window.CommonNeedKin && window.CommonNeedKin.disconnectCloudAi(true)">Disconnect Cloud AI</button>
     </div>
   </div>
 
   <div class="kin-settings-card">
     <div class="kin-workflow-title">
-      <span>How Kin Thinks (Private &amp; Offline)</span>
-      <span class="kin-engine-badge">No Cloud</span>
+      <span id="kin-thinks-title">How Kin Thinks</span>
+      <span id="kin-ai-mode-badge" class="kin-engine-badge">NO CLOUD</span>
     </div>
     <div class="kin-mode-option-list">
       <button type="button" class="kin-mode-option" data-kin-ai-mode="local_only" onclick="window.CommonNeedKin && window.CommonNeedKin.setAiMode('local_only')">
@@ -371,6 +372,10 @@
       <button type="button" class="kin-mode-option" data-kin-ai-mode="custom_server" onclick="window.CommonNeedKin && window.CommonNeedKin.setAiMode('custom_server')">
         <strong>Your Own Local AI (Optional)</strong>
         <span>For folks who run Ollama on their own computer. Only connects to your own device—never outside websites.</span>
+      </button>
+      <button type="button" class="kin-mode-option" data-kin-ai-mode="cloud_ai" onclick="window.CommonNeedKin && window.CommonNeedKin.setAiMode('cloud_ai')">
+        <strong>Your Own Cloud AI (Optional)</strong>
+        <span>Sign in with your own OpenRouter account—or paste your own Gemini/OpenAI key. Stays in your browser; never shared with us.</span>
       </button>
     </div>
 
@@ -396,6 +401,76 @@
       <div style="font-size:10.5px; color:rgba(244,247,232,0.62); line-height:1.4;">
         Safety rule: outside websites are always blocked so your info stays on your own device.
       </div>
+    </div>
+
+    <div id="kin-cloud-ai-fields" class="kin-cloud-panel hidden">
+      <div id="kin-cloud-disconnected-bar" style="display:flex; flex-direction:column; gap:6px;">
+        <button type="button" id="kin-openrouter-signin-btn" class="kin-btn-primary" style="width:100%;" onclick="window.CommonNeedKin && window.CommonNeedKin.startOpenRouterOAuth()">
+          Sign in with OpenRouter
+        </button>
+        <div style="font-size:10.5px; color:rgba(244,247,232,0.66); line-height:1.38;">
+          Starts free with <code>openrouter/free</code> ($0). No key sharing—connects straight from your browser.
+        </div>
+      </div>
+
+      <div id="kin-cloud-connected-bar" class="kin-cloud-connected-box hidden">
+        <span class="kin-cloud-connected-label">
+          <span class="kin-cloud-dot" aria-hidden="true"></span>
+          <span id="kin-cloud-connected-label">Connected via OpenRouter</span>
+        </span>
+        <button type="button" id="kin-cloud-disconnect-btn" class="kin-btn-danger" onclick="window.CommonNeedKin && window.CommonNeedKin.disconnectCloudAi(false)">Disconnect</button>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <label class="kin-field-label" for="kin-cloud-model-select">MODEL</label>
+        <select id="kin-cloud-model-select" class="dark-input kin-input-compact" onchange="window.CommonNeedKin && window.CommonNeedKin.setCloudModel(this.value)">
+          <option value="openrouter/free">openrouter/free ($0 Free Default)</option>
+          <option value="google/gemini-2.5-flash">google/gemini-2.5-flash (Fast)</option>
+          <option value="openrouter/auto">openrouter/auto (Smart Pick)</option>
+          <option value="__custom__">Custom model ID…</option>
+        </select>
+        <div id="kin-cloud-custom-model-wrap" class="hidden">
+          <input type="text" id="kin-cloud-custom-model" class="dark-input kin-input-compact" placeholder="Enter custom model ID (e.g. google/gemini-2.5-flash)" oninput="window.CommonNeedKin && window.CommonNeedKin.setCloudCustomModel(this.value)">
+        </div>
+      </div>
+
+      <label class="kin-toggle-row" for="kin-cloud-block-telemetry">
+        <span class="kin-toggle-copy">
+          <strong>Block AI Telemetry &amp; Training (Recommended)</strong>
+          <span>Tells OpenRouter to only use providers that don't store or train on your chats.</span>
+        </span>
+        <span class="kin-switch">
+          <input type="checkbox" id="kin-cloud-block-telemetry" checked onchange="window.CommonNeedKin && window.CommonNeedKin.setCloudBlockTelemetry(this.checked)">
+          <span class="kin-switch-slider" aria-hidden="true"></span>
+        </span>
+      </label>
+
+      <div>
+        <button type="button" id="kin-byok-toggle-btn" class="kin-link-btn" aria-expanded="false" onclick="window.CommonNeedKin && window.CommonNeedKin.toggleByokPanel()">
+          Or paste your own API key
+        </button>
+      </div>
+
+      <div id="kin-byok-panel" class="kin-byok-box hidden">
+        <div>
+          <label class="kin-field-label" for="kin-cloud-provider-select">PROVIDER</label>
+          <select id="kin-cloud-provider-select" class="dark-input kin-input-compact" onchange="window.CommonNeedKin && window.CommonNeedKin.setCloudProvider(this.value)">
+            <option value="gemini">Gemini</option>
+            <option value="openai">OpenAI</option>
+            <option value="openrouter">OpenRouter</option>
+          </select>
+        </div>
+        <div>
+          <label class="kin-field-label" for="kin-cloud-api-key-input">YOUR API KEY (BROWSER ONLY)</label>
+          <input type="password" id="kin-cloud-api-key-input" class="dark-input kin-input-compact" autocomplete="off" spellcheck="false" placeholder="Paste your API key (stored in this browser only)">
+        </div>
+        <div class="kin-btn-row" style="justify-content:flex-start; flex-wrap:wrap;">
+          <button type="button" id="kin-cloud-save-key-btn" class="kin-btn-primary" onclick="window.CommonNeedKin && window.CommonNeedKin.saveCloudKeyLocally()">Save Key Locally</button>
+          <button type="button" id="kin-cloud-forget-key-btn" class="kin-btn-danger" onclick="window.CommonNeedKin && window.CommonNeedKin.forgetCloudKey()">Forget Key</button>
+        </div>
+      </div>
+
+      <div id="kin-cloud-status" style="font-size:11px; color:rgba(244,247,232,0.75); min-height:14px;"></div>
     </div>
   </div>
 

@@ -119,9 +119,12 @@ RSpec.describe "Kin App-Scoped Navigator", type: :request do
     expect(response.body).to include("toggle_nav_menu")
     expect(response.body).to include("performDomToggleCheckbox")
     expect(response.body).not_to include("toggleNumbersOverlay")
-    expect(response.body).not_to include("api.openai.com")
+    expect(response.body).to include("aiMode: 'local_only'")
+    expect(response.body).to include('id="kin-ai-mode-badge" class="kin-engine-badge">NO CLOUD</span>')
     expect(response.body).not_to include("api.anthropic.com")
-    expect(response.body).not_to include("generativelanguage.googleapis.com")
+    expect(response.body).not_to match(/sk-or-[a-zA-Z0-9_-]{8,}/)
+    expect(response.body).not_to match(/sk-proj-[a-zA-Z0-9_-]{8,}/)
+    expect(response.body).not_to match(/AIzaSy[a-zA-Z0-9_-]{8,}/)
   end
 
   it "preserves Member dropdown order, clean topbar, and Common Need branding" do
@@ -164,5 +167,28 @@ RSpec.describe "Kin App-Scoped Navigator", type: :request do
     expect(member_only_html).not_to include("LOOPBACK ONLY")
     expect(member_only_html).not_to include("LOW-DATA DYNAMIC WINDOW")
     expect(member_only_html).not_to include("ZERO MEANS-TEST")
+  end
+
+  it "adds opt-in Your Own Cloud AI with OpenRouter PKCE, no-telemetry defaults, and BYOK fallback" do
+    get "/"
+    expect(response).to have_http_status(:ok)
+
+    expect(response.body).to include("Your Own Cloud AI (Optional)")
+    expect(response.body).to include("Sign in with OpenRouter")
+    expect(response.body).to include("openrouter/free")
+    expect(response.body).to include("Block AI Telemetry &amp; Training (Recommended)")
+    expect(response.body).to include("Or paste your own API key")
+    expect(response.body).to include("Save Key Locally")
+    expect(response.body).to include("Forget Key")
+    expect(response.body).to include("Disconnect Cloud AI")
+
+    expect(response.body).to include("kin_cloud_api_key")
+    expect(response.body).to include("https://openrouter.ai/auth")
+    expect(response.body).to include("https://openrouter.ai/api/v1/auth/keys")
+    expect(response.body).to include("https://openrouter.ai/api/v1/chat/completions")
+    expect(response.body).to include("data_collection: 'deny'")
+    fallback_copy = "No private free cloud spot is open right now—want to switch back to " \
+                    "Built-In offline mode, or allow standard free models in Settings?"
+    expect(response.body).to include(fallback_copy)
   end
 end

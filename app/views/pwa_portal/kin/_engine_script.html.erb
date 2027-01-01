@@ -13,6 +13,26 @@
       const WORKFLOWS_KEY = 'cn_kin_workflows_v1';
       const HISTORY_KEY = 'cn_kin_local_history_v1';
       const CONTEXT_KEY = 'cn_kin_local_context_v1';
+      const CLOUD_API_KEY_STORAGE = 'kin_cloud_api_key';
+      const PKCE_VERIFIER_STORAGE = 'kin_openrouter_pkce_verifier';
+      const PKCE_RETURN_STORAGE = 'kin_openrouter_pkce_return';
+      const CLOUD_MODEL_PRESETS = {
+        openrouter: [
+          { value: 'openrouter/free', label: 'openrouter/free ($0 Free Default)' },
+          { value: 'google/gemini-2.5-flash', label: 'google/gemini-2.5-flash (Fast)' },
+          { value: 'openrouter/auto', label: 'openrouter/auto (Smart Pick)' }
+        ],
+        gemini: [
+          { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash (Fast Default)' },
+          { value: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite (Lightest)' },
+          { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro (Deep Reasoning)' }
+        ],
+        openai: [
+          { value: 'gpt-4o-mini', label: 'gpt-4o-mini (Fast Default)' },
+          { value: 'gpt-4.1-mini', label: 'gpt-4.1-mini' },
+          { value: 'gpt-4o', label: 'gpt-4o' }
+        ]
+      };
       const MAX_HISTORY_SESSIONS = 25;
       const MAX_HISTORY_ENTRIES_PER_SESSION = 40;
       const MAX_TOTAL_HISTORY_ENTRIES = 120;
@@ -28,7 +48,11 @@
         voiceLanguage: 'en-US',
         customBaseUrl: 'http://127.0.0.1:11434/v1',
         customModel: 'qwen2.5:7b',
-        customApiKey: ''
+        customApiKey: '',
+        cloudProvider: 'openrouter',
+        cloudModel: 'openrouter/free',
+        cloudCustomModel: '',
+        blockTelemetry: true
       };
 
       const BUILT_IN_WORKFLOWS = [
@@ -229,6 +253,7 @@
         pendingContextFiles: [],
         localContextFiles: loadLocalContext(),
         contextTrayOpen: false,
+        byokPanelOpen: false,
         subTab: 'agent',
         activeMemberTab: 5,
         trace: [],
@@ -810,6 +835,7 @@
         });
         const customFields = document.getElementById('kin-custom-server-fields');
         if (customFields) customFields.classList.toggle('hidden', state.settings.aiMode !== 'custom_server');
+        renderCloudSettingsUi();
 
         renderRecordingAndReview();
         renderApprovalCards();
@@ -869,6 +895,7 @@
         if (engine === 'local_docs') return 'Guide';
         if (engine === 'local_search') return 'Search';
         if (engine === 'custom_model') return 'Local AI';
+        if (engine === 'cloud_ai') return 'Your Cloud';
         if (engine === 'local_context') return 'Your Files';
         return 'Kin';
       }
@@ -1901,6 +1928,134 @@
         }).join('');
       }
 
+      function getCloudProviderLabel(provider) {
+        const p = provider || state.settings.cloudProvider || 'openrouter';
+        if (p === 'gemini') return 'Gemini';
+        if (p === 'openai') return 'OpenAI';
+        return 'OpenRouter';
+      }
+
+      function getDefaultModelForProvider(provider) {
+        const list = CLOUD_MODEL_PRESETS[provider] || CLOUD_MODEL_PRESETS.openrouter;
+        return (list[0] && list[0].value) || 'openrouter/free';
+      }
+
+      function getActiveCloudModel() {
+        const custom = String(state.settings.cloudCustomModel || '').trim();
+        if (state.settings.cloudModel === '__custom__' && custom) return custom;
+        const m = String(state.settings.cloudModel || '').trim();
+        if (m && m !== '__custom__') return m;
+        return getDefaultModelForProvider(state.settings.cloudProvider || 'openrouter');
+      }
+
+      function loadCloudApiKey() {
+        try {
+          return String(localStorage.getItem(CLOUD_API_KEY_STORAGE) || '').trim();
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function saveCloudApiKey(key) {
+        try {
+          localStorage.setItem(CLOUD_API_KEY_STORAGE, String(key || '').trim());
+        } catch (e) {
+          notify('Could not save your key in browser storage.');
+        }
+      }
+
+      function clearCloudApiKey() {
+        try {
+          localStorage.removeItem(CLOUD_API_KEY_STORAGE);
+        } catch (e) {}
+      }
+
+      function hasCloudApiKey() {
+        return loadCloudApiKey().length > 0;
+      }
+
+      function isCloudAiConnected() {
+        return state.settings.aiMode === 'cloud_ai' && hasCloudApiKey();
+      }
+
+      function maskApiKey(key) {
+        const s = String(key || '').trim();
+        if (!s) return '';
+        if (s.length <= 10) return s.slice(0, 3) + '…';
+        return s.slice(0, 6) + '…' + s.slice(-4);
+      }
+
+      function renderCloudSettingsUi() {
+        const aiMode = state.settings.aiMode || 'local_only';
+        const isCloudMode = aiMode === 'cloud_ai';
+        const cloudKey = loadCloudApiKey();
+        const connected = isCloudMode && cloudKey.length > 0;
+        const provider = ['openrouter', 'gemini', 'openai'].includes(state.settings.cloudProvider)
+          ? state.settings.cloudProvider
+          : 'openrouter';
+
+        const badge = document.getElementById('kin-ai-mode-badge');
+        if (badge) {
+          badge.textContent = isCloudMode ? 'YOUR CLOUD' : 'NO CLOUD';
+          badge.classList.toggle('is-cloud', isCloudMode);
+        }
+
+        const dataPill = document.getElementById('kin-data-privacy-pill');
+        if (dataPill) {
+          dataPill.textContent = connected ? 'Your Own Cloud Active' : 'Nothing Shared';
+          dataPill.classList.toggle('is-cloud', connected);
+        }
+
+        const cloudFields = document.getElementById('kin-cloud-ai-fields');
+        if (cloudFields) cloudFields.classList.toggle('hidden', !isCloudMode);
+
+        const discBar = document.getElementById('kin-cloud-disconnected-bar');
+        const connBar = document.getElementById('kin-cloud-connected-bar');
+        const connLabel = document.getElementById('kin-cloud-connected-label');
+        if (discBar) discBar.classList.toggle('hidden', cloudKey.length > 0);
+        if (connBar) connBar.classList.toggle('hidden', cloudKey.length === 0);
+        if (connLabel && cloudKey.length > 0) {
+          connLabel.textContent = 'Connected via ' + getCloudProviderLabel(provider) + ' (' + maskApiKey(cloudKey) + ')';
+        }
+
+        const modelSelect = document.getElementById('kin-cloud-model-select');
+        const customWrap = document.getElementById('kin-cloud-custom-model-wrap');
+        const customInput = document.getElementById('kin-cloud-custom-model');
+        const presets = CLOUD_MODEL_PRESETS[provider] || CLOUD_MODEL_PRESETS.openrouter;
+        if (modelSelect) {
+          const desired = state.settings.cloudModel || getDefaultModelForProvider(provider);
+          const optionsHtml = presets.map(opt => (
+            '<option value="' + esc(opt.value) + '">' + esc(opt.label) + '</option>'
+          )).join('') + '<option value="__custom__">Custom model ID…</option>';
+          if (modelSelect.dataset.provider !== provider) {
+            modelSelect.innerHTML = optionsHtml;
+            modelSelect.dataset.provider = provider;
+          }
+          const isPreset = presets.some(p => p.value === desired);
+          modelSelect.value = (desired === '__custom__' || !isPreset) ? '__custom__' : desired;
+          if (customWrap) customWrap.classList.toggle('hidden', modelSelect.value !== '__custom__');
+        }
+        if (customInput && document.activeElement !== customInput) {
+          customInput.value = state.settings.cloudCustomModel || '';
+        }
+
+        const telemetryChk = document.getElementById('kin-cloud-block-telemetry');
+        if (telemetryChk) telemetryChk.checked = state.settings.blockTelemetry !== false;
+
+        const byokToggle = document.getElementById('kin-byok-toggle-btn');
+        const byokPanel = document.getElementById('kin-byok-panel');
+        if (byokToggle) byokToggle.setAttribute('aria-expanded', state.byokPanelOpen ? 'true' : 'false');
+        if (byokPanel) byokPanel.classList.toggle('hidden', !state.byokPanelOpen);
+
+        const provSelect = document.getElementById('kin-cloud-provider-select');
+        if (provSelect && provSelect.value !== provider) provSelect.value = provider;
+
+        const disconnectDataBtn = document.getElementById('kin-privacy-disconnect-cloud-btn');
+        if (disconnectDataBtn) {
+          disconnectDataBtn.classList.toggle('hidden', !isCloudMode && cloudKey.length === 0);
+        }
+      }
+
       function renderPrivacyStats() {
         const box = document.getElementById('kin-privacy-stats');
         if (!box) return;
@@ -1908,11 +2063,20 @@
         const entriesCount = state.history.sessions.reduce((sum, s) => sum + ((s.entries && s.entries.length) || 0), 0);
         const histBytes = estimateStorageBytes(HISTORY_KEY);
         const ctxBytes = estimateStorageBytes(CONTEXT_KEY);
+        const cloudOn = isCloudAiConnected();
+        const providerLabel = getCloudProviderLabel(state.settings.cloudProvider);
+        const privacyTag = state.settings.blockTelemetry !== false ? 'No Training' : 'Standard';
+        const sharedOutsideText = cloudOn
+          ? 'Your ' + providerLabel + ' (' + privacyTag + ')'
+          : '0 bytes';
+        const trackingText = cloudOn
+          ? (state.settings.blockTelemetry !== false ? '0 bytes (Blocked)' : 'Provider Standard')
+          : '0 bytes';
         box.innerHTML = [
           ['Your Past Chats', sessionsCount + ' chat(s) · ' + entriesCount + ' saved (' + formatBytes(histBytes) + ')'],
           ['Your Private Files', state.localContextFiles.length + ' file(s) (' + formatBytes(ctxBytes) + ')'],
-          ['Shared With Outside Hubs', '0 bytes'],
-          ['Tracking Sent Out', '0 bytes']
+          ['Shared With Outside Hubs', sharedOutsideText],
+          ['Tracking Sent Out', trackingText]
         ].map(pair => '<div class="kin-readiness-item">' + esc(pair[0]) + '<strong>' + esc(pair[1]) + '</strong></div>').join('');
       }
 
@@ -1925,9 +2089,13 @@
         const orgsCount = typeof organizationsCatalog !== 'undefined' && Array.isArray(organizationsCatalog) ? organizationsCatalog.length : document.querySelectorAll('.member-org-card').length;
         const eventsCount = document.querySelectorAll('#member-calendar-events-list .calendar-event-card').length;
         const entriesCount = state.history.sessions.reduce((sum, s) => sum + ((s.entries && s.entries.length) || 0), 0);
+        const cloudOn = isCloudAiConnected();
         const engineLabelText = state.settings.aiMode === 'custom_server'
           ? (isAllowedLocalUrl(state.settings.customBaseUrl) ? 'Your Computer AI' : 'Blocked Address')
-          : 'Private & On Device';
+          : (state.settings.aiMode === 'cloud_ai'
+            ? (cloudOn ? 'Your Cloud (' + getCloudProviderLabel(state.settings.cloudProvider) + ')' : 'Cloud AI (Not Connected)')
+            : 'Private & On Device');
+        const sharedOutsideVal = cloudOn ? getCloudProviderLabel(state.settings.cloudProvider) + ' Only' : '0 bytes';
 
         box.innerHTML = [
           ['App Buttons', controls + ' ready'],
@@ -1938,9 +2106,183 @@
           ['Your Past Chats', entriesCount + ' on device'],
           ['Your Private Files', state.localContextFiles.length + ' on device'],
           ['How Kin Thinks', engineLabelText],
-          ['Shared Outside', '0 bytes']
+          ['Shared Outside', sharedOutsideVal]
         ].map(pair => '<div class="kin-readiness-item">' + esc(pair[0]) + '<strong>' + esc(pair[1]) + '</strong></div>').join('');
         renderPrivacyStats();
+      }
+
+      /* ---------------- CLIENT-SIDE OPENROUTER OAUTH PKCE ---------------- */
+      function base64UrlEncode(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+      }
+
+      function generateCodeVerifier() {
+        const bytes = new Uint8Array(64);
+        window.crypto.getRandomValues(bytes);
+        return base64UrlEncode(bytes);
+      }
+
+      async function generateCodeChallenge(verifier) {
+        const data = new TextEncoder().encode(verifier);
+        const digest = await window.crypto.subtle.digest('SHA-256', data);
+        return base64UrlEncode(new Uint8Array(digest));
+      }
+
+      function buildCleanCallbackUrl() {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('code');
+        url.searchParams.delete('state');
+        url.hash = '';
+        return url.toString();
+      }
+
+      async function startOpenRouterOAuth() {
+        if (!window.crypto || !window.crypto.subtle || typeof window.crypto.getRandomValues !== 'function') {
+          setCloudStatus('Your browser needs HTTPS or localhost for OpenRouter sign-in. Try pasting your key below instead.', true, false);
+          state.byokPanelOpen = true;
+          renderCloudSettingsUi();
+          return;
+        }
+        try {
+          const verifier = generateCodeVerifier();
+          const challenge = await generateCodeChallenge(verifier);
+          sessionStorage.setItem(PKCE_VERIFIER_STORAGE, verifier);
+          sessionStorage.setItem(PKCE_RETURN_STORAGE, '1');
+          const callbackUrl = buildCleanCallbackUrl();
+          const authUrl = 'https://openrouter.ai/auth?callback_url=' + encodeURIComponent(callbackUrl)
+            + '&code_challenge=' + encodeURIComponent(challenge)
+            + '&code_challenge_method=S256';
+          window.location.assign(authUrl);
+        } catch (err) {
+          setCloudStatus("Couldn't start OpenRouter sign-in: " + ((err && err.message) || 'browser error'), true, false);
+        }
+      }
+
+      async function handleOpenRouterOAuthCallback() {
+        let code = '';
+        let verifier = '';
+        try {
+          const params = new URLSearchParams(window.location.search);
+          code = (params.get('code') || '').trim();
+          if (!code) return;
+          verifier = (sessionStorage.getItem(PKCE_VERIFIER_STORAGE) || '').trim();
+          sessionStorage.removeItem(PKCE_VERIFIER_STORAGE);
+          sessionStorage.removeItem(PKCE_RETURN_STORAGE);
+          const cleanUrl = buildCleanCallbackUrl();
+          if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState({}, document.title, cleanUrl);
+          }
+        } catch (e) {
+          return;
+        }
+
+        if (typeof window.switchMemberTab === 'function') window.switchMemberTab(5);
+        switchSubTab('settings');
+
+        if (!verifier) {
+          setCloudStatus('OpenRouter sign-in timed out. Tap Sign in with OpenRouter to try again.', true, false);
+          notify('Please tap Sign in with OpenRouter again.');
+          return;
+        }
+
+        setCloudStatus('Finishing OpenRouter sign-in…', false, false);
+        try {
+          const res = await fetch('https://openrouter.ai/api/v1/auth/keys', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              code,
+              code_verifier: verifier,
+              code_challenge_method: 'S256'
+            })
+          });
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            const detail = (errBody && errBody.error && (errBody.error.message || errBody.error)) || ('HTTP ' + res.status);
+            throw new Error(String(detail));
+          }
+          const data = await res.json();
+          const apiKey = data && typeof data.key === 'string' ? data.key.trim() : '';
+          if (!apiKey) throw new Error('No key came back from OpenRouter.');
+          saveCloudApiKey(apiKey);
+          state.settings.aiMode = 'cloud_ai';
+          state.settings.cloudProvider = 'openrouter';
+          state.settings.cloudModel = 'openrouter/free';
+          state.settings.cloudCustomModel = '';
+          state.settings.blockTelemetry = true;
+          persistSettings();
+          setCloudStatus('Connected via OpenRouter! Using openrouter/free ($0) with privacy lock ON.', false, true);
+          renderCloudSettingsUi();
+          renderReadinessCheck();
+          syncUiChrome();
+          notify('Connected to OpenRouter! Ready to go on openrouter/free ($0).');
+        } catch (err) {
+          setCloudStatus("Couldn't finish OpenRouter sign-in: " + ((err && err.message) || 'network error'), true, false);
+          notify("Couldn't finish OpenRouter sign-in. Try again anytime.");
+        }
+      }
+
+      /* ---------------- SHARED AI PROMPT & PLAN PARSING ---------------- */
+      function buildAiSystemPrompt(docs, snapshot, attachedFiles) {
+        const controls = scanAppControls(35).controls.map(c => c.label + ' (' + c.role + ')').join(', ');
+        const contextList = (attachedFiles && attachedFiles.length > 0 ? attachedFiles : []).concat(state.localContextFiles || []);
+        const seenCtx = new Set();
+        const dedupedCtx = contextList.filter(f => {
+          if (!f || !f.id || seenCtx.has(f.id)) return false;
+          seenCtx.add(f.id);
+          return true;
+        });
+        const localContextSnippet = dedupedCtx.length > 0
+          ? ' Local device-only file context: ' + dedupedCtx.slice(0, 4).map(f => '[' + f.name + '] ' + String(f.extractedText || f.preview || '').replace(/\s+/g, ' ').slice(0, 600)).join(' | ')
+          : '';
+        let liveContextSnippet = '';
+        if (snapshot) {
+          const topOrgs = (snapshot.collectives || []).slice(0, 5).map(c => c.title + ' (' + [c.address, c.hours].filter(Boolean).join(', ') + ')').join('; ');
+          liveContextSnippet = ' Live app state: ' + (snapshot.profile ? snapshot.profile.instanceName + ' (' + snapshot.profile.instanceCode + ')' : NODE_CODE)
+            + ' · ' + (snapshot.storeItems ? snapshot.storeItems.length : 0) + ' free store items'
+            + ' · ' + (snapshot.collectives ? snapshot.collectives.length : 0) + ' collectives'
+            + ' · ' + (snapshot.events ? snapshot.events.length : 0) + ' events'
+            + ' · ' + (snapshot.basket ? snapshot.basket.totalQty : 0) + ' basket item(s).'
+            + (topOrgs ? ' Key collectives: ' + topOrgs + '.' : '');
+        }
+        return KIN_SYSTEM_PROMPT + '\n\n'
+          + 'Respond ONLY with a JSON array of Member PWA action objects chosen from: reply (message), navigate_tab (tab: 1|2|3|4|5|6), filter_store_category (category), search_free_store (query), filter_collectives_category (category), search_collectives (query), sort_collectives (sortBy: featured|rating|distance|events), open_collective (query, modalTab), switch_org_modal_tab (modalTab: goods|events|reviews|about), toggle_delivery_updates (desired), simulate_delivery_stop (stopNum), adjust_basket_qty (query, delta|exactQty), toggle_handoff_flag (flag: steps|wait, desired), dispatch_courier, filter_calendar (value), switch_calendar_view (mode: list|grid), search_calendar (query), rsvp_event (query, partySize, childcare, ada, interp), open_paperwork (query, householdSize, language), close_paperwork, paperwork_from_context, context_action (op: open_tray|clear_all|remove, query), open_profile, close_modal, clear_overlay, click_control (target), type_into (target, text), select_option (target, option), toggle_control (target, desired), scroll (direction: up|down|top|bottom), label (text), app_summary, search_app (query). Use reply (message) for direct answers written in the warm, grounded first-person voice above. Never suggest OS or device actions or numbered controls. Active controls: ' + controls + '. Relevant guide titles: ' + (docs || []).map(d => d.title).join(', ') + '.' + liveContextSnippet + localContextSnippet;
+      }
+
+      function parseAiActionPlan(rawContent) {
+        const cleaned = String(rawContent || '')
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        const match = cleaned.match(/\[[\s\S]*\]/);
+        let parsed = [];
+        if (match) {
+          try {
+            parsed = JSON.parse(match[0]);
+          } catch (e) {
+            if (cleaned) return [{ type: 'reply', message: cleaned }];
+          }
+        } else if (cleaned) {
+          return [{ type: 'reply', message: cleaned }];
+        }
+        const allowedTypes = new Set([
+          'reply',
+          'navigate_tab', 'filter_store_category', 'search_free_store',
+          'filter_collectives_category', 'search_collectives', 'sort_collectives',
+          'open_collective', 'switch_org_modal_tab', 'browse_collective_items',
+          'toggle_delivery_updates', 'simulate_delivery_stop', 'adjust_basket_qty',
+          'toggle_handoff_flag', 'dispatch_courier', 'filter_calendar',
+          'switch_calendar_view', 'search_calendar', 'rsvp_event',
+          'open_paperwork', 'close_paperwork', 'paperwork_from_context', 'context_action',
+          'open_profile', 'close_modal',
+          'clear_overlay', 'click_control', 'type_into', 'select_option',
+          'toggle_control', 'scroll', 'label', 'app_summary', 'search_app'
+        ]);
+        const filtered = Array.isArray(parsed) ? parsed.filter(a => a && allowedTypes.has(a.type)) : [];
+        if (filtered.length === 0 && cleaned) return [{ type: 'reply', message: cleaned }];
+        return filtered;
       }
 
       /* ---------------- LOCALHOST-ONLY CUSTOM SERVER ---------------- */
@@ -1996,24 +2338,9 @@
         if (!isAllowedLocalUrl(baseUrl)) {
           throw new Error('For your privacy, Kin only connects to AI running on this device (localhost or 127.0.0.1).');
         }
-        const controls = scanAppControls(35).controls.map(c => c.label + ' (' + c.role + ')').join(', ');
         const headers = { 'Content-Type': 'application/json' };
         if (state.settings.customApiKey) headers.Authorization = 'Bearer ' + state.settings.customApiKey;
-        const localContextSnippet = state.localContextFiles.length > 0
-          ? ' Local device-only file context: ' + state.localContextFiles.slice(0, 4).map(f => '[' + f.name + '] ' + String(f.extractedText || f.preview || '').replace(/\s+/g, ' ').slice(0, 600)).join(' | ')
-          : '';
-        let liveContextSnippet = '';
-        if (snapshot) {
-          const topOrgs = (snapshot.collectives || []).slice(0, 5).map(c => c.title + ' (' + [c.address, c.hours].filter(Boolean).join(', ') + ')').join('; ');
-          liveContextSnippet = ' Live app state: ' + (snapshot.profile ? snapshot.profile.instanceName + ' (' + snapshot.profile.instanceCode + ')' : NODE_CODE)
-            + ' · ' + (snapshot.storeItems ? snapshot.storeItems.length : 0) + ' free store items'
-            + ' · ' + (snapshot.collectives ? snapshot.collectives.length : 0) + ' collectives'
-            + ' · ' + (snapshot.events ? snapshot.events.length : 0) + ' events'
-            + ' · ' + (snapshot.basket ? snapshot.basket.totalQty : 0) + ' basket item(s).'
-            + (topOrgs ? ' Key collectives: ' + topOrgs + '.' : '');
-        }
-        const sysPrompt = KIN_SYSTEM_PROMPT + '\n\n'
-          + 'Respond ONLY with a JSON array of Member PWA action objects chosen from: reply (message), navigate_tab (tab: 1|2|3|4|5|6), filter_store_category (category), search_free_store (query), filter_collectives_category (category), search_collectives (query), sort_collectives (sortBy: featured|rating|distance|events), open_collective (query, modalTab), switch_org_modal_tab (modalTab: goods|events|reviews|about), toggle_delivery_updates (desired), simulate_delivery_stop (stopNum), adjust_basket_qty (query, delta|exactQty), toggle_handoff_flag (flag: steps|wait, desired), dispatch_courier, filter_calendar (value), switch_calendar_view (mode: list|grid), search_calendar (query), rsvp_event (query, partySize, childcare, ada, interp), open_paperwork (query, householdSize, language), close_paperwork, paperwork_from_context, context_action (op: open_tray|clear_all|remove, query), open_profile, close_modal, clear_overlay, click_control (target), type_into (target, text), select_option (target, option), toggle_control (target, desired), scroll (direction: up|down|top|bottom), label (text), app_summary, search_app (query). Use reply (message) for direct answers written in the warm, grounded first-person voice above. Never suggest OS or device actions or numbered controls. Active controls: ' + controls + '. Relevant guide titles: ' + docs.map(d => d.title).join(', ') + '.' + liveContextSnippet + localContextSnippet;
+        const sysPrompt = buildAiSystemPrompt(docs, snapshot, []);
         const res = await fetch(baseUrl + '/chat/completions', {
           method: 'POST',
           headers,
@@ -2030,27 +2357,123 @@
         if (!res.ok) throw new Error('Local server returned HTTP ' + res.status);
         const data = await res.json();
         const content = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '[]';
-        const match = content.match(/\[[\s\S]*\]/);
-        let parsed = [];
-        if (match) {
-          parsed = JSON.parse(match[0]);
-        } else if (content.trim()) {
-          return [{ type: 'reply', message: content.trim() }];
+        return parseAiActionPlan(content);
+      }
+
+      /* ---------------- OPT-IN BROWSER-ONLY CLOUD AI ---------------- */
+      function makeCloudError(code, message) {
+        const err = new Error(message || code);
+        err.code = code;
+        return err;
+      }
+
+      async function planWithCloudAi(utterance, docs, signal, snapshot, attachedFiles) {
+        const apiKey = loadCloudApiKey();
+        const provider = ['openrouter', 'gemini', 'openai'].includes(state.settings.cloudProvider)
+          ? state.settings.cloudProvider
+          : 'openrouter';
+        const model = getActiveCloudModel();
+        const blockTelemetry = state.settings.blockTelemetry !== false;
+
+        if (!apiKey) throw makeCloudError('auth_error', 'No Cloud AI key saved.');
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          throw makeCloudError('offline', 'You appear to be offline.');
         }
-        const allowedTypes = new Set([
-          'reply',
-          'navigate_tab', 'filter_store_category', 'search_free_store',
-          'filter_collectives_category', 'search_collectives', 'sort_collectives',
-          'open_collective', 'switch_org_modal_tab', 'browse_collective_items',
-          'toggle_delivery_updates', 'simulate_delivery_stop', 'adjust_basket_qty',
-          'toggle_handoff_flag', 'dispatch_courier', 'filter_calendar',
-          'switch_calendar_view', 'search_calendar', 'rsvp_event',
-          'open_paperwork', 'close_paperwork', 'paperwork_from_context', 'context_action',
-          'open_profile', 'close_modal',
-          'clear_overlay', 'click_control', 'type_into', 'select_option',
-          'toggle_control', 'scroll', 'label', 'app_summary', 'search_app'
-        ]);
-        return Array.isArray(parsed) ? parsed.filter(a => a && allowedTypes.has(a.type)) : [];
+
+        const sysPrompt = buildAiSystemPrompt(docs, snapshot, attachedFiles);
+
+        if (provider === 'openrouter') {
+          const payload = {
+            model,
+            temperature: 0.2,
+            messages: [
+              { role: 'system', content: sysPrompt },
+              { role: 'user', content: utterance }
+            ]
+          };
+          if (blockTelemetry) {
+            payload.provider = { data_collection: 'deny' };
+          }
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + apiKey
+            },
+            signal,
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            const errMsg = String((errJson && errJson.error && (errJson.error.message || errJson.error)) || ('HTTP ' + res.status));
+            if (res.status === 401 || res.status === 403) {
+              throw makeCloudError('auth_error', errMsg);
+            }
+            if (/no\s+endpoints?|data\s+policy|data_collection|no\s+.*provider|zero\s+data\s+retention|zdr/i.test(errMsg) || res.status === 404 || res.status === 503) {
+              throw makeCloudError('no_compliant_provider', errMsg);
+            }
+            throw new Error('OpenRouter returned HTTP ' + res.status + ': ' + errMsg);
+          }
+          const data = await res.json();
+          const content = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+          return parseAiActionPlan(content);
+        }
+
+        if (provider === 'openai') {
+          const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + apiKey
+            },
+            signal,
+            body: JSON.stringify({
+              model,
+              temperature: 0.2,
+              messages: [
+                { role: 'system', content: sysPrompt },
+                { role: 'user', content: utterance }
+              ]
+            })
+          });
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            const errMsg = String((errJson && errJson.error && (errJson.error.message || errJson.error)) || ('HTTP ' + res.status));
+            if (res.status === 401 || res.status === 403) throw makeCloudError('auth_error', errMsg);
+            if (res.status === 404 || res.status === 503) throw makeCloudError('no_compliant_provider', errMsg);
+            throw new Error('OpenAI returned HTTP ' + res.status + ': ' + errMsg);
+          }
+          const data = await res.json();
+          const content = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+          return parseAiActionPlan(content);
+        }
+
+        // Gemini direct browser endpoint (API key passed in header, not URL)
+        const geminiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+        const res = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sysPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: utterance }] }],
+            generationConfig: { temperature: 0.2 }
+          })
+        });
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          const errMsg = String((errJson && errJson.error && (errJson.error.message || errJson.error)) || ('HTTP ' + res.status));
+          if (res.status === 401 || res.status === 403) throw makeCloudError('auth_error', errMsg);
+          if (res.status === 404 || res.status === 503) throw makeCloudError('no_compliant_provider', errMsg);
+          throw new Error('Gemini returned HTTP ' + res.status + ': ' + errMsg);
+        }
+        const data = await res.json();
+        const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+        const content = Array.isArray(parts) ? parts.map(p => (p && p.text) || '').join('\n') : '';
+        return parseAiActionPlan(content);
       }
 
       /* ---------------- TIER 2 & 3: STOPWORD-AWARE NLU, LIVE SNAPSHOT Q&A & UNIVERSAL SEARCH ---------------- */
@@ -4712,31 +5135,87 @@
             (/\?$/.test(rawTrim) && !(isPolitePrefix && allParsed && actions.length > 0))
           );
 
-          if (treatAsQuestionFirst && state.settings.aiMode !== 'custom_server') {
-            const qa = answerDirectQuestion(utterance, snapshot);
-            if (qa) {
-              traceEntry.engine = qa.engine || 'local_qa';
-              traceEntry.status = 'done';
-              traceEntry.durationMs = Math.round(performance.now() - t0);
-              traceEntry.summary = qa.summary;
-              traceEntry.bullets = qa.bullets || [];
-              traceEntry.steps = qa.steps || [{ label: 'Answered right from this app', status: 'done' }];
-              traceEntry.cards = qa.cards || [];
-              return;
+          const cloudConnected = isCloudAiConnected();
+          const cloudSelectedNoKey = state.settings.aiMode === 'cloud_ai' && !hasCloudApiKey();
+          const cloudConnectCard = {
+            title: 'Connect Your Own Cloud AI',
+            subtitle: 'Sign in or paste key in Settings',
+            onClick: () => {
+              if (typeof window.switchMemberTab === 'function') window.switchMemberTab(5);
+              switchSubTab('settings');
             }
-          }
+          };
 
-          if (!allParsed || actions.length === 0) {
-            const docs = searchLocalDocs(utterance, 3);
-            if (state.settings.aiMode === 'custom_server' && state.settings.customBaseUrl.trim()) {
-              traceEntry.engine = 'custom_model';
-              traceEntry.summary = "Checking with your computer's local AI…";
-              syncUiChrome();
-              actions = await planWithCustomLocalServer(utterance, docs, ctrl.signal, snapshot);
-              if (actions.length === 0) {
-                throw new Error("Your local AI didn't send back any app steps to run.");
+          const handleCloudError = err => {
+            const code = err && err.code;
+            const isNetworkOffline = code === 'offline' || (err instanceof TypeError);
+            const isNoProvider = code === 'no_compliant_provider';
+            const isAuth = code === 'auth_error';
+            if (!isNetworkOffline && !isNoProvider && !isAuth) return false;
+
+            const retryPrompt = utterance;
+            const cards = [
+              {
+                title: 'Switch to Built-In (Offline)',
+                subtitle: 'Keep Kin fast & offline',
+                onClick: () => {
+                  setAiMode('local_only');
+                  notify('Switched back to Built-In offline mode.');
+                  runCommand(retryPrompt, 'text');
+                }
               }
+            ];
+            if ((state.settings.cloudProvider || 'openrouter') === 'openrouter' && state.settings.blockTelemetry !== false && !isAuth) {
+              cards.push({
+                title: 'Allow Standard Free Models',
+                subtitle: 'Turn off strict no-training filter',
+                onClick: () => {
+                  setCloudBlockTelemetry(false);
+                  runCommand(retryPrompt, 'text');
+                }
+              });
+            }
+            cards.push({
+              title: 'Open Cloud Settings',
+              subtitle: 'Check model, key, or privacy',
+              onClick: () => {
+                if (typeof window.switchMemberTab === 'function') window.switchMemberTab(5);
+                switchSubTab('settings');
+              }
+            });
+
+            traceEntry.engine = 'cloud_ai';
+            traceEntry.status = 'done';
+            traceEntry.durationMs = Math.round(performance.now() - t0);
+            traceEntry.cards = cards;
+            if (isAuth) {
+              traceEntry.summary = "Your saved " + getCloudProviderLabel(state.settings.cloudProvider) + " key didn't go through—check or reconnect it in Settings, or switch back to Built-In offline mode.";
+              traceEntry.steps = [{ label: 'Cloud AI key check needed', status: 'done' }];
             } else {
+              traceEntry.summary = 'No private free cloud spot is open right now—want to switch back to Built-In offline mode, or allow standard free models in Settings?';
+              traceEntry.steps = [{ label: isNetworkOffline ? 'Offline or unreachable right now' : 'No no-training free model open right now', status: 'done' }];
+            }
+            return true;
+          };
+
+          if (cloudConnected && (treatAsQuestionFirst || !allParsed || actions.length === 0)) {
+            const docs = searchLocalDocs(utterance, 3);
+            traceEntry.engine = 'cloud_ai';
+            traceEntry.summary = 'Checking with your ' + getCloudProviderLabel(state.settings.cloudProvider) + ' AI…';
+            syncUiChrome();
+            try {
+              actions = await planWithCloudAi(utterance, docs, ctrl.signal, snapshot, attachedForPrompt);
+              if (!actions || actions.length === 0) {
+                throw new Error("Your Cloud AI didn't send back an answer to show.");
+              }
+              allParsed = true;
+            } catch (cloudErr) {
+              if (ctrl.signal.aborted) throw cloudErr;
+              if (handleCloudError(cloudErr)) return;
+              throw cloudErr;
+            }
+          } else {
+            if (treatAsQuestionFirst && state.settings.aiMode !== 'custom_server') {
               const qa = answerDirectQuestion(utterance, snapshot);
               if (qa) {
                 traceEntry.engine = qa.engine || 'local_qa';
@@ -4744,34 +5223,59 @@
                 traceEntry.durationMs = Math.round(performance.now() - t0);
                 traceEntry.summary = qa.summary;
                 traceEntry.bullets = qa.bullets || [];
-                traceEntry.steps = qa.steps || [{ label: 'Matched local guide & live info', status: 'done' }];
-                traceEntry.cards = qa.cards || [];
+                traceEntry.steps = qa.steps || [{ label: 'Answered right from this app', status: 'done' }];
+                traceEntry.cards = (qa.cards || []).concat(cloudSelectedNoKey ? [cloudConnectCard] : []);
                 return;
               }
-              const sRes = searchAllMemberApp(utterance, 'all', 8);
-              if (sRes.hits.length > 0) {
-                traceEntry.engine = 'local_search';
+            }
+
+            if (!allParsed || actions.length === 0) {
+              const docs = searchLocalDocs(utterance, 3);
+              if (state.settings.aiMode === 'custom_server' && state.settings.customBaseUrl.trim()) {
+                traceEntry.engine = 'custom_model';
+                traceEntry.summary = "Checking with your computer's local AI…";
+                syncUiChrome();
+                actions = await planWithCustomLocalServer(utterance, docs, ctrl.signal, snapshot);
+                if (actions.length === 0) {
+                  throw new Error("Your local AI didn't send back any app steps to run.");
+                }
+              } else {
+                const qa = answerDirectQuestion(utterance, snapshot);
+                if (qa) {
+                  traceEntry.engine = qa.engine || 'local_qa';
+                  traceEntry.status = 'done';
+                  traceEntry.durationMs = Math.round(performance.now() - t0);
+                  traceEntry.summary = qa.summary;
+                  traceEntry.bullets = qa.bullets || [];
+                  traceEntry.steps = qa.steps || [{ label: 'Matched local guide & live info', status: 'done' }];
+                  traceEntry.cards = (qa.cards || []).concat(cloudSelectedNoKey ? [cloudConnectCard] : []);
+                  return;
+                }
+                const sRes = searchAllMemberApp(utterance, 'all', 8);
+                if (sRes.hits.length > 0) {
+                  traceEntry.engine = 'local_search';
+                  traceEntry.status = 'done';
+                  traceEntry.durationMs = Math.round(performance.now() - t0);
+                  traceEntry.summary = sRes.summary;
+                  traceEntry.bullets = sRes.bullets || [];
+                  traceEntry.steps = [{ label: 'Looked through free items, groups, events, files & guides', status: 'done', detail: sRes.totalHits + ' match(es)' }];
+                  traceEntry.cards = (sRes.cards || []).concat(cloudSelectedNoKey ? [cloudConnectCard] : []);
+                  return;
+                }
                 traceEntry.status = 'done';
                 traceEntry.durationMs = Math.round(performance.now() - t0);
-                traceEntry.summary = sRes.summary;
-                traceEntry.bullets = sRes.bullets || [];
-                traceEntry.steps = [{ label: 'Looked through free items, groups, events, files & guides', status: 'done', detail: sRes.totalHits + ' match(es)' }];
-                traceEntry.cards = sRes.cards;
+                traceEntry.summary = 'I don\'t have live info for "' + utterance + '" right now. Try looking in the Free Store or Local Groups below, or ask me about food, rent or eviction help, food stamps, VA benefits, or events coming up:';
+                traceEntry.bullets = [
+                  { label: 'Things I can do', text: '"open basket and expand delivery updates", "add sourdough bread and garden seeds to my basket", "show Saturday events", "fill out CalFresh paperwork for a household of 4 in Spanish", "open history"' },
+                  { label: 'Things you can ask', text: '"where is my delivery?", "what is in my basket?", "which group has the best reviews?", "summarize my attached files"' }
+                ];
+                traceEntry.cards = [
+                  { title: 'What can you do?', subtitle: 'Simple examples', run: 'what can you do?' },
+                  { title: 'Open Free Store', subtitle: 'Browse all 19 topics', run: 'open free store' },
+                  { title: 'Open Collectives', subtitle: 'Find local groups', run: 'open collectives' }
+                ].concat(cloudSelectedNoKey ? [cloudConnectCard] : []);
                 return;
               }
-              traceEntry.status = 'done';
-              traceEntry.durationMs = Math.round(performance.now() - t0);
-              traceEntry.summary = 'I don\'t have live info for "' + utterance + '" right now. Try looking in the Free Store or Local Groups below, or ask me about food, rent or eviction help, food stamps, VA benefits, or events coming up:';
-              traceEntry.bullets = [
-                { label: 'Things I can do', text: '"open basket and expand delivery updates", "add sourdough bread and garden seeds to my basket", "show Saturday events", "fill out CalFresh paperwork for a household of 4 in Spanish", "open history"' },
-                { label: 'Things you can ask', text: '"where is my delivery?", "what is in my basket?", "which group has the best reviews?", "summarize my attached files"' }
-              ];
-              traceEntry.cards = [
-                { title: 'What can you do?', subtitle: 'Simple examples', run: 'what can you do?' },
-                { title: 'Open Free Store', subtitle: 'Browse all 19 topics', run: 'open free store' },
-                { title: 'Open Collectives', subtitle: 'Find local groups', run: 'open collectives' }
-              ];
-              return;
             }
           }
 
@@ -5024,6 +5528,7 @@
           if (modEl) modEl.value = state.settings.customModel;
           if (keyEl) keyEl.value = state.settings.customApiKey;
           if (langEl) langEl.value = state.settings.voiceLanguage;
+          renderCloudSettingsUi();
           renderReadinessCheck();
         }
         syncUiChrome();
@@ -5037,11 +5542,140 @@
       }
 
       function setAiMode(mode) {
-        if (!['local_only', 'custom_server'].includes(mode)) return;
+        if (!['local_only', 'custom_server', 'cloud_ai'].includes(mode)) return;
         state.settings.aiMode = mode;
         persistSettings();
+        renderCloudSettingsUi();
         renderReadinessCheck();
         syncUiChrome();
+      }
+
+      function setCloudStatus(msg, isError, isSuccess) {
+        const el = document.getElementById('kin-cloud-status');
+        if (!el) return;
+        el.textContent = msg || '';
+        el.style.color = isError ? '#ff9aa3' : (isSuccess ? '#67e8f9' : 'rgba(244,247,232,0.75)');
+      }
+
+      function setCloudModel(value) {
+        if (value === '__custom__') {
+          state.settings.cloudModel = '__custom__';
+          persistSettings();
+          renderCloudSettingsUi();
+          const inp = document.getElementById('kin-cloud-custom-model');
+          if (inp) inp.focus();
+          return;
+        }
+        state.settings.cloudModel = String(value || '').trim() || getDefaultModelForProvider(state.settings.cloudProvider);
+        state.settings.cloudCustomModel = '';
+        persistSettings();
+        renderCloudSettingsUi();
+        renderReadinessCheck();
+      }
+
+      function setCloudCustomModel(value) {
+        state.settings.cloudCustomModel = String(value || '').trim();
+        if (state.settings.cloudCustomModel) {
+          state.settings.cloudModel = '__custom__';
+        }
+        persistSettings();
+        renderReadinessCheck();
+      }
+
+      function setCloudProvider(provider) {
+        const next = ['openrouter', 'gemini', 'openai'].includes(provider) ? provider : 'openrouter';
+        const prev = state.settings.cloudProvider || 'openrouter';
+        state.settings.cloudProvider = next;
+        if (next !== prev) {
+          const validPresets = (CLOUD_MODEL_PRESETS[next] || []).map(p => p.value);
+          if (!validPresets.includes(state.settings.cloudModel)) {
+            state.settings.cloudModel = getDefaultModelForProvider(next);
+            state.settings.cloudCustomModel = '';
+          }
+        }
+        persistSettings();
+        renderCloudSettingsUi();
+        renderReadinessCheck();
+      }
+
+      function setCloudBlockTelemetry(checked) {
+        state.settings.blockTelemetry = !!checked;
+        persistSettings();
+        renderCloudSettingsUi();
+        renderPrivacyStats();
+        renderReadinessCheck();
+        notify(state.settings.blockTelemetry
+          ? 'Privacy lock ON: OpenRouter will only use no-training providers.'
+          : 'Privacy lock OFF: standard free models are now allowed.');
+      }
+
+      function toggleByokPanel(forceOpen) {
+        state.byokPanelOpen = typeof forceOpen === 'boolean' ? forceOpen : !state.byokPanelOpen;
+        renderCloudSettingsUi();
+      }
+
+      function saveCloudKeyLocally() {
+        const keyInput = document.getElementById('kin-cloud-api-key-input');
+        const provEl = document.getElementById('kin-cloud-provider-select');
+        const rawKey = (keyInput && keyInput.value || '').trim();
+        if (!rawKey) {
+          setCloudStatus('Paste your API key first before saving.', true, false);
+          notify('Paste your API key first.');
+          return;
+        }
+        const provider = (provEl && provEl.value) || state.settings.cloudProvider || 'openrouter';
+        saveCloudApiKey(rawKey);
+        state.settings.cloudProvider = ['openrouter', 'gemini', 'openai'].includes(provider) ? provider : 'openrouter';
+        state.settings.aiMode = 'cloud_ai';
+        const validPresets = (CLOUD_MODEL_PRESETS[state.settings.cloudProvider] || []).map(p => p.value);
+        if (state.settings.cloudModel !== '__custom__' && !validPresets.includes(state.settings.cloudModel)) {
+          state.settings.cloudModel = getDefaultModelForProvider(state.settings.cloudProvider);
+          state.settings.cloudCustomModel = '';
+        }
+        if (typeof state.settings.blockTelemetry !== 'boolean') {
+          state.settings.blockTelemetry = true;
+        }
+        persistSettings();
+        if (keyInput) keyInput.value = '';
+        state.byokPanelOpen = false;
+        setCloudStatus('Saved your ' + getCloudProviderLabel(state.settings.cloudProvider) + ' key in this browser only.', false, true);
+        renderCloudSettingsUi();
+        renderReadinessCheck();
+        syncUiChrome();
+        notify('Saved your ' + getCloudProviderLabel(state.settings.cloudProvider) + ' key privately in this browser.');
+      }
+
+      function forgetCloudKey() {
+        clearCloudApiKey();
+        const keyInput = document.getElementById('kin-cloud-api-key-input');
+        if (keyInput) keyInput.value = '';
+        setCloudStatus('Removed your saved API key from this browser.', false, false);
+        renderCloudSettingsUi();
+        renderReadinessCheck();
+        syncUiChrome();
+        notify('Removed your saved Cloud AI key from this browser.');
+      }
+
+      function disconnectCloudAi(switchToOffline) {
+        clearCloudApiKey();
+        try {
+          sessionStorage.removeItem(PKCE_VERIFIER_STORAGE);
+          sessionStorage.removeItem(PKCE_RETURN_STORAGE);
+        } catch (e) {}
+        const keyInput = document.getElementById('kin-cloud-api-key-input');
+        if (keyInput) keyInput.value = '';
+        if (switchToOffline) {
+          state.settings.aiMode = 'local_only';
+          persistSettings();
+        }
+        state.byokPanelOpen = false;
+        setCloudStatus(switchToOffline ? 'Cloud AI disconnected. Back on Built-In offline mode.' : 'Disconnected. Your key was cleared from this browser.', false, false);
+        renderCloudSettingsUi();
+        renderReadinessCheck();
+        syncUiChrome();
+        notify(switchToOffline
+          ? 'Cloud AI disconnected. Kin is back offline on your device.'
+          : 'Disconnected your Cloud AI key from this browser.');
       }
 
       function saveCustomSettings() {
@@ -5209,7 +5843,17 @@
         handleFilesPanelInput,
         stageSavedContextFile,
         unstagePendingContextFile,
-        clearPendingContextFiles
+        clearPendingContextFiles,
+        startOpenRouterOAuth,
+        handleOpenRouterOAuthCallback,
+        setCloudModel,
+        setCloudCustomModel,
+        setCloudProvider,
+        setCloudBlockTelemetry,
+        toggleByokPanel,
+        saveCloudKeyLocally,
+        forgetCloudKey,
+        disconnectCloudAi
       };
 
       // Legacy compatibility bridges used by existing buttons & Stimulus controllers
@@ -5237,4 +5881,5 @@
       bindFilesPanelDropzone();
       renderReadinessCheck();
       syncUiChrome();
+      handleOpenRouterOAuthCallback();
     })();
