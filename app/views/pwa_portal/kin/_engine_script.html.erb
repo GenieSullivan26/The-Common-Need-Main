@@ -946,6 +946,7 @@
           const ctxFilesHtml = (entry.contextFiles && entry.contextFiles.length > 0)
             ? '<div class="kin-history-meta">' + entry.contextFiles.slice(0, 4).map(name => '<span class="kin-engine-badge">📎 ' + esc(name) + '</span>').join('') + '</div>'
             : '';
+          const safeSummary = entry.summary ? sanitizeKinDisplayText(entry.summary) : '';
           return (
             '<article class="kin-trace-card">'
             + '<div class="kin-trace-top">'
@@ -954,7 +955,7 @@
             + '<span class="kin-engine-badge is-source">' + esc(entry.source) + '</span>'
             + '<span class="kin-engine-badge' + statusCls + '">' + esc(engineLabel(entry.engine)) + msPart + '</span>'
             + '</span></div>'
-            + (entry.summary ? '<div class="kin-trace-summary">' + esc(entry.summary) + '</div>' : '')
+            + (safeSummary ? '<div class="kin-trace-summary">' + esc(safeSummary) + '</div>' : '')
             + ctxFilesHtml
             + bulletsHtml
             + (stepsHtml ? '<div class="kin-step-list">' + stepsHtml + '</div>' : '')
@@ -975,7 +976,7 @@
         }
         resEl.classList.remove('hidden');
         document.getElementById('kin-float-result-meta').textContent = engineLabel(latest.engine) + (typeof latest.durationMs === 'number' ? ' · ' + latest.durationMs + 'ms' : '');
-        document.getElementById('kin-float-result-summary').textContent = latest.summary || 'Running…';
+        document.getElementById('kin-float-result-summary').textContent = latest.summary ? sanitizeKinDisplayText(latest.summary) : 'Running…';
         const bulletsWrap = document.getElementById('kin-float-result-bullets');
         if (bulletsWrap) {
           if (latest.bullets && latest.bullets.length > 0) {
@@ -2021,6 +2022,7 @@
         const modelSelect = document.getElementById('kin-cloud-model-select');
         const customWrap = document.getElementById('kin-cloud-custom-model-wrap');
         const customInput = document.getElementById('kin-cloud-custom-model');
+        const modelPill = document.getElementById('kin-cloud-active-model-pill');
         const presets = CLOUD_MODEL_PRESETS[provider] || CLOUD_MODEL_PRESETS.openrouter;
         if (modelSelect) {
           const desired = state.settings.cloudModel || getDefaultModelForProvider(provider);
@@ -2032,11 +2034,17 @@
             modelSelect.dataset.provider = provider;
           }
           const isPreset = presets.some(p => p.value === desired);
+          if (!isPreset && desired !== '__custom__' && !state.settings.cloudCustomModel) {
+            state.settings.cloudCustomModel = desired;
+          }
           modelSelect.value = (desired === '__custom__' || !isPreset) ? '__custom__' : desired;
           if (customWrap) customWrap.classList.toggle('hidden', modelSelect.value !== '__custom__');
         }
         if (customInput && document.activeElement !== customInput) {
           customInput.value = state.settings.cloudCustomModel || '';
+        }
+        if (modelPill) {
+          modelPill.textContent = getActiveCloudModel();
         }
 
         const telemetryChk = document.getElementById('kin-cloud-block-telemetry');
@@ -2093,7 +2101,7 @@
         const engineLabelText = state.settings.aiMode === 'custom_server'
           ? (isAllowedLocalUrl(state.settings.customBaseUrl) ? 'Your Computer AI' : 'Blocked Address')
           : (state.settings.aiMode === 'cloud_ai'
-            ? (cloudOn ? 'Your Cloud (' + getCloudProviderLabel(state.settings.cloudProvider) + ')' : 'Cloud AI (Not Connected)')
+            ? (cloudOn ? getCloudProviderLabel(state.settings.cloudProvider) + ' · ' + getActiveCloudModel() : 'Cloud AI (Not Connected)')
             : 'Private & On Device');
         const sharedOutsideVal = cloudOn ? getCloudProviderLabel(state.settings.cloudProvider) + ' Only' : '0 bytes';
 
@@ -2225,6 +2233,266 @@
       }
 
       /* ---------------- SHARED AI PROMPT & PLAN PARSING ---------------- */
+      const ALLOWED_AI_ACTION_TYPES = new Set([
+        'reply',
+        'navigate_tab', 'filter_store_category', 'search_free_store',
+        'filter_collectives_category', 'search_collectives', 'sort_collectives',
+        'open_collective', 'switch_org_modal_tab', 'browse_collective_items',
+        'add_to_basket', 'view_basket', 'toggle_delivery_updates', 'simulate_delivery_stop', 'adjust_basket_qty',
+        'toggle_handoff_flag', 'dispatch_courier', 'filter_calendar',
+        'switch_calendar_view', 'search_calendar', 'list_upcoming_events', 'list_my_rsvps', 'rsvp_event',
+        'list_ballots', 'cast_member_vote', 'reset_filters',
+        'open_paperwork', 'close_paperwork', 'paperwork_from_context', 'context_action',
+        'open_profile', 'close_modal',
+        'clear_overlay', 'click_control', 'type_into', 'select_option',
+        'toggle_control', 'scroll', 'label', 'app_summary', 'search_app'
+      ]);
+
+      const AI_ACTION_ALIASES = {
+        search_store: 'search_free_store',
+        free_store_search: 'search_free_store',
+        search_orgs: 'search_collectives',
+        search_organizations: 'search_collectives',
+        find_collectives: 'search_collectives',
+        search_events: 'search_calendar',
+        find_events: 'search_calendar',
+        open_tab: 'navigate_tab',
+        go_to_tab: 'navigate_tab',
+        filter_store: 'filter_store_category',
+        filter_collectives: 'filter_collectives_category',
+        answer: 'reply',
+        respond: 'reply',
+        message: 'reply',
+        say: 'reply'
+      };
+
+      function stripModelThinking(raw) {
+        return String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+      }
+
+      function looksLikeRawJsonPayload(text) {
+        const s = stripModelThinking(text);
+        if (!s) return false;
+        if (/```(?:json)?\s*[\[{]/i.test(s)) return true;
+        if (s[0] === '{' || s[0] === '[') {
+          try {
+            const parsed = JSON.parse(s.replace(/,\s*([}\]])/g, '$1'));
+            if (parsed && typeof parsed === 'object') return true;
+          } catch (e) {}
+          if (/"(?:action|type|tool|tool_calls|function|name|params|parameters|arguments|query)"\s*:/i.test(s)) {
+            return true;
+          }
+        }
+        if (/[\[{]\s*"(?:action|type|tool|tool_calls|function|name)"\s*:\s*"[^"]+"/i.test(s)) return true;
+        return false;
+      }
+
+      function sanitizeKinDisplayText(text, fallbackText) {
+        const cleaned = stripModelThinking(text);
+        const fallback = fallbackText !== undefined
+          ? fallbackText
+          : "I hit a quick snag reading that reply—let's try again or look through the options below.";
+        if (!cleaned || looksLikeRawJsonPayload(cleaned)) return fallback;
+        return cleaned;
+      }
+
+      function tryParseJsonLenient(snippet) {
+        if (!snippet) return { ok: false, value: null };
+        try {
+          return { ok: true, value: JSON.parse(snippet) };
+        } catch (e) {
+          try {
+            return { ok: true, value: JSON.parse(snippet.replace(/,\s*([}\]])/g, '$1')) };
+          } catch (e2) {
+            return { ok: false, value: null };
+          }
+        }
+      }
+
+      function extractJsonCandidates(rawText) {
+        const cleaned = stripModelThinking(rawText);
+        const seen = new Set();
+        const candidates = [];
+        const addCandidate = str => {
+          const t = String(str || '').trim();
+          if (!t || seen.has(t)) return;
+          seen.add(t);
+          const parsed = tryParseJsonLenient(t);
+          if (parsed.ok && parsed.value && typeof parsed.value === 'object') {
+            candidates.push(parsed.value);
+          }
+        };
+
+        // 1. Markdown fenced code blocks (preferring fenced JSON arrays/objects first)
+        const fenceRe = /```(?:json)?\s*([\s\S]*?)```/gi;
+        let fm;
+        while ((fm = fenceRe.exec(cleaned)) !== null) {
+          addCandidate(fm[1]);
+        }
+
+        // 2. Full trimmed string if it looks like a JSON array or object
+        if (cleaned && (cleaned[0] === '[' || cleaned[0] === '{')) {
+          addCandidate(cleaned);
+        }
+
+        // 3. String-aware balanced bracket/brace scanner for embedded JSON
+        if (candidates.length === 0) {
+          let i = 0;
+          while (i < cleaned.length) {
+            const ch = cleaned[i];
+            if (ch !== '[' && ch !== '{') { i++; continue; }
+            const stack = [ch === '[' ? ']' : '}'];
+            let inStr = false;
+            let escNext = false;
+            let j = i + 1;
+            while (j < cleaned.length && stack.length > 0) {
+              const c = cleaned[j];
+              if (inStr) {
+                if (escNext) escNext = false;
+                else if (c === '\\') escNext = true;
+                else if (c === '"') inStr = false;
+              } else {
+                if (c === '"') inStr = true;
+                else if (c === '[') stack.push(']');
+                else if (c === '{') stack.push('}');
+                else if (c === stack[stack.length - 1]) stack.pop();
+              }
+              j++;
+            }
+            if (stack.length === 0) {
+              addCandidate(cleaned.slice(i, j));
+              i = j;
+            } else {
+              i++;
+            }
+          }
+        }
+        return candidates;
+      }
+
+      function normalizeAiAction(rawObj, depth) {
+        if (!rawObj || typeof rawObj !== 'object' || Array.isArray(rawObj)) return [];
+        const fnObj = rawObj.function && typeof rawObj.function === 'object' ? rawObj.function : null;
+        const rawType = String(
+          rawObj.type || rawObj.action || rawObj.tool || (fnObj && fnObj.name) || rawObj.name || ''
+        ).trim().toLowerCase();
+        if (!rawType) return [];
+
+        const action = Object.assign({}, rawObj);
+        const bagKeys = ['args', 'params', 'parameters', 'arguments', 'input', 'payload', 'data'];
+        for (const key of bagKeys) {
+          let bag = rawObj[key];
+          if (typeof bag === 'string') {
+            const p = tryParseJsonLenient(bag.trim());
+            if (p.ok && p.value && typeof p.value === 'object' && !Array.isArray(p.value)) bag = p.value;
+          }
+          if (bag && typeof bag === 'object' && !Array.isArray(bag)) {
+            Object.keys(bag).forEach(k => {
+              if (action[k] === undefined) action[k] = bag[k];
+            });
+          }
+        }
+        if (fnObj && fnObj.arguments !== undefined) {
+          let fnArgs = fnObj.arguments;
+          if (typeof fnArgs === 'string') {
+            const p = tryParseJsonLenient(fnArgs.trim());
+            if (p.ok && p.value && typeof p.value === 'object' && !Array.isArray(p.value)) fnArgs = p.value;
+          }
+          if (fnArgs && typeof fnArgs === 'object' && !Array.isArray(fnArgs)) {
+            Object.keys(fnArgs).forEach(k => {
+              if (action[k] === undefined) action[k] = fnArgs[k];
+            });
+          }
+        }
+
+        const normType = AI_ACTION_ALIASES[rawType] || rawType;
+        if (!ALLOWED_AI_ACTION_TYPES.has(normType)) return [];
+        action.type = normType;
+
+        if (normType === 'reply') {
+          const msg = String(
+            action.message !== undefined ? action.message
+              : (action.text !== undefined ? action.text
+                : (action.content !== undefined ? action.content
+                  : (action.response !== undefined ? action.response
+                    : (action.reply !== undefined ? action.reply
+                      : (action.answer !== undefined ? action.answer : '')))))
+          ).trim();
+          if (!msg) return [];
+          if (looksLikeRawJsonPayload(msg)) {
+            if ((depth || 0) >= 2) return [];
+            return parseAiActionPlan(msg, (depth || 0) + 1);
+          }
+          return [{ type: 'reply', message: msg }];
+        }
+
+        if (action.query === undefined) {
+          const qAlias = action.q !== undefined ? action.q
+            : (action.search !== undefined ? action.search
+              : (action.term !== undefined ? action.term
+                : (action.keyword !== undefined ? action.keyword
+                  : (action.keywords !== undefined ? action.keywords
+                    : (action.topic !== undefined ? action.topic
+                      : (action.item !== undefined ? action.item
+                        : (action.name !== undefined ? action.name : action.value)))))));
+          if (qAlias !== undefined) action.query = String(qAlias).trim();
+        } else {
+          action.query = String(action.query).trim();
+        }
+
+        if (normType === 'navigate_tab') {
+          let tabNum = parseInt(action.tab, 10);
+          if (!(tabNum >= 1 && tabNum <= 6)) {
+            const matched = matchTab(String(action.tab || action.label || action.query || ''));
+            tabNum = matched ? matched.tab : 5;
+          }
+          action.tab = tabNum;
+          action.label = action.label || getTabLabel(tabNum);
+        } else if (normType === 'filter_store_category') {
+          action.category = matchCategory(String(action.category || action.query || 'all'), FREE_STORE_CATS) || 'all';
+        } else if (normType === 'filter_collectives_category') {
+          action.category = matchCategory(String(action.category || action.query || 'all'), COLLECTIVE_CATS) || 'all';
+        } else if (normType === 'sort_collectives') {
+          action.sortBy = String(action.sortBy || action.sort_by || action.sort || action.by || 'featured').toLowerCase();
+        } else if (normType === 'open_collective' || normType === 'switch_org_modal_tab') {
+          const mt = action.modalTab || action.modal_tab || action.tab;
+          if (mt !== undefined) action.modalTab = String(mt).toLowerCase();
+        } else if (normType === 'switch_calendar_view') {
+          action.mode = String(action.mode || action.view || 'list').toLowerCase() === 'grid' ? 'grid' : 'list';
+        } else if (normType === 'simulate_delivery_stop') {
+          action.stopNum = Number(action.stopNum || action.stop_num || action.stop || 2) || 2;
+        } else if (normType === 'rsvp_event') {
+          const ps = action.partySize || action.party_size || action.spots || action.guests;
+          if (ps !== undefined) action.partySize = parseInt(ps, 10) || 1;
+        } else if (normType === 'open_paperwork') {
+          const hs = action.householdSize || action.household_size;
+          if (hs !== undefined) action.householdSize = parseInt(hs, 10) || undefined;
+        } else if (normType === 'filter_calendar' && !action.value && action.query) {
+          action.value = action.query;
+        }
+
+        return [action];
+      }
+
+      function unwrapJsonActionNodes(node) {
+        if (!node || typeof node !== 'object') return [];
+        if (Array.isArray(node)) {
+          const out = [];
+          for (const item of node) out.push(...unwrapJsonActionNodes(item));
+          return out;
+        }
+        const hasDirectType = !!(node.type || node.action || node.tool || node.function || node.name);
+        if (!hasDirectType) {
+          const containerKeys = ['actions', 'tool_calls', 'steps', 'plan', 'calls', 'results'];
+          for (const ck of containerKeys) {
+            if (node[ck] && typeof node[ck] === 'object') {
+              return unwrapJsonActionNodes(node[ck]);
+            }
+          }
+        }
+        return [node];
+      }
+
       function buildAiSystemPrompt(docs, snapshot, attachedFiles) {
         const controls = scanAppControls(35).controls.map(c => c.label + ' (' + c.role + ')').join(', ');
         const contextList = (attachedFiles && attachedFiles.length > 0 ? attachedFiles : []).concat(state.localContextFiles || []);
@@ -2248,41 +2516,24 @@
             + (topOrgs ? ' Key collectives: ' + topOrgs + '.' : '');
         }
         return KIN_SYSTEM_PROMPT + '\n\n'
-          + 'Respond ONLY with a JSON array of Member PWA action objects chosen from: reply (message), navigate_tab (tab: 1|2|3|4|5|6), filter_store_category (category), search_free_store (query), filter_collectives_category (category), search_collectives (query), sort_collectives (sortBy: featured|rating|distance|events), open_collective (query, modalTab), switch_org_modal_tab (modalTab: goods|events|reviews|about), toggle_delivery_updates (desired), simulate_delivery_stop (stopNum), adjust_basket_qty (query, delta|exactQty), toggle_handoff_flag (flag: steps|wait, desired), dispatch_courier, filter_calendar (value), switch_calendar_view (mode: list|grid), search_calendar (query), rsvp_event (query, partySize, childcare, ada, interp), open_paperwork (query, householdSize, language), close_paperwork, paperwork_from_context, context_action (op: open_tray|clear_all|remove, query), open_profile, close_modal, clear_overlay, click_control (target), type_into (target, text), select_option (target, option), toggle_control (target, desired), scroll (direction: up|down|top|bottom), label (text), app_summary, search_app (query). Use reply (message) for direct answers written in the warm, grounded first-person voice above. Never suggest OS or device actions or numbered controls. Active controls: ' + controls + '. Relevant guide titles: ' + (docs || []).map(d => d.title).join(', ') + '.' + liveContextSnippet + localContextSnippet;
+          + 'Respond ONLY with a JSON array of Member PWA action objects using the exact "type" field (for example: [{"type":"search_free_store","query":"food"}] or [{"type":"reply","message":"Hey neighbor, ..."}]). Never include raw JSON inside a reply message. '
+          + 'Allowed actions: reply (message), navigate_tab (tab: 1|2|3|4|5|6), filter_store_category (category), search_free_store (query), filter_collectives_category (category), search_collectives (query), sort_collectives (sortBy: featured|rating|distance|events), open_collective (query, modalTab), switch_org_modal_tab (modalTab: goods|events|reviews|about), add_to_basket (query, qty), view_basket, toggle_delivery_updates (desired), simulate_delivery_stop (stopNum), adjust_basket_qty (query, delta|exactQty), toggle_handoff_flag (flag: steps|wait, desired), dispatch_courier, filter_calendar (value), switch_calendar_view (mode: list|grid), search_calendar (query), list_upcoming_events, list_my_rsvps, rsvp_event (query, partySize, childcare, ada, interp), list_ballots, cast_member_vote, reset_filters, open_paperwork (query, householdSize, language), close_paperwork, paperwork_from_context, context_action (op: open_tray|clear_all|remove, query), open_profile, close_modal, clear_overlay, click_control (target), type_into (target, text), select_option (target, option), toggle_control (target, desired), scroll (direction: up|down|top|bottom), label (text), app_summary, search_app (query). Use reply (message) for direct answers written in the warm, grounded first-person voice above. Never suggest OS or device actions or numbered controls. Active controls: ' + controls + '. Relevant guide titles: ' + (docs || []).map(d => d.title).join(', ') + '.' + liveContextSnippet + localContextSnippet;
       }
 
-      function parseAiActionPlan(rawContent) {
-        const cleaned = String(rawContent || '')
-          .replace(/^```(?:json)?\s*/i, '')
-          .replace(/\s*```$/i, '')
-          .trim();
-        const match = cleaned.match(/\[[\s\S]*\]/);
-        let parsed = [];
-        if (match) {
-          try {
-            parsed = JSON.parse(match[0]);
-          } catch (e) {
-            if (cleaned) return [{ type: 'reply', message: cleaned }];
+      function parseAiActionPlan(rawContent, depth) {
+        const cleaned = stripModelThinking(rawContent);
+        if (!cleaned) return [];
+        const candidates = extractJsonCandidates(cleaned);
+        for (const cand of candidates) {
+          const nodes = unwrapJsonActionNodes(cand);
+          const actions = [];
+          for (const node of nodes) {
+            actions.push(...normalizeAiAction(node, depth || 0));
           }
-        } else if (cleaned) {
-          return [{ type: 'reply', message: cleaned }];
+          if (actions.length > 0) return actions;
         }
-        const allowedTypes = new Set([
-          'reply',
-          'navigate_tab', 'filter_store_category', 'search_free_store',
-          'filter_collectives_category', 'search_collectives', 'sort_collectives',
-          'open_collective', 'switch_org_modal_tab', 'browse_collective_items',
-          'toggle_delivery_updates', 'simulate_delivery_stop', 'adjust_basket_qty',
-          'toggle_handoff_flag', 'dispatch_courier', 'filter_calendar',
-          'switch_calendar_view', 'search_calendar', 'rsvp_event',
-          'open_paperwork', 'close_paperwork', 'paperwork_from_context', 'context_action',
-          'open_profile', 'close_modal',
-          'clear_overlay', 'click_control', 'type_into', 'select_option',
-          'toggle_control', 'scroll', 'label', 'app_summary', 'search_app'
-        ]);
-        const filtered = Array.isArray(parsed) ? parsed.filter(a => a && allowedTypes.has(a.type)) : [];
-        if (filtered.length === 0 && cleaned) return [{ type: 'reply', message: cleaned }];
-        return filtered;
+        if (looksLikeRawJsonPayload(cleaned)) return [];
+        return [{ type: 'reply', message: cleaned }];
       }
 
       /* ---------------- LOCALHOST-ONLY CUSTOM SERVER ---------------- */
@@ -2367,28 +2618,27 @@
         return err;
       }
 
-      async function planWithCloudAi(utterance, docs, signal, snapshot, attachedFiles) {
+      async function callCloudProviderRaw(sysPrompt, userPrompt, signal, temperature) {
         const apiKey = loadCloudApiKey();
         const provider = ['openrouter', 'gemini', 'openai'].includes(state.settings.cloudProvider)
           ? state.settings.cloudProvider
           : 'openrouter';
         const model = getActiveCloudModel();
         const blockTelemetry = state.settings.blockTelemetry !== false;
+        const temp = typeof temperature === 'number' ? temperature : 0.2;
 
         if (!apiKey) throw makeCloudError('auth_error', 'No Cloud AI key saved.');
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
           throw makeCloudError('offline', 'You appear to be offline.');
         }
 
-        const sysPrompt = buildAiSystemPrompt(docs, snapshot, attachedFiles);
-
         if (provider === 'openrouter') {
           const payload = {
             model,
-            temperature: 0.2,
+            temperature: temp,
             messages: [
               { role: 'system', content: sysPrompt },
-              { role: 'user', content: utterance }
+              { role: 'user', content: userPrompt }
             ]
           };
           if (blockTelemetry) {
@@ -2415,8 +2665,7 @@
             throw new Error('OpenRouter returned HTTP ' + res.status + ': ' + errMsg);
           }
           const data = await res.json();
-          const content = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
-          return parseAiActionPlan(content);
+          return (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
         }
 
         if (provider === 'openai') {
@@ -2429,10 +2678,10 @@
             signal,
             body: JSON.stringify({
               model,
-              temperature: 0.2,
+              temperature: temp,
               messages: [
                 { role: 'system', content: sysPrompt },
-                { role: 'user', content: utterance }
+                { role: 'user', content: userPrompt }
               ]
             })
           });
@@ -2444,8 +2693,7 @@
             throw new Error('OpenAI returned HTTP ' + res.status + ': ' + errMsg);
           }
           const data = await res.json();
-          const content = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
-          return parseAiActionPlan(content);
+          return (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
         }
 
         // Gemini direct browser endpoint (API key passed in header, not URL)
@@ -2459,8 +2707,8 @@
           signal,
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: sysPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: utterance }] }],
-            generationConfig: { temperature: 0.2 }
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: { temperature: temp }
           })
         });
         if (!res.ok) {
@@ -2472,8 +2720,29 @@
         }
         const data = await res.json();
         const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-        const content = Array.isArray(parts) ? parts.map(p => (p && p.text) || '').join('\n') : '';
+        return Array.isArray(parts) ? parts.map(p => (p && p.text) || '').join('\n') : '';
+      }
+
+      async function planWithCloudAi(utterance, docs, signal, snapshot, attachedFiles) {
+        const sysPrompt = buildAiSystemPrompt(docs, snapshot, attachedFiles);
+        const content = await callCloudProviderRaw(sysPrompt, utterance, signal, 0.2);
         return parseAiActionPlan(content);
+      }
+
+      async function synthesizeCloudReply(utterance, toolFindings, signal) {
+        if (!Array.isArray(toolFindings) || toolFindings.length === 0) return '';
+        const findingsLines = toolFindings.map(f => {
+          const bulletText = (f.bullets || []).map(b => (typeof b === 'string' ? b : (b.label + ' (' + b.text + ')'))).join('; ');
+          return '- ' + f.label + ': ' + f.detail + (bulletText ? ' | Matches: ' + bulletText : '');
+        }).join('\n');
+        const synthSys = KIN_SYSTEM_PROMPT + '\n\n'
+          + 'Write a warm, clear, plain-English reply in 2 to 4 short sentences summarizing the live results below for the member. '
+          + 'Lead with the most helpful details. NEVER return JSON, brackets, action objects, or code fences—only plain neighborly text.';
+        const synthUser = 'Member asked: "' + utterance + '"\n\nLive app results:\n' + findingsLines;
+        const raw = await callCloudProviderRaw(synthSys, synthUser, signal, 0.3);
+        const cleaned = stripModelThinking(raw);
+        if (!cleaned || looksLikeRawJsonPayload(cleaned)) return '';
+        return cleaned;
       }
 
       /* ---------------- TIER 2 & 3: STOPWORD-AWARE NLU, LIVE SNAPSHOT Q&A & UNIVERSAL SEARCH ---------------- */
@@ -4087,12 +4356,13 @@
         return best ? best.card : null;
       }
 
-      async function executeAction(action, signal) {
+      async function executeAction(action, signal, execOpts) {
+        const silentNav = !!(execOpts && execOpts.silentNav);
         switch (action.type) {
           case 'navigate_tab':
             navigateToTab(action.tab, true);
             await delay(140, signal);
-            return { summary: 'Opened ' + action.label + '.' };
+            return { summary: 'Opened ' + (action.label || getTabLabel(action.tab)) + '.' };
 
           case 'clear_overlay':
             clearOverlay();
@@ -4166,14 +4436,22 @@
           }
 
           case 'search_free_store': {
-            navigateToTab(1, true);
+            const q = String(action.query || '').trim();
+            if (!silentNav) navigateToTab(1, true);
             const input = document.getElementById('member-catalog-search');
             if (input) {
-              await animatePointerTo(input, 'Search: ' + action.query, signal, false);
-              input.value = action.query;
+              if (!silentNav) await animatePointerTo(input, 'Search: ' + q, signal, false);
+              input.value = q;
             }
-            if (typeof window.searchMemberCatalog === 'function') window.searchMemberCatalog(action.query);
-            return { summary: 'Searched the Free Store for "' + action.query + '".' };
+            if (typeof window.searchMemberCatalog === 'function') window.searchMemberCatalog(q);
+            const sRes = searchAllMemberApp(q, 'store', 6);
+            return {
+              summary: sRes.totalHits > 0
+                ? 'Found ' + sRes.totalHits + ' free item(s) for "' + q + '".'
+                : 'Searched the Free Store for "' + q + '".',
+              bullets: sRes.bullets || [],
+              cards: sRes.cards || []
+            };
           }
 
           case 'reset_filters': {
@@ -4385,14 +4663,22 @@
           }
 
           case 'search_collectives': {
-            navigateToTab(3, true);
+            const q = String(action.query || '').trim();
+            if (!silentNav) navigateToTab(3, true);
             const input = document.getElementById('member-orgs-search');
             if (input) {
-              await animatePointerTo(input, 'Search Groups', signal, false);
-              input.value = action.query;
+              if (!silentNav) await animatePointerTo(input, 'Search Groups', signal, false);
+              input.value = q;
             }
-            if (typeof window.searchMemberOrganizations === 'function') window.searchMemberOrganizations(action.query);
-            return { summary: 'Searched local groups for "' + action.query + '".' };
+            if (typeof window.searchMemberOrganizations === 'function') window.searchMemberOrganizations(q);
+            const sRes = searchAllMemberApp(q, 'collectives', 6);
+            return {
+              summary: sRes.totalHits > 0
+                ? 'Found ' + sRes.totalHits + ' local group(s) for "' + q + '".'
+                : 'Searched local groups for "' + q + '".',
+              bullets: sRes.bullets || [],
+              cards: sRes.cards || []
+            };
           }
 
           case 'sort_collectives': {
@@ -4510,11 +4796,19 @@
             return { summary: 'Switched Calendar to ' + action.mode + ' view.' };
 
           case 'search_calendar': {
-            navigateToTab(6, true);
+            const q = String(action.query || '').trim();
             const s = document.getElementById('calendar-search-input');
-            if (s) s.value = action.query;
+            if (s) s.value = q;
+            if (!silentNav) navigateToTab(6, true);
             if (typeof window.filterMemberCalendar === 'function') window.filterMemberCalendar();
-            return { summary: 'Searched Calendar for "' + action.query + '".' };
+            const sRes = searchAllMemberApp(q, 'calendar', 6);
+            return {
+              summary: sRes.totalHits > 0
+                ? 'Found ' + sRes.totalHits + ' event(s) for "' + q + '".'
+                : 'Searched Calendar for "' + q + '".',
+              bullets: sRes.bullets || [],
+              cards: sRes.cards || []
+            };
           }
 
           case 'filter_calendar': {
@@ -4995,11 +5289,11 @@
 
           case 'search_app': {
             const res = searchAllMemberApp(action.query, 'all', 10);
-            return { summary: res.summary, cards: res.cards };
+            return { summary: res.summary, bullets: res.bullets || [], cards: res.cards };
           }
 
           case 'reply':
-            return { summary: String(action.message || '').trim() || 'Got it.' };
+            return { summary: sanitizeKinDisplayText(action.message, 'Got it.') };
 
           default:
             return { summary: describeAction(action) };
@@ -5198,6 +5492,7 @@
             return true;
           };
 
+          let fromCloudPlan = false;
           if (cloudConnected && (treatAsQuestionFirst || !allParsed || actions.length === 0)) {
             const docs = searchLocalDocs(utterance, 3);
             traceEntry.engine = 'cloud_ai';
@@ -5206,8 +5501,43 @@
             try {
               actions = await planWithCloudAi(utterance, docs, ctrl.signal, snapshot, attachedForPrompt);
               if (!actions || actions.length === 0) {
-                throw new Error("Your Cloud AI didn't send back an answer to show.");
+                const qa = answerDirectQuestion(utterance, snapshot);
+                if (qa) {
+                  traceEntry.status = 'done';
+                  traceEntry.durationMs = Math.round(performance.now() - t0);
+                  traceEntry.summary = sanitizeKinDisplayText(qa.summary, "Here's what I found right in the app:");
+                  traceEntry.bullets = qa.bullets || [];
+                  traceEntry.steps = qa.steps || [{ label: 'Answered right from this app', status: 'done' }];
+                  traceEntry.cards = qa.cards || [];
+                  return;
+                }
+                const sRes = searchAllMemberApp(utterance, 'all', 8);
+                traceEntry.status = 'done';
+                traceEntry.durationMs = Math.round(performance.now() - t0);
+                if (sRes.hits.length > 0) {
+                  traceEntry.summary = "I had a quick hiccup reading that cloud reply, so I searched the app directly—here's what I found:";
+                  traceEntry.bullets = sRes.bullets || [];
+                  traceEntry.steps = [{ label: 'Searched the app directly as a backup', status: 'done', detail: sRes.totalHits + ' match(es)' }];
+                  traceEntry.cards = sRes.cards || [];
+                  return;
+                }
+                traceEntry.summary = 'I hit a quick snag reading that cloud reply—try asking again, switch models in Settings, or look through the Free Store and local groups below.';
+                traceEntry.steps = [{ label: 'Skipped unreadable cloud format', status: 'done' }];
+                traceEntry.cards = [
+                  { title: 'Open Free Store', subtitle: 'Browse all 19 topics', run: 'open free store' },
+                  { title: 'Open Collectives', subtitle: 'Find local groups', run: 'open collectives' },
+                  {
+                    title: 'Open Cloud Settings',
+                    subtitle: 'Switch model or privacy settings',
+                    onClick: () => {
+                      if (typeof window.switchMemberTab === 'function') window.switchMemberTab(5);
+                      switchSubTab('settings');
+                    }
+                  }
+                ];
+                return;
               }
+              fromCloudPlan = true;
               allParsed = true;
             } catch (cloudErr) {
               if (ctrl.signal.aborted) throw cloudErr;
@@ -5279,6 +5609,15 @@
             }
           }
 
+          const isCloudMultiReadLookup = fromCloudPlan
+            && actions.length > 1
+            && state.activeMemberTab === 5
+            && actions.every(a => ['search_free_store', 'search_collectives', 'search_calendar', 'search_app', 'app_summary', 'reply'].includes(a.type));
+          const executedFindings = [];
+          const seenBulletKeys = new Set();
+          const seenCardKeys = new Set();
+          let explicitReplySummary = '';
+
           for (const action of actions) {
             if (ctrl.signal.aborted) {
               traceEntry.status = 'stopped';
@@ -5325,22 +5664,65 @@
               syncUiChrome();
             }
 
-            const out = await executeAction(action, ctrl.signal);
-            traceEntry.steps.push({ label, status: 'done', detail: out.summary });
-            traceEntry.summary = out.summary;
+            const out = await executeAction(action, ctrl.signal, { silentNav: isCloudMultiReadLookup });
+            const cleanDetail = sanitizeKinDisplayText(out.summary, label);
+            traceEntry.steps.push({ label, status: 'done', detail: cleanDetail });
+            traceEntry.summary = cleanDetail;
+            if (action.type === 'reply') {
+              const rText = sanitizeKinDisplayText(out.summary, '');
+              if (rText) explicitReplySummary = explicitReplySummary ? (explicitReplySummary + ' ' + rText) : rText;
+            } else {
+              executedFindings.push({
+                label,
+                detail: cleanDetail,
+                bullets: Array.isArray(out.bullets) ? out.bullets.slice(0, 4) : []
+              });
+            }
             if (Array.isArray(out.bullets) && out.bullets.length > 0) {
-              traceEntry.bullets = out.bullets;
+              for (const b of out.bullets) {
+                if (traceEntry.bullets.length >= 8) break;
+                const bKey = typeof b === 'string' ? b : ((b.label || '') + '|' + (b.text || ''));
+                if (!bKey || seenBulletKeys.has(bKey)) continue;
+                seenBulletKeys.add(bKey);
+                traceEntry.bullets.push(b);
+              }
             }
             if (Array.isArray(out.cards) && out.cards.length > 0) {
-              traceEntry.cards = traceEntry.cards.concat(out.cards);
+              for (const c of out.cards) {
+                if (traceEntry.cards.length >= 10) break;
+                const cKey = (c && c.title ? c.title : '') + '|' + (c && c.badge ? c.badge : '');
+                if (!c || seenCardKeys.has(cKey)) continue;
+                seenCardKeys.add(cKey);
+                traceEntry.cards.push(c);
+              }
             }
             syncUiChrome();
           }
 
-          if (actions.length > 1 && traceEntry.steps.length === actions.length && traceEntry.steps.every(s => s.status === 'done')) {
-            traceEntry.summary = 'All done (' + actions.length + ' steps): ' + traceEntry.steps.map(s => s.detail || s.label).join(' ');
+          const allStepsDone = traceEntry.steps.length === actions.length && traceEntry.steps.every(s => s.status === 'done');
+          const combinedFallback = actions.length > 1
+            ? 'All done (' + actions.length + ' steps): ' + traceEntry.steps.map(s => s.detail || s.label).join(' ')
+            : (traceEntry.summary || 'All set!');
+
+          if (explicitReplySummary) {
+            traceEntry.summary = sanitizeKinDisplayText(explicitReplySummary, combinedFallback);
+          } else if (fromCloudPlan && executedFindings.length > 0 && allStepsDone) {
+            traceEntry.summary = combinedFallback;
+            try {
+              const synthesized = await synthesizeCloudReply(utterance, executedFindings, ctrl.signal);
+              if (synthesized) traceEntry.summary = synthesized;
+            } catch (_synthErr) {
+              if (ctrl.signal.aborted) {
+                traceEntry.status = 'stopped';
+                traceEntry.summary = 'Stopped.';
+                return;
+              }
+            }
+          } else if (actions.length > 1 && allStepsDone) {
+            traceEntry.summary = combinedFallback;
           }
 
+          traceEntry.summary = sanitizeKinDisplayText(traceEntry.summary, combinedFallback);
           traceEntry.status = 'done';
           traceEntry.durationMs = Math.round(performance.now() - t0);
         } catch (err) {
@@ -5562,6 +5944,7 @@
           state.settings.cloudModel = '__custom__';
           persistSettings();
           renderCloudSettingsUi();
+          renderReadinessCheck();
           const inp = document.getElementById('kin-cloud-custom-model');
           if (inp) inp.focus();
           return;
@@ -5571,6 +5954,7 @@
         persistSettings();
         renderCloudSettingsUi();
         renderReadinessCheck();
+        setCloudStatus('Using ' + getActiveCloudModel() + ' (saved in this browser).', false, true);
       }
 
       function setCloudCustomModel(value) {
@@ -5579,7 +5963,11 @@
           state.settings.cloudModel = '__custom__';
         }
         persistSettings();
+        renderCloudSettingsUi();
         renderReadinessCheck();
+        if (state.settings.cloudCustomModel) {
+          setCloudStatus('Using ' + getActiveCloudModel() + ' (saved in this browser).', false, true);
+        }
       }
 
       function setCloudProvider(provider) {
@@ -5853,7 +6241,10 @@
         toggleByokPanel,
         saveCloudKeyLocally,
         forgetCloudKey,
-        disconnectCloudAi
+        disconnectCloudAi,
+        parseAiActionPlan,
+        looksLikeRawJsonPayload,
+        sanitizeKinDisplayText
       };
 
       // Legacy compatibility bridges used by existing buttons & Stimulus controllers

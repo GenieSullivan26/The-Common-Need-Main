@@ -422,7 +422,10 @@
       </div>
 
       <div style="display:flex; flex-direction:column; gap:6px;">
-        <label class="kin-field-label" for="kin-cloud-model-select">MODEL</label>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+          <label class="kin-field-label" for="kin-cloud-model-select" style="margin:0;">MODEL</label>
+          <span id="kin-cloud-active-model-pill" class="kin-engine-badge is-cloud" style="text-transform:none;">openrouter/free</span>
+        </div>
         <select id="kin-cloud-model-select" class="dark-input kin-input-compact" onchange="window.CommonNeedKin && window.CommonNeedKin.setCloudModel(this.value)">
           <option value="openrouter/free">openrouter/free ($0 Free Default)</option>
           <option value="google/gemini-2.5-flash">google/gemini-2.5-flash (Fast)</option>

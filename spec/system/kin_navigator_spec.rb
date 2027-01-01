@@ -190,5 +190,10 @@ RSpec.describe "Kin App-Scoped Navigator", type: :request do
     fallback_copy = "No private free cloud spot is open right now—want to switch back to " \
                     "Built-In offline mode, or allow standard free models in Settings?"
     expect(response.body).to include(fallback_copy)
+    expect(response.body).to include('id="kin-cloud-active-model-pill"')
+    expect(response.body).to include("normalizeAiAction")
+    expect(response.body).to include("looksLikeRawJsonPayload")
+    expect(response.body).to include("sanitizeKinDisplayText")
+    expect(response.body).to include("synthesizeCloudReply")
   end
 end
